@@ -19,6 +19,8 @@ jobs:
         run: python3 scripts/validate.py
       - name: Test installer
         run: python3 -m unittest discover -s tests -v
+      - name: Test PDF report script
+        run: node --test tests/
       - name: Full installation smoke test
         if: github.event_name == 'workflow_dispatch' && inputs.full_install
         run: |

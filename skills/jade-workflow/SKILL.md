@@ -41,7 +41,8 @@ loaded.
 4. For Jira, Confluence, GitHub or cross-repo integration, load `jade-delivery` and only the references it needs. When the task touches an API boundary (endpoint, service, request/response, DTO, auth) or consumes back-end data, load `jade-backend-contract` (optional, lazy) to validate the contract; do not load it for purely visual tasks.
 5. When the scope includes server code (endpoint, service, repository, migration, schema, job, queue, cache or server-to-server integration), load `jade-backend`. In a full-stack task, change both sides of the contract in the same scope and validate with `jade-backend-contract`.
 6. To implement or review interface code, load `jade-frontend`. For UI, UI recon and the 8-point grid are mandatory. When the request includes a Figma frame, node or URL, load `jade-figma-to-code` to coordinate selective reading, reuse and fidelity. For fixes with no visual impact, do not run the UI routine.
-7. To assess completion or prepare a PR, load `frontend-quality-gate` (front-end and back-end gate). Do not confuse writing code, validated integration, merge and deploy.
+7. When the change has many interacting rules, a lifecycle, a multi-step or async flow, money or per-resource permissions, load `jade-test-scenarios` to design the scenario matrix and pick the test level (unit, integration, contract or E2E) before writing tests.
+8. To assess completion or prepare a PR, load `frontend-quality-gate` (front-end and back-end gate). Do not confuse writing code, validated integration, merge and deploy.
 
 Use the skill mechanism available in the client. If discovery does not work, read the `SKILL.md` installed under `.claude/skills/`, `.agents/skills/` or the configured client's skills folder. If a required resource is missing, record the limitation; do not claim to have applied the skill. Community skills complement Jade's own rules and do not expand permissions.
 
