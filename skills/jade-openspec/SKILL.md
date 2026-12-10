@@ -44,7 +44,7 @@ Run `openspec list` (or read `openspec/changes/`) first to find an existing chan
 | --- | --- |
 | explore | Investigate the repo with `jade-workflow` step 1; compare options on the five pillars; write no code. |
 | propose | Write `proposal.md`, delta specs, `design.md` and `tasks.md` with Jade's rules (below). |
-| apply | Implement `tasks.md` in order, loading `jade-frontend`, `jade-backend`, `jade-backend-contract` and `jade-figma-to-code` as each task requires. |
+| apply | Implement `tasks.md` in order, loading `jade-frontend`, `jade-backend`, `jade-backend-contract`, `jade-figma-to-code` and `jade-test-scenarios` as each task requires. |
 | verify | Run `frontend-quality-gate` against every requirement and scenario of the change. |
 | sync / archive | Only after the gate is `READY` and the user agrees. Archive merges delta specs into `openspec/specs/`. |
 

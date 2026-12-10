@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import install as jade
 
-LOCAL_SKILLS = 8
+LOCAL_SKILLS = 9
 
 
 def read(relative):
@@ -339,6 +339,72 @@ class OpenSpecSkillTests(unittest.TestCase):
         body = read(self.SKILL)
         self.assertIn('@fission-ai/openspec', body)
         self.assertIn('NOT RUN', body)
+
+
+class TestScenariosSkillTests(unittest.TestCase):
+    """jade-test-scenarios: lazy activation, techniques, levels and routing."""
+
+    SKILL = 'skills/jade-test-scenarios/SKILL.md'
+
+    def test_registered_and_named(self):
+        self.assertIn('jade-test-scenarios', jade.load_manifest()['localSkills'])
+        self.assertEqual(jade.skill_name(ROOT / self.SKILL), 'jade-test-scenarios')
+
+    def test_core_install_includes_skill(self):
+        with tempfile.TemporaryDirectory() as temp:
+            jade.install(Path(temp), core_only=True)
+            self.assertTrue((Path(temp) / '.claude/skills/jade-test-scenarios/SKILL.md').is_file())
+
+    def test_covers_complex_techniques(self):
+        body = read(self.SKILL)
+        for technique in ('Decision table', 'Pairwise', 'State transitions', 'Boundary values',
+                          'Concurrency', 'Failure and recovery', 'BOLA/IDOR', 'Data integrity'):
+            self.assertIn(technique, body)
+
+    def test_maps_scenarios_to_levels_and_composes_e2e(self):
+        body = read(self.SKILL)
+        for ref in ('Unit', 'Integration', 'Contract', 'E2E', 'playwright-best-practices',
+                    'jade-backend-contract', 'frontend-quality-gate'):
+            self.assertIn(ref, body)
+        self.assertLess(len(body.splitlines()), 500)
+
+    def test_lazy_and_synthetic_data_rules(self):
+        body = read(self.SKILL)
+        self.assertIn('lazy', body.lower())
+        self.assertIn('Do not activate', body)
+        self.assertIn('synthetic data', body)
+        self.assertIn('PAN', body)
+
+    def test_e2e_full_journey_with_evidence(self):
+        body = read(self.SKILL)
+        for marker in ('full flow', 'test.step', 'screenshot', 'video', 'trace', 'Mask sensitive data',
+                       'e2e-evidence.md'):
+            self.assertIn(marker, body)
+        self.assertIn('an E2E row without evidence is `NOT RUN`', body.replace(chr(10), ' '))
+
+    def test_e2e_reference_patterns(self):
+        ref = read('skills/jade-test-scenarios/references/e2e-evidence.md')
+        for marker in ("video: 'on'", "trace: 'on'", 'testInfo.attach', 'mask:', 'page.route',
+                       'show-trace', 'never publish'):
+            self.assertIn(marker, ref)
+
+    def test_pdf_report_script_shipped_and_documented(self):
+        body = read(self.SKILL)
+        self.assertIn('scripts/test-report.mjs', body)
+        self.assertIn('PDF', body)
+        self.assertIn('attachments', body)
+        with tempfile.TemporaryDirectory() as temp:
+            jade.install(Path(temp), core_only=True)
+            self.assertTrue((Path(temp) / '.claude/skills/jade-test-scenarios/scripts/test-report.mjs').is_file())
+
+    def test_gate_requires_e2e_evidence(self):
+        self.assertIn('E2E journeys', read('skills/frontend-quality-gate/SKILL.md'))
+
+    def test_routing_wired(self):
+        self.assertRegex(read('skills/jade-frontend/SKILL.md'), r'\|\s*Complex scenarios\s*\|.*jade-test-scenarios')
+        self.assertRegex(read('skills/jade-backend/SKILL.md'), r'\|\s*Complex scenarios\s*\|.*jade-test-scenarios')
+        self.assertIn('jade-test-scenarios', read('skills/jade-workflow/SKILL.md'))
+        self.assertIn('jade-test-scenarios', read('AGENTS.md'))
 
 
 class EnglishOnlyTests(unittest.TestCase):

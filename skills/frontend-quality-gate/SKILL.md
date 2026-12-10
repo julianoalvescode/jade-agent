@@ -26,6 +26,7 @@ Never infer PASS from the absence of errors. A build does not replace a function
 | Requirement | Criterion linked to behavior, file and test/inspection |
 | Contract | Schema/code and SHA; payload, error, auth and environment |
 | UI | Components/tokens, grid, states, responsiveness and rendered comparison |
+| E2E journeys | Full flow per scenario with assertions, step screenshots, video and trace (masked), plus the PDF test report; see `jade-test-scenarios` |
 | Accessibility | Relevant keyboard, focus, semantics, labels and contrast |
 | UX | Loading, empty, error, success, action feedback and clear messages |
 | Tests and code | Real commands, output/exit code and affected cases |

@@ -42,6 +42,7 @@ context.
 | **`jade-figma-to-code`** | Coordinates Figma → code with selective reading, component reuse and token economy. |
 | **`jade-backend-contract`** | Optional/lazy: validates the front ↔ back contract (endpoint, request, response, types) via `contract-first`. |
 | **`jade-delivery`** | Jira, Confluence, GitHub and cross-repo contracts, without duplicate records. |
+| **`jade-test-scenarios`** | 🆕 Complex test scenarios: decision tables, state transitions, concurrency, failure, security; maps each to unit, integration, contract or E2E; full E2E journeys with screenshots, video and trace as evidence, and a PDF test report with them attached. |
 | **`frontend-quality-gate`** | Full-stack evidence gate: `PASS`/`FAIL`/`BLOCKED`/`NOT RUN`/`N/A` (name kept for compatibility). |
 
 Plus **21 community skills** (pinned by commit in `skills-lock.json`)
@@ -147,7 +148,7 @@ install the OpenSpec CLI).
 # full install (own skills + 21 community skills)
 bash /path/jade-agent/scripts/install-skills.sh claude-code --project /path/my-project
 
-# only the eight own skills, no network
+# only the nine own skills, no network
 bash /path/jade-agent/scripts/install-skills.sh claude-code --project /path/my-project --core-only
 
 # update while preserving differing files (backup in .jade/backups/)

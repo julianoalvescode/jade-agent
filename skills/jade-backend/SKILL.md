@@ -25,6 +25,7 @@ If the back end is not in the authorized scope, do not change it: use `jade-back
 | Security | 6 OWASP API Top 10 and secrets | owasp-security-check |
 | Performance | 7 measurement, queries and budget | — |
 | Operations | 8 observability and resilience | — |
+| Complex scenarios | 9 tests: rule combinations, state machines, concurrency, failure and recovery | jade-test-scenarios |
 | Bug | Diagnosis with proven root cause | systematic-debugging |
 | TDD | Only on explicit request or agreed boundary | tdd |
 

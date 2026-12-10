@@ -20,6 +20,7 @@ Read [engineering.md](references/engineering.md) section by section according to
 | Tests | Test behavior and validate the project | javascript-testing-patterns, webapp-testing |
 | Security | Review proportional to risk; full review for auth, data or critical boundaries | owasp-security-check |
 | Bug | Diagnosis and regression | systematic-debugging |
+| Complex scenarios | Rules with many branches, lifecycles, multi-step, async or money flows | jade-test-scenarios |
 | E2E | Only when an existing tool or the scope justifies it | playwright-best-practices |
 | State/form | Only with existing libraries | state-management (TanStack Query v5/Zustand v5), react-hook-form |
 | TDD | Only on explicit request or agreed boundary | tdd |

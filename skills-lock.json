@@ -11,6 +11,7 @@
     "jade-backend-contract",
     "jade-backend",
     "jade-openspec",
+    "jade-test-scenarios",
     "frontend-quality-gate"
   ],
   "sources": [
