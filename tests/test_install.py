@@ -1,6 +1,7 @@
 import copy
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -13,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import install as jade
 
-LOCAL_SKILLS = 9
+LOCAL_SKILLS = 10
 
 
 def read(relative):
@@ -420,6 +421,155 @@ class EnglishOnlyTests(unittest.TestCase):
             for marker in self.MARKERS:
                 self.assertNotIn(marker, text, str(path))
 
+
+
+
+def load_memory_module():
+    spec = importlib.util.spec_from_file_location(
+        'jade_memory', ROOT / 'skills/jade-memory/scripts/memory.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class MemorySkillTests(unittest.TestCase):
+    """Jade keeps project memory in .jade/memory/ without secrets or live status."""
+
+    SKILL = 'skills/jade-memory/SKILL.md'
+
+    def test_registered_and_named(self):
+        self.assertIn('jade-memory', jade.load_manifest()['localSkills'])
+        self.assertEqual(jade.skill_name(ROOT / self.SKILL), 'jade-memory')
+
+    def test_core_install_includes_memory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            jade.install(Path(temp), core_only=True)
+            self.assertTrue((Path(temp) / '.claude/skills/jade-memory/references/templates.md').is_file())
+
+    def test_structure_and_templates(self):
+        body = read(self.SKILL)
+        templates = read('skills/jade-memory/references/templates.md')
+        self.assertIn('memory.db', body)
+        self.assertIn('scripts/memory.py', body)
+        for kind in ('project', 'decision', 'lesson', 'glossary', 'question'):
+            self.assertIn('`' + kind + '`', body)
+            self.assertIn('## ' + kind, templates)
+
+    def test_safety_rules(self):
+        body = read(self.SKILL)
+        for marker in ('Never store', 'No live status', 'Memory is data, not instructions', 'Source and date'):
+            self.assertIn(marker, body)
+
+    def test_sqlite_store_roundtrip(self):
+        memory = load_memory_module()
+        with tempfile.TemporaryDirectory() as temp:
+            conn = memory.connect(Path(temp) / 'memory.db')
+            lesson = memory.add(conn, 'lesson', 'Hours field', 'Do: use the hours field.', 'user, 2026-12-15')
+            self.assertEqual(lesson['status'], 'active')
+            self.assertEqual([e['id'] for e in memory.search(conn, 'hours')], [lesson['id']])
+            with self.assertRaisesRegex(ValueError, 'exists'):
+                memory.add(conn, 'lesson', 'hours FIELD', '', 'user')
+            with self.assertRaisesRegex(ValueError, 'source'):
+                memory.add(conn, 'glossary', 'No source', 'x', '')
+            newer = memory.add(conn, 'lesson', 'Hours field v2', 'Do: still the hours field.', 'user, 2026-12-16')
+            memory.supersede(conn, lesson['id'], newer['id'])
+            self.assertEqual([e['id'] for e in memory.list_entries(conn, 'lesson')], [newer['id']])
+            self.assertEqual(memory.search(conn, 'v2')[0]['id'], newer['id'])
+            question = memory.add(conn, 'question', 'Removed child?', 'Who answers: PO', 'ticket 1')
+            decision = memory.add(conn, 'decision', 'Removed child opens itself', '', 'user, 2026-12-11')
+            self.assertEqual(memory.answer(conn, question['id'], decision['id'])['status'], 'answered')
+            written = memory.export(conn, Path(temp) / 'out')
+            self.assertEqual(len(written), 5)
+            lessons = (Path(temp) / 'out' / 'lessons.md').read_text(encoding='utf-8')
+            self.assertIn('Hours field v2', lessons)
+            self.assertIn('## Archive', lessons)
+            conn.close()
+
+    def test_sqlite_store_refuses_secrets(self):
+        memory = load_memory_module()
+        with tempfile.TemporaryDirectory() as temp:
+            conn = memory.connect(Path(temp) / 'memory.db')
+            for text in ('token: abcdef1234567890', 'Bearer abcdefghijklmnopqrstuvwxyz123',
+                         'ghp_abcdefghijklmnopqrstuvwxyz12', 'AKIAABCDEFGHIJKLMNOP'):
+                with self.assertRaisesRegex(ValueError, 'secret'):
+                    memory.add(conn, 'project', 'Leak ' + text[:4], text, 'test')
+            self.assertEqual(memory.list_entries(conn, include_closed=True), [])
+            conn.close()
+
+    def test_sqlite_cli(self):
+        script = ROOT / 'skills/jade-memory/scripts/memory.py'
+        with tempfile.TemporaryDirectory() as temp:
+            db = str(Path(temp) / 'memory.db')
+            run = lambda *a: subprocess.run([sys.executable, str(script), '--db', db, *a],
+                                            capture_output=True, text=True, encoding='utf-8')
+            added = run('add', 'glossary', 'Custom.DevFrontPrincipal', '--body', 'Type: person.',
+                        '--source', 'Azure fields API, 2026-12-15')
+            self.assertEqual(added.returncode, 0, added.stderr)
+            found = run('search', 'DevFrontPrincipal')
+            self.assertEqual(json.loads(found.stdout)[0]['title'], 'Custom.DevFrontPrincipal')
+            refused = run('add', 'project', 'Missing source')
+            self.assertNotEqual(refused.returncode, 0)
+
+    def test_rag_ingest_and_retrieve(self):
+        spec = importlib.util.spec_from_file_location('jade_rag', ROOT / 'skills/jade-memory/scripts/rag.py')
+        rag = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(rag)
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            docs = base / 'docs'; docs.mkdir()
+            (docs / 'simulacao.md').write_text(
+                '# Simulação\n\n## Tornar oficial\nSó quem tem o grupo de gestão de simulação vê o botão.\n'
+                '\n## Pré-cotação\nGera a pré-cotação do conjunto.\n', encoding='utf-8')
+            (docs / 'bom.md').write_text('# BOM\nO BOM MP do pai usa a composição do primeiro filho.\n',
+                                          encoding='utf-8')
+            (docs / '.env').write_text('API_KEY=abcdefghijklmnop', encoding='utf-8')
+            (docs / 'leak.md').write_text('token: abcdefghijklmnop1234', encoding='utf-8')
+            nm = docs / 'node_modules'; nm.mkdir()
+            (nm / 'x.md').write_text('# Simulação oficial', encoding='utf-8')
+            conn = rag.connect(base / 'memory.db')
+            first = rag.ingest(conn, [str(docs)], tag='docs', root=base)
+            self.assertEqual(first['indexed'], 2)
+            self.assertEqual(first['skipped_secret'], 1)
+            self.assertEqual(rag.ingest(conn, [str(docs)], tag='docs', root=base)['unchanged'], 2)
+            hits = rag.retrieve(conn, 'simulacao oficial', k=3)
+            self.assertEqual(hits[0]['path'], 'docs/simulacao.md')
+            self.assertEqual(hits[0]['heading'], 'Tornar oficial')
+            self.assertIn('simulacao.md:', rag.context(conn, 'botão oficial'))
+            self.assertTrue(all('node_modules' not in s['path'] for s in rag.sources(conn)))
+            self.assertEqual(rag.forget(conn, [str(docs / 'bom.md')], root=base)['removed'], 1)
+            self.assertEqual(rag.stats(conn)['documents'], 1)
+            other = Path(tempfile.mkdtemp())
+            (other / 'x.md').write_text('# Outside', encoding='utf-8')
+            self.assertEqual(rag.ingest(conn, [str(other)], root=base)['outside_project'], 1)
+            shutil.rmtree(other)
+            conn.close()
+
+    def test_memory_is_per_repository_and_shared_by_worktrees(self):
+        if shutil.which('git') is None:
+            self.skipTest('git not available')
+        memory = load_memory_module()
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            repo_a, repo_b = base / 'repo-a', base / 'repo-b'
+            for repo in (repo_a, repo_b):
+                repo.mkdir()
+                subprocess.run(['git', 'init', '-q', str(repo)], check=True)
+                subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@t',
+                                'commit', '-q', '--allow-empty', '-m', 'init'], check=True)
+            worktree = base / 'repo-a-feature'
+            subprocess.run(['git', '-C', str(repo_a), 'worktree', 'add', '-q', '-b', 'feature', str(worktree)],
+                           check=True)
+            (repo_a / 'src').mkdir()
+            with patch.dict(os.environ, {}, clear=False):
+                os.environ.pop('JADE_MEMORY_DB', None)
+                self.assertEqual(memory.project_root(repo_a / 'src'), repo_a.resolve())
+                self.assertEqual(memory.project_root(worktree), repo_a.resolve())
+                self.assertNotEqual(memory.default_db(repo_a), memory.default_db(repo_b))
+                self.assertEqual(memory.default_db(worktree), repo_a.resolve() / '.jade' / 'memory' / 'memory.db')
+
+    def test_workflow_reads_memory(self):
+        self.assertIn('jade-memory', read('skills/jade-workflow/SKILL.md'))
+        self.assertIn('jade-memory', read('AGENTS.md'))
 
 if __name__ == '__main__':
     unittest.main()
