@@ -5,6 +5,7 @@ Database: <project>/.jade/memory/memory.db (override with --db or JADE_MEMORY_DB
 
 Commands:
   init                                  create the database
+  where                                 show the project root and database path
   add KIND TITLE --body TEXT --source S add an entry (kinds: project, decision,
                                         lesson, glossary, question)
   update ID [--title] [--body] [--source]
@@ -25,6 +26,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import subprocess
 import sys
 
 KINDS = ('project', 'decision', 'lesson', 'glossary', 'question')
@@ -81,15 +83,34 @@ def now():
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
 
 
+def project_root(start=None):
+    """Root of the project repository: one memory per repository.
+
+    Git worktrees of the same repository share the main checkout's root, so a
+    repository with many worktrees keeps a single memory. Outside Git, the nearest
+    folder with `.jade/` (or the start folder) is used.
+    """
+    here = Path(start or Path.cwd()).resolve()
+    try:
+        common = subprocess.run(
+            ['git', '-C', str(here), 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+            capture_output=True, text=True, timeout=10, check=True).stdout.strip()
+        if common:
+            common_path = Path(common).resolve()
+            return common_path.parent if common_path.name == '.git' else common_path
+    except (OSError, subprocess.SubprocessError):
+        pass
+    for folder in [here, *here.parents]:
+        if (folder / '.jade').is_dir():
+            return folder
+    return here
+
+
 def default_db(start=None):
     env = os.environ.get('JADE_MEMORY_DB')
     if env:
         return Path(env)
-    here = Path(start or Path.cwd()).resolve()
-    for folder in [here, *here.parents]:
-        if (folder / '.git').exists() or (folder / '.jade').is_dir():
-            return folder / '.jade' / 'memory' / 'memory.db'
-    return here / '.jade' / 'memory' / 'memory.db'
+    return project_root(start) / '.jade' / 'memory' / 'memory.db'
 
 
 def connect(db_path):
@@ -239,6 +260,7 @@ def build_parser():
     p.add_argument('--db', type=Path, help='Database path (default: <project>/.jade/memory/memory.db)')
     sub = p.add_subparsers(dest='cmd', required=True)
     sub.add_parser('init')
+    sub.add_parser('where')
     a = sub.add_parser('add'); a.add_argument('kind', choices=KINDS); a.add_argument('title')
     a.add_argument('--body', default=''); a.add_argument('--source', required=True)
     u = sub.add_parser('update'); u.add_argument('id', type=int)
@@ -257,10 +279,14 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     db = args.db or default_db()
+    if args.cmd == 'where':
+        print(json.dumps({'project_root': str(project_root()), 'db': str(db),
+                          'override': bool(args.db or os.environ.get('JADE_MEMORY_DB'))}, indent=2))
+        return 0
     try:
         conn = connect(db)
         if args.cmd == 'init':
-            result = {'db': str(db)}
+            result = {'project_root': str(project_root()), 'db': str(db)}
         elif args.cmd == 'add':
             result = add(conn, args.kind, args.title, args.body, args.source)
         elif args.cmd == 'update':

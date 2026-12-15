@@ -1,6 +1,7 @@
 import copy
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -526,18 +527,45 @@ class MemorySkillTests(unittest.TestCase):
             nm = docs / 'node_modules'; nm.mkdir()
             (nm / 'x.md').write_text('# Simulação oficial', encoding='utf-8')
             conn = rag.connect(base / 'memory.db')
-            first = rag.ingest(conn, [str(docs)], tag='docs')
+            first = rag.ingest(conn, [str(docs)], tag='docs', root=base)
             self.assertEqual(first['indexed'], 2)
             self.assertEqual(first['skipped_secret'], 1)
-            self.assertEqual(rag.ingest(conn, [str(docs)], tag='docs')['unchanged'], 2)
+            self.assertEqual(rag.ingest(conn, [str(docs)], tag='docs', root=base)['unchanged'], 2)
             hits = rag.retrieve(conn, 'simulacao oficial', k=3)
-            self.assertTrue(hits[0]['path'].endswith('simulacao.md'))
+            self.assertEqual(hits[0]['path'], 'docs/simulacao.md')
             self.assertEqual(hits[0]['heading'], 'Tornar oficial')
             self.assertIn('simulacao.md:', rag.context(conn, 'botão oficial'))
             self.assertTrue(all('node_modules' not in s['path'] for s in rag.sources(conn)))
-            self.assertEqual(rag.forget(conn, [str(docs / 'bom.md')])['removed'], 1)
+            self.assertEqual(rag.forget(conn, [str(docs / 'bom.md')], root=base)['removed'], 1)
             self.assertEqual(rag.stats(conn)['documents'], 1)
+            other = Path(tempfile.mkdtemp())
+            (other / 'x.md').write_text('# Outside', encoding='utf-8')
+            self.assertEqual(rag.ingest(conn, [str(other)], root=base)['outside_project'], 1)
+            shutil.rmtree(other)
             conn.close()
+
+    def test_memory_is_per_repository_and_shared_by_worktrees(self):
+        if shutil.which('git') is None:
+            self.skipTest('git not available')
+        memory = load_memory_module()
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            repo_a, repo_b = base / 'repo-a', base / 'repo-b'
+            for repo in (repo_a, repo_b):
+                repo.mkdir()
+                subprocess.run(['git', 'init', '-q', str(repo)], check=True)
+                subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@t',
+                                'commit', '-q', '--allow-empty', '-m', 'init'], check=True)
+            worktree = base / 'repo-a-feature'
+            subprocess.run(['git', '-C', str(repo_a), 'worktree', 'add', '-q', '-b', 'feature', str(worktree)],
+                           check=True)
+            (repo_a / 'src').mkdir()
+            with patch.dict(os.environ, {}, clear=False):
+                os.environ.pop('JADE_MEMORY_DB', None)
+                self.assertEqual(memory.project_root(repo_a / 'src'), repo_a.resolve())
+                self.assertEqual(memory.project_root(worktree), repo_a.resolve())
+                self.assertNotEqual(memory.default_db(repo_a), memory.default_db(repo_b))
+                self.assertEqual(memory.default_db(worktree), repo_a.resolve() / '.jade' / 'memory' / 'memory.db')
 
     def test_workflow_reads_memory(self):
         self.assertIn('jade-memory', read('skills/jade-workflow/SKILL.md'))

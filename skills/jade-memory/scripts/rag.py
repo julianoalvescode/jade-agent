@@ -2,8 +2,9 @@
 """Jade RAG: index project knowledge into SQLite and retrieve the best passages.
 
 Lexical retrieval (SQLite FTS5, BM25 ranking), Python standard library only.
-Shares the memory database: <project>/.jade/memory/memory.db
-(override with --db or JADE_MEMORY_DB).
+One index per repository: <repo>/.jade/memory/memory.db, shared by all Git
+worktrees of that repository (override with --db or JADE_MEMORY_DB).
+Only files inside the repository are indexed; paths are stored relative to it.
 
 Commands:
   ingest PATH... [--tag T] [--max-kb N]   index files or folders (re-indexes only changed files)
@@ -25,7 +26,7 @@ import sqlite3
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from memory import SECRET_PATTERNS, default_db  # noqa: E402
+from memory import SECRET_PATTERNS, default_db, project_root  # noqa: E402
 
 TEXT_EXT = {'.md', '.mdx', '.txt', '.rst', '.adoc', '.json', '.yaml', '.yml', '.toml',
             '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.py', '.java', '.kt', '.go',
@@ -76,9 +77,24 @@ def connect(db_path):
     return conn
 
 
-def iter_files(paths, max_bytes):
+def inside(path, root):
+    try:
+        path.resolve().relative_to(root)
+        return True
+    except ValueError:
+        return False
+
+
+def rel(path, root):
+    return path.resolve().relative_to(root).as_posix()
+
+
+def iter_files(paths, max_bytes, project, report):
     for raw in paths:
         root = Path(raw).resolve()
+        if not inside(root, project):
+            report['outside_project'] += 1
+            continue
         candidates = [root] if root.is_file() else (
             p for p in root.rglob('*') if p.is_file() and not (set(p.relative_to(root).parts[:-1]) & SKIP_DIRS))
         for path in candidates:
@@ -131,9 +147,11 @@ def has_secret(text):
     return any(p.search(text) for p in SECRET_PATTERNS)
 
 
-def ingest(conn, paths, tag='', max_kb=512):
-    report = {'indexed': 0, 'unchanged': 0, 'skipped_secret': 0, 'skipped_binary': 0, 'chunks': 0}
-    for path in iter_files(paths, max_kb * 1024):
+def ingest(conn, paths, tag='', max_kb=512, root=None):
+    project = Path(root or project_root()).resolve()
+    report = {'project_root': str(project), 'indexed': 0, 'unchanged': 0, 'skipped_secret': 0,
+              'skipped_binary': 0, 'outside_project': 0, 'chunks': 0}
+    for path in iter_files(paths, max_kb * 1024, project, report):
         text = read_text(path)
         if text is None:
             report['skipped_binary'] += 1
@@ -142,7 +160,7 @@ def ingest(conn, paths, tag='', max_kb=512):
             report['skipped_secret'] += 1
             continue
         sha = hashlib.sha256(text.encode('utf-8')).hexdigest()
-        key = str(path)
+        key = rel(path, project)
         row = conn.execute('SELECT id, sha256 FROM rag_documents WHERE path = ?', (key,)).fetchone()
         if row and row['sha256'] == sha:
             report['unchanged'] += 1
@@ -197,12 +215,18 @@ def context(conn, query, k=5, tag=None):
     return '\n'.join(parts)
 
 
-def forget(conn, paths):
+def forget(conn, paths, root=None):
+    project = Path(root or project_root()).resolve()
     removed = 0
     for raw in paths:
-        prefix = str(Path(raw).resolve())
-        rows = conn.execute('SELECT id FROM rag_documents WHERE path = ? OR path LIKE ?',
-                            (prefix, prefix.rstrip('\\/') + '%')).fetchall()
+        target = Path(raw)
+        if not target.is_absolute():
+            target = Path.cwd() / target
+        if not inside(target, project):
+            continue
+        prefix = rel(target, project)
+        rows = conn.execute("SELECT id FROM rag_documents WHERE path = ? OR path LIKE ?",
+                            (prefix, prefix.rstrip('/') + '/%')).fetchall()
         for row in rows:
             conn.execute('DELETE FROM rag_chunks WHERE document_id = ?', (row['id'],))
             conn.execute('DELETE FROM rag_documents WHERE id = ?', (row['id'],))

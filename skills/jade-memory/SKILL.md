@@ -11,8 +11,15 @@ the source of truth, and memory only points at them.
 
 ## Storage
 
-- Database: `<project>/.jade/memory/memory.db`, created on first use. Override with
-  `--db <path>` or the `JADE_MEMORY_DB` environment variable.
+- **One database per repository**: `<repo>/.jade/memory/memory.db`, created on
+  first use. The repository is found with Git (`git rev-parse --git-common-dir`),
+  so every worktree of the same repository shares the main checkout's database,
+  and each other project gets its own. Outside Git, the nearest folder with
+  `.jade/` is used. Run `memory.py where` to see which project and database are
+  in use before reading or writing.
+- Never mix projects: do not point two repositories at the same database. The
+  `--db <path>` flag and the `JADE_MEMORY_DB` variable override the per-repository
+  rule; use them only for tests or a deliberate move.
 - Tool: [scripts/memory.py](scripts/memory.py), Python 3.10+ standard library only
   (`sqlite3` with FTS5 full-text search). Run it from the installed skill folder,
   for example `python .claude/skills/jade-memory/scripts/memory.py <command>`.
@@ -91,6 +98,10 @@ $R forget docs/old                               # drop files under a path
 $R stats
 ```
 
+- **Per repository:** the index lives in the same per-repository database. Only
+  files inside the current repository are indexed (others are counted as
+  `outside_project` and skipped), and paths are stored relative to the repository
+  root, so results are the same from any worktree.
 - **What to index:** documentation, ADRs, OpenSpec specs, story text saved by the
   team, and code areas Jade revisits. Text files only; `.env`, lockfiles, binaries,
   build folders, `node_modules` and `.jade` are skipped. A file with secret-like
