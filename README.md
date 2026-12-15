@@ -172,6 +172,9 @@ those modes install into `.agents/skills` (or equivalent) and write `JADE.md`.
    [docs/connectors.md](docs/connectors.md). The MCP example has no credentials.
 3. Install the OpenSpec CLI and run `openspec init` in the project (or let Jade do it).
 4. Open a Claude session in the project and ask.
+5. Calling Jade from your own orchestrator? Use the prompt template in
+   [docs/orchestrator-prompt.md](docs/orchestrator-prompt.md): it injects memory,
+   approved examples and RAG context, and returns durable learnings in a `<learning>` tag.
 
 **Example — full ticket:**
 
