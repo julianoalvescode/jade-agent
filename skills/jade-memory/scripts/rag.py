@@ -8,8 +8,15 @@ Only files inside the repository are indexed; paths are stored relative to it.
 
 Commands:
   ingest PATH... [--tag T] [--max-kb N]   index files or folders (re-indexes only changed files)
-  retrieve QUERY [--k N] [--tag T]        top passages with path, line range and score
-  context QUERY [--k N] [--tag T]         same, as a Markdown block ready to cite
+  retrieve QUERY [--k N] [--tag T] [--max-chars N | --max-tokens N]
+                                          top passages with path, line range and score
+  context QUERY [--k N] [--tag T] [--max-chars N | --max-tokens N]
+                                          compact <rag_context> block (default ceiling 2400 chars)
+
+Results drop near-duplicate passages (same file and section, overlapping lines,
+or mostly the same words) and passages scoring under 20% of the best one. With
+a ceiling, each passage keeps only the lines that mention the query. When nothing
+is relevant enough, `context` says NO_EVIDENCE instead of returning weak text.
   forget PATH...                          remove indexed files under these paths
   sources [--tag T]                       list indexed files
   stats                                   documents, chunks and tags
@@ -181,12 +188,61 @@ def ingest(conn, paths, tag='', max_kb=512, root=None):
     return report
 
 
+CHARS_PER_TOKEN = 4          # rough estimate used by --max-tokens
+DEFAULT_CONTEXT_CHARS = 2400  # context default ceiling; retrieve has none unless asked
+MIN_RELATIVE_SCORE = 0.2      # drop passages scoring under 20% of the best one
+NEAR_DUPLICATE = 0.8          # word-set overlap above this counts as the same passage
+NO_EVIDENCE = ('NO_EVIDENCE: no indexed passage is relevant enough. '
+               'Say what is missing and ask before proceeding.')
+
+
+def terms_of(query):
+    return [t for t in re.findall(r'\w+', query or '', re.UNICODE) if len(t) > 1]
+
+
 def fts_query(query):
-    terms = [t for t in re.findall(r'\w+', query, re.UNICODE) if len(t) > 1]
-    return ' OR '.join(f'"{t}"*' for t in terms)
+    return ' OR '.join(f'"{t}"*' for t in terms_of(query))
 
 
-def retrieve(conn, query, k=5, tag=None):
+def budget_chars(max_chars=None, max_tokens=None):
+    limits = [v for v in (max_chars, (max_tokens or 0) * CHARS_PER_TOKEN or None) if v]
+    return min(limits) if limits else None
+
+
+def words(text):
+    return set(re.findall(r'\w+', text.casefold()))
+
+
+def near_duplicate(a, b):
+    if a['path'] == b['path'] and (a['heading'] == b['heading'] and a['heading']
+                                   or a['start_line'] <= b['end_line'] and b['start_line'] <= a['end_line']):
+        return True
+    wa, wb = words(a['text']), words(b['text'])
+    return bool(wa and wb) and len(wa & wb) / min(len(wa), len(wb)) >= NEAR_DUPLICATE
+
+
+def distill(text, query, limit):
+    """Keep the lines that mention a query term (plus one line around), then clip."""
+    lines = [l for l in text.splitlines() if l.strip()]
+    keys = [t.casefold() for t in terms_of(query)]
+    hit = [i for i, l in enumerate(lines) if any(k in l.casefold() for k in keys)]
+    if hit:
+        keep = sorted({j for i in hit for j in (i - 1, i, i + 1) if 0 <= j < len(lines)})
+        out, last = [], None
+        for j in keep:
+            if last is not None and j != last + 1:
+                out.append('…')
+            out.append(lines[j].strip())
+            last = j
+        lines = out
+    else:
+        lines = [l.strip() for l in lines]
+    text = '\n'.join(lines)
+    return text if len(text) <= limit else text[:max(0, limit - 1)].rstrip() + '…'
+
+
+def retrieve(conn, query, k=5, tag=None, max_chars=None, max_tokens=None, min_relative=MIN_RELATIVE_SCORE):
+    """Top passages, without near-duplicates and weak matches, inside an optional character ceiling."""
     q = fts_query(query)
     if not q:
         return []
@@ -199,20 +255,54 @@ def retrieve(conn, query, k=5, tag=None):
         sql += ' AND d.tag = ?'
         args.append(tag)
     sql += ' ORDER BY score LIMIT ?'
-    args.append(int(k))
-    return [dict(r) for r in conn.execute(sql, args)]
+    args.append(int(k) * 4)
+    candidates = [dict(r) for r in conn.execute(sql, args)]
+    if not candidates:
+        return []
+    best = candidates[0]['score']  # BM25 here is negative: lower is better
+    hits = []
+    for c in candidates:
+        if best < 0 and c['score'] / best < min_relative:
+            continue
+        if any(near_duplicate(c, h) for h in hits):
+            continue
+        hits.append(c)
+        if len(hits) >= int(k):
+            break
+    limit = budget_chars(max_chars, max_tokens)
+    if limit is None:
+        return hits
+    out, left = [], limit
+    for h in hits:
+        head = len(h['path']) + 40
+        if left - head < 80:
+            break
+        h = dict(h, text=distill(h['text'], query, left - head))
+        out.append(h)
+        left -= head + len(h['text'])
+    return out
 
 
-def context(conn, query, k=5, tag=None):
-    hits = retrieve(conn, query, k, tag)
+def context(conn, query, k=5, tag=None, max_chars=None, max_tokens=None, compact_fallback=False):
+    """Compact <rag_context> block inside a strict ceiling, with an explicit fallback."""
+    limit = budget_chars(max_chars, max_tokens) or DEFAULT_CONTEXT_CHARS
+    open_tag, close_tag = f'<rag_context query="{query}">', '</rag_context>'
+    room = limit - len(open_tag) - len(close_tag) - 2
+    hits = retrieve(conn, query, k, tag, max_chars=max(0, room)) if room > 120 else []
     if not hits:
-        return f'No indexed passage matches: {query}'
-    parts = [f'Retrieved {len(hits)} passage(s) for: {query}', '']
+        if compact_fallback:
+            return ''
+        block = '\n'.join([open_tag, NO_EVIDENCE, close_tag])
+        return block if len(block) <= limit else NO_EVIDENCE[:limit]
+    parts, used = [], 0
     for n, h in enumerate(hits, 1):
-        where = f'{h["path"]}:{h["start_line"]}-{h["end_line"]}'
-        title = f' — {h["heading"]}' if h['heading'] else ''
-        parts += [f'[{n}] {where}{title}', '```', h['text'], '```', '']
-    return '\n'.join(parts)
+        title = f' § {h["heading"]}' if h['heading'] else ''
+        piece = f'[{n}] {h["path"]}:{h["start_line"]}-{h["end_line"]}{title}\n{h["text"]}'
+        if used + len(piece) + 1 > room:
+            break
+        parts.append(piece)
+        used += len(piece) + 1
+    return '\n'.join([open_tag, *parts, close_tag])
 
 
 def forget(conn, paths, root=None):
@@ -260,6 +350,8 @@ def main(argv=None):
     for name in ('retrieve', 'context'):
         r = sub.add_parser(name); r.add_argument('query'); r.add_argument('--k', type=int, default=5)
         r.add_argument('--tag')
+        r.add_argument('--max-chars', type=int, help='Strict ceiling for the returned text')
+        r.add_argument('--max-tokens', type=int, help='Same ceiling as estimated tokens (4 chars each)')
     f = sub.add_parser('forget'); f.add_argument('paths', nargs='+')
     s = sub.add_parser('sources'); s.add_argument('--tag')
     sub.add_parser('stats')
@@ -269,9 +361,9 @@ def main(argv=None):
         if args.cmd == 'ingest':
             out = ingest(conn, args.paths, args.tag, args.max_kb)
         elif args.cmd == 'retrieve':
-            out = retrieve(conn, args.query, args.k, args.tag)
+            out = retrieve(conn, args.query, args.k, args.tag, args.max_chars, args.max_tokens)
         elif args.cmd == 'context':
-            print(context(conn, args.query, args.k, args.tag))
+            print(context(conn, args.query, args.k, args.tag, args.max_chars, args.max_tokens))
             return 0
         elif args.cmd == 'forget':
             out = forget(conn, args.paths)

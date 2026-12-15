@@ -599,23 +599,260 @@ class TokenEconomySkillTests(unittest.TestCase):
             flow = memory.add(conn, 'flow', 'Open PR to release', '1. branch 2. push 3. PR', 'PR 1, 2026-12-15')
             memory.add(conn, 'handoff', 'Bug 1', 'Done: x. Next: y.', 'session 2026-12-15')
             self.assertEqual(memory.search(conn, 'PR release', kind='flow')[0]['id'], flow['id'])
-            self.assertEqual(len(memory.export(conn, Path(temp) / 'out')), 7)
+            self.assertEqual(len(memory.export(conn, Path(temp) / 'out')), len(memory.KINDS))
             conn.close()
 
     def test_old_database_is_migrated(self):
         memory = load_memory_module()
+        for kinds in (LEGACY_KINDS_V1, LEGACY_KINDS_V2):
+            with tempfile.TemporaryDirectory() as temp:
+                db = Path(temp) / 'memory.db'
+                raw = sqlite3.connect(db)
+                raw.executescript(legacy_schema(kinds))
+                raw.execute("INSERT INTO entries (kind, title, body, source, status, created_at, updated_at) "
+                            "VALUES ('lesson', 'Old lesson', 'keep me', 'user', 'active', '2026-12-01', '2026-12-01')")
+                raw.execute("INSERT INTO entries (kind, title, body, source, status, superseded_by, created_at, updated_at) "
+                            "VALUES ('lesson', 'Older lesson', 'gone', 'user', 'superseded', 1, '2026-11-01', '2026-11-01')")
+                raw.commit(); raw.close()
+                conn = memory.connect(db)
+                columns = {r[1] for r in conn.execute('PRAGMA table_info(entries)')}
+                self.assertIn('scope', columns)
+                old = memory.get(conn, 1)
+                self.assertEqual((old['title'], old['scope'], old['created_at']), ('Old lesson', '', '2026-12-01'))
+                self.assertEqual(memory.get(conn, 2)['status'], 'superseded')
+                self.assertEqual(memory.search(conn, 'keep')[0]['title'], 'Old lesson')
+                memory.add(conn, 'flow', 'New flow', 'steps', 'test')
+                memory.add(conn, 'example', 'New example', 'Input: a. Output: b.', 'test')
+                conn.close()
+                again = memory.connect(db)  # a second connect is a no-op
+                self.assertEqual(len(memory.list_entries(again, include_closed=True)), 4)
+                again.close()
+
+
+LEGACY_KINDS_V1 = ('project', 'decision', 'lesson', 'glossary', 'question')
+LEGACY_KINDS_V2 = LEGACY_KINDS_V1 + ('flow', 'handoff')
+
+
+def legacy_schema(kinds):
+    """The entries table as released before `example` and `scope` existed."""
+    allowed = ','.join(f"'{k}'" for k in kinds)
+    return f"""
+    CREATE TABLE entries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL CHECK (kind IN ({allowed})),
+      title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', source TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','superseded','answered')),
+      superseded_by INTEGER REFERENCES entries(id),
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE VIRTUAL TABLE entries_fts USING fts5(title, body, content='entries', content_rowid='id');
+    CREATE TRIGGER entries_ai AFTER INSERT ON entries BEGIN
+      INSERT INTO entries_fts(rowid, title, body) VALUES (new.id, new.title, new.body);
+    END;
+    """
+
+
+def load_rag_module():
+    spec = importlib.util.spec_from_file_location('jade_rag', ROOT / 'skills/jade-memory/scripts/rag.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class BriefAndBudgetTests(unittest.TestCase):
+    """`brief` start pack, resilient search, RAG ceilings and dedup, conflicts and secrets."""
+
+    def setUp(self):
+        self.memory = load_memory_module()
+        self.rag = load_rag_module()
+        self.temp = tempfile.TemporaryDirectory()
+        self.base = Path(self.temp.name)
+        self.conn = self.memory.connect(self.base / 'memory.db')
+
+    def tearDown(self):
+        self.conn.close()
+        self.temp.cleanup()
+
+    def index_docs(self):
+        docs = self.base / 'docs'; docs.mkdir()
+        long_section = '\n'.join(f'Linha {i} sobre tabela de medidas e grade.' for i in range(120))
+        (docs / 'medidas.md').write_text('# Medidas\n\n## Grade\n' + long_section + '\n', encoding='utf-8')
+        (docs / 'copia.md').write_text('# Cópia\n\n## Grade\n' + long_section + '\n', encoding='utf-8')
+        (docs / 'bom.md').write_text('# BOM\nO BOM congelado fica somente leitura.\n', encoding='utf-8')
+        rag_conn = self.rag.connect(self.base / 'memory.db')
+        self.rag.ingest(rag_conn, [str(docs)], tag='docs', root=self.base)
+        return rag_conn
+
+    def test_search_falls_back_when_all_terms_do_not_match(self):
+        lesson = self.memory.add(self.conn, 'lesson', 'Hours field', 'Do: use the hours field.', 'user, 2026-12-15')
+        self.assertEqual(self.memory.search(self.conn, 'hours'), [self.memory.get(self.conn, lesson['id'])])
+        found = self.memory.search(self.conn, 'where do estimated hours go for the story')
+        self.assertEqual([e['id'] for e in found], [lesson['id']])
+        self.assertEqual(self.memory.search(self.conn, 'zzz qqq'), [])
+
+    def test_brief_respects_budget_and_order(self):
+        self.memory.add(self.conn, 'handoff', 'Old topic', 'Done: a.', 'session 2026-12-01')
+        newer = self.memory.add(self.conn, 'handoff', 'Bug 321037', 'Done: PR 159643. Next: QA.', 'session 2026-12-15')
+        self.conn.execute("UPDATE entries SET updated_at = '2099-01-01T00:00:00+00:00' WHERE id = ?", (newer['id'],))
+        self.memory.add(self.conn, 'lesson', 'Simulation prices', 'Do: 2 decimals.', 'user, 2026-11-01')
+        specific = self.memory.add(self.conn, 'lesson', 'Simulation prices', 'Do: 4 decimals in simulations.',
+                                   'bug 314380, 2026-12-01', scope='module:simulations')
+        self.memory.add(self.conn, 'glossary', 'Custom.DevFrontPrincipal', 'Type: person.', 'Azure API')
+        for i in range(40):
+            self.memory.add(self.conn, 'lesson', f'Filler lesson {i} simulation', 'x' * 300, 'test')
+        text = self.memory.brief(self.conn, 'simulation prices DevFrontPrincipal', scope='module:simulations',
+                                 max_chars=900, rag=False)
+        self.assertLessEqual(len(text), 900)
+        self.assertTrue(text.startswith('<active_memory>') and text.endswith('</active_memory>'))
+        self.assertIn('Bug 321037', text)
+        self.assertNotIn('Old topic', text)
+        self.assertIn(f'#{specific["id"]} Simulation prices', text)
+        self.assertNotIn('2 decimals', text)  # the global entry loses to the scoped one
+
+    def test_brief_includes_rag_within_budget(self):
+        rag_conn = self.index_docs()
+        self.memory.add(self.conn, 'lesson', 'Frozen BOM', 'Do: read only.', 'story 282952')
+        text = self.memory.brief(self.conn, 'BOM congelado', max_chars=700)
+        self.assertLessEqual(len(text), 700)
+        self.assertIn('<rag_context', text)
+        self.assertIn('docs/bom.md:', text)
+        empty = self.memory.brief(self.conn, '', max_chars=300)
+        self.assertLessEqual(len(empty), 300)
+        rag_conn.close()
+
+    def test_brief_and_examples_cli(self):
+        script = ROOT / 'skills/jade-memory/scripts/memory.py'
+        db = str(self.base / 'memory.db')
+        run = lambda *a: subprocess.run([sys.executable, str(script), '--db', db, *a],
+                                        capture_output=True, text=True, encoding='utf-8')
+        self.assertEqual(run('add', 'example', 'Status answer', '--body', 'Input: q. Output: table.',
+                             '--source', 'user, 2026-12-15').returncode, 0)
+        out = run('brief', '--query', 'status', '--max-chars', '400', '--no-rag')
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertLessEqual(len(out.stdout.strip()), 400)
+        examples = run('examples', 'status answer', '--k', '1')
+        self.assertIn('<reference_examples>', examples.stdout)
+        self.assertIn('Status answer', examples.stdout)
+
+    def test_rag_character_ceiling_and_dedup(self):
+        rag_conn = self.index_docs()
+        raw = self.rag.retrieve(rag_conn, 'tabela medidas grade', k=5)
+        self.assertEqual(len({(h['path'], h['heading']) for h in raw}), len(raw))  # one per section
+        for limit in (300, 800, 1500):
+            block = self.rag.context(rag_conn, 'tabela medidas grade', k=5, max_chars=limit)
+            self.assertLessEqual(len(block), limit, limit)
+            self.assertIn('<rag_context', block)
+        tokens = self.rag.context(rag_conn, 'tabela medidas grade', max_tokens=100)
+        self.assertLessEqual(len(tokens), 400)
+        capped = self.rag.retrieve(rag_conn, 'tabela medidas grade', k=5, max_chars=600)
+        self.assertLessEqual(sum(len(h['text']) for h in capped), 600)
+        missing = self.rag.context(rag_conn, 'inexistente palavra', max_chars=500)
+        self.assertIn('NO_EVIDENCE', missing)
+        rag_conn.close()
+
+    def test_rag_cli_max_chars(self):
+        self.index_docs().close()
+        script = ROOT / 'skills/jade-memory/scripts/rag.py'
+        out = subprocess.run([sys.executable, str(script), '--db', str(self.base / 'memory.db'), 'context',
+                              'tabela medidas', '--max-chars', '500'], capture_output=True, text=True, encoding='utf-8')
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertLessEqual(len(out.stdout.rstrip('\n')), 500)
+
+    def test_dedup_is_accent_and_case_insensitive(self):
+        self.memory.add(self.conn, 'lesson', 'Preço com 4 casas', 'Do: 4.', 'user')
+        with self.assertRaisesRegex(ValueError, 'exists'):
+            self.memory.add(self.conn, 'lesson', 'preco  com 4 CASAS!', '', 'user')
+        self.memory.add(self.conn, 'lesson', 'Preço com 4 casas', 'Do: 4 here.', 'user', scope='module:bom')
+
+    def test_secrets_still_refused_everywhere(self):
+        for kind in ('example', 'handoff', 'lesson'):
+            with self.assertRaisesRegex(ValueError, 'secret'):
+                self.memory.add(self.conn, kind, 'Leak', 'token: abcdef1234567890', 'test')
+        with self.assertRaisesRegex(ValueError, 'secret'):
+            self.memory.add(self.conn, 'lesson', 'Scoped', 'ok', 'test', scope='Bearer abcdefghijklmnopqrstuvwxyz123')
+        lesson = self.memory.add(self.conn, 'lesson', 'Clean', 'ok', 'test')
+        with self.assertRaisesRegex(ValueError, 'secret'):
+            self.memory.update(self.conn, lesson['id'], body='ghp_abcdefghijklmnopqrstuvwxyz12')
+        docs = self.base / 'docs'; docs.mkdir()
+        (docs / 'leak.md').write_text('api_key = abcdefghijklmnop1234', encoding='utf-8')
+        (docs / '.env').write_text('SECRET=abcdefghijklmnop', encoding='utf-8')
+        rag_conn = self.rag.connect(self.base / 'memory.db')
+        report = self.rag.ingest(rag_conn, [str(docs)], root=self.base)
+        self.assertEqual((report['indexed'], report['skipped_secret']), (0, 1))
+        self.assertIn('NO_EVIDENCE', self.rag.context(rag_conn, 'api key'))
+        rag_conn.close()
+
+
+class ContextArchitectureTests(unittest.TestCase):
+    """Static prefix and context slots stay in sync across prompts; installs stay clean."""
+
+    MIRRORS = ('AGENTS.md', 'AGENT-PROMPT.md', 'docs/orchestrator-prompt.md')
+
+    def load_sync(self):
+        spec = importlib.util.spec_from_file_location('jade_sync', ROOT / 'scripts/sync-instructions.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_markers_present_and_static_prefix_first(self):
+        body = read('skills/jade-workflow/SKILL.md')
+        for name in ('static-prefix', 'context-slots'):
+            for path in ('skills/jade-workflow/SKILL.md', *self.MIRRORS):
+                text = read(path)
+                self.assertEqual(text.count(f'<!-- jade:{name}:start -->'), 1, (path, name))
+                self.assertEqual(text.count(f'<!-- jade:{name}:end -->'), 1, (path, name))
+        self.assertLess(body.index('jade:static-prefix:start'), body.index('## Pillars'))
+        agent = read('.claude/agents/jade.md')
+        self.assertIn('<!-- jade:static-prefix:start -->', agent)
+        self.assertNotIn('jade:context-slots', agent)
+
+    def test_slots_and_learning_format(self):
+        body = read('skills/jade-workflow/SKILL.md')
+        for tag in ('<active_memory>', '<reference_examples>', '<rag_context>', '<learning>', 'NO_EVIDENCE'):
+            self.assertIn(tag, body)
+        self.assertIn('Never fill the gap with a guess', body)
+
+    def test_mirrors_match_generator(self):
+        sync = self.load_sync()
+        for name, content in sync.outputs().items():
+            self.assertEqual((ROOT / name).read_text(encoding='utf-8'), content, name)
+
+    def test_generator_detects_drift(self):
+        sync = self.load_sync()
         with tempfile.TemporaryDirectory() as temp:
-            db = Path(temp) / 'memory.db'
-            old_schema = memory.SCHEMA.replace(",'flow','handoff'", '')
-            raw = sqlite3.connect(db)
-            raw.executescript(old_schema)
-            raw.execute("INSERT INTO entries (kind, title, body, source, created_at, updated_at) "
-                        "VALUES ('lesson', 'Old lesson', 'keep me', 'user', '2026-12-01', '2026-12-01')")
-            raw.commit(); raw.close()
-            conn = memory.connect(db)
-            self.assertEqual(memory.search(conn, 'keep')[0]['title'], 'Old lesson')
-            memory.add(conn, 'flow', 'New flow', 'steps', 'test')
-            conn.close()
+            root = Path(temp)
+            for rel in ('skills/jade-workflow/SKILL.md', 'docs/orchestrator-prompt.md'):
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ROOT / rel, root / rel)
+            doc = root / 'docs/orchestrator-prompt.md'
+            doc.write_text(doc.read_text(encoding='utf-8').replace('**Answer first.**', '**Hello.**'),
+                           encoding='utf-8')
+            fixed = sync.outputs(root)['docs/orchestrator-prompt.md']
+            self.assertIn('**Answer first.**', fixed)
+            self.assertNotIn('**Hello.**', fixed)
+            doc.write_text('no markers', encoding='utf-8')
+            with self.assertRaises(SystemExit):
+                sync.outputs(root)
+
+    def test_core_install_is_clean(self):
+        cache = ROOT / 'skills/jade-memory/scripts/__pycache__'
+        cache.mkdir(exist_ok=True)
+        (cache / 'probe.cpython-0.pyc').write_bytes(b'x')
+        try:
+            with tempfile.TemporaryDirectory() as temp:
+                project = Path(temp)
+                (project / 'README.md').write_text('mine', encoding='utf-8')
+                jade.install(project, core_only=True)
+                files = sorted(p.relative_to(project).as_posix() for p in project.rglob('*') if p.is_file())
+                allowed = ('.claude/skills/', '.claude/agents/jade.md', '.jade/installation-claude-code.json',
+                           'jade.project.example.json', '.mcp.jade.example.json', 'README.md')
+                self.assertEqual([f for f in files if not f.startswith(allowed)], [])
+                self.assertFalse([f for f in files if '__pycache__' in f or f.endswith('.pyc')])
+                self.assertFalse((project / '.jade/memory').exists())
+                self.assertEqual((project / 'README.md').read_text(encoding='utf-8'), 'mine')
+                installed = (project / '.claude/agents/jade.md').read_text(encoding='utf-8')
+                self.assertIn('jade:static-prefix:start', installed)
+        finally:
+            (cache / 'probe.cpython-0.pyc').unlink()
 
 if __name__ == '__main__':
     unittest.main()
