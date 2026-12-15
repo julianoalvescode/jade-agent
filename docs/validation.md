@@ -1,4 +1,4 @@
-# Validation of release 3.0.0
+# Validation of release 2.0.0
 
 Date: 2026-11-03. Host: Windows, Python 3.12.10.
 
@@ -15,7 +15,7 @@ Date: 2026-11-03. Host: Windows, Python 3.12.10.
 | PDF test report script (`test-report.mjs`) | PASS | `node --test tests/`: 12 tests - argument parsing, scenario ID, suite/step/retry parsing, gate states (flaky = FAIL, no evidence = NOT RUN), matrix merge across browsers, attachment size budget, PT-BR HTML with escaping, PDF incremental update (offsets, sorted name tree, byte-exact streams, existing `/Names`), xref-stream rejection and `main` wiring |
 | PDF report end to end with real Playwright | PASS | Demo journey (Playwright 1.65.2, Chromium headless shell 1248): 1 passed + 1 failing on purpose. PDF of 6 pages opened by `pypdf` in strict mode; 6 screenshots inline with masked fields; 4 attachments (2 videos, 2 traces) byte-size equal to the source files; PT-BR sections and states present. Not checked in Acrobat/Foxit |
 | English-only skills and instructions | PASS | `EnglishOnlyTests` |
-| Full install with community skills | NOT RUN | Not repeated for 3.0.0; the community manifest entries did not change |
+| Full install with community skills | NOT RUN | Not repeated for 2.0.0; the community manifest entries did not change |
 | Claude and the team's real connectors | NOT RUN | User authentication and runtime unavailable in this environment |
 | Clients other than Claude/Codex | NOT RUN | Directory mappings provided; loading by the client not exercised |
 
