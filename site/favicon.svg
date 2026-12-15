@@ -1,15 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-labelledby="t">
   <title id="t">Jade</title>
-  <rect width="32" height="32" rx="8" fill="#141318"/>
-  <g stroke="#141318" stroke-width="0.6" stroke-linejoin="round">
-    <polygon points="4,14 9,9 12,14" fill="#c9bdf0"/>
-    <polygon points="9,9 16,9 12,14" fill="#e4ddf8"/>
-    <polygon points="16,9 20,14 12,14" fill="#f3efff"/>
-    <polygon points="16,9 23,9 20,14" fill="#d8cff6"/>
-    <polygon points="23,9 28,14 20,14" fill="#a99be0"/>
-    <polygon points="4,14 12,14 16,27" fill="#8f7fd1"/>
-    <polygon points="12,14 20,14 16,27" fill="#b4a6e8"/>
-    <polygon points="20,14 28,14 16,27" fill="#5b4b9a"/>
-  </g>
-  <path d="M25 4.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z" fill="#e4ddf8"/>
+  <rect width="32" height="32" rx="9" fill="#141318"/>
+  <path d="M10 9.5h12l5 5-11 12.5L5 14.5z" fill="#e4ddf8" stroke="#e4ddf8" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M5.5 14.5h21" stroke="#141318" stroke-width="1.6" stroke-linecap="round"/>
 </svg>
