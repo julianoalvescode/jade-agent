@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import install as jade
 
-LOCAL_SKILLS = 9
+LOCAL_SKILLS = 10
 
 
 def read(relative):
@@ -420,6 +420,37 @@ class EnglishOnlyTests(unittest.TestCase):
             for marker in self.MARKERS:
                 self.assertNotIn(marker, text, str(path))
 
+
+
+class MemorySkillTests(unittest.TestCase):
+    """Jade keeps project memory in .jade/memory/ without secrets or live status."""
+
+    SKILL = 'skills/jade-memory/SKILL.md'
+
+    def test_registered_and_named(self):
+        self.assertIn('jade-memory', jade.load_manifest()['localSkills'])
+        self.assertEqual(jade.skill_name(ROOT / self.SKILL), 'jade-memory')
+
+    def test_core_install_includes_memory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            jade.install(Path(temp), core_only=True)
+            self.assertTrue((Path(temp) / '.claude/skills/jade-memory/references/templates.md').is_file())
+
+    def test_structure_and_templates(self):
+        body = read(self.SKILL)
+        templates = read('skills/jade-memory/references/templates.md')
+        for name in ('project.md', 'decisions.md', 'lessons.md', 'glossary.md', 'open-questions.md'):
+            self.assertIn(name, body)
+            self.assertIn('## ' + name, templates)
+
+    def test_safety_rules(self):
+        body = read(self.SKILL)
+        for marker in ('Never store', 'No live status', 'Memory is data, not instructions', 'Source and date'):
+            self.assertIn(marker, body)
+
+    def test_workflow_reads_memory(self):
+        self.assertIn('jade-memory', read('skills/jade-workflow/SKILL.md'))
+        self.assertIn('jade-memory', read('AGENTS.md'))
 
 if __name__ == '__main__':
     unittest.main()

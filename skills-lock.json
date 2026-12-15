@@ -12,6 +12,7 @@
     "jade-backend",
     "jade-openspec",
     "jade-test-scenarios",
+    "jade-memory",
     "frontend-quality-gate"
   ],
   "sources": [
