@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🪷 Jade
+<img src="site/favicon.svg" alt="Jade butterfly logo" width="96" height="96">
+
+# Jade
 
 **A senior full-stack engineer for Claude Code — one agent, many skills, always with OpenSpec.**
 
