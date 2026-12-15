@@ -21,6 +21,17 @@ jobs:
         run: python3 -m unittest discover -s tests -v
       - name: Test PDF report script
         run: node --test "tests/*.test.mjs"
+      - name: Core install leaves a clean target project
+        run: |
+          project_dir="$(mktemp -d)"
+          python3 scripts/install.py claude-code --project "$project_dir" --core-only
+          python3 scripts/install.py codex --project "$project_dir" --core-only
+          if find "$project_dir" \( -name '__pycache__' -o -name '*.pyc' -o -name 'memory.db' \) | grep -q .; then
+            echo "Install left caches or a memory database in the target project"; exit 1
+          fi
+          grep -q 'jade:static-prefix:start' "$project_dir/.claude/agents/jade.md"
+          grep -q 'jade:static-prefix:start' "$project_dir/JADE.md"
+          test -z "$(git status --porcelain)" || { git status --porcelain; echo "Install changed the bundle checkout"; exit 1; }
       - name: Full installation smoke test
         if: github.event_name == 'workflow_dispatch' && inputs.full_install
         run: |

@@ -1,6 +1,6 @@
 ---
 name: jade-token-economy
-description: Spend fewer tokens without losing correctness. Use on every Jade invocation — memory and RAG before reading, saved flows and handoffs instead of rediscovery, rtk to compress command output, focused reads and checks, lean context and cache-friendly sessions. Never trade correctness, security or evidence for tokens.
+description: Spend fewer tokens without losing correctness. Use on every Jade invocation — triage when to skip memory and RAG, a per-turn context budget, distilled passages, progressive session summaries, memory and RAG before reading, saved flows and handoffs instead of rediscovery, rtk to compress command output, focused reads and checks, lean context and cache-friendly sessions. Never trade correctness, security or evidence for tokens.
 ---
 
 # Jade — token economy
@@ -9,14 +9,66 @@ Every turn re-sends the whole context, so waste compounds. Spend tokens where
 they buy correctness; cut everything else. Correctness, security and real
 evidence always win over savings.
 
+## Triage: when to skip memory and RAG
+
+Retrieval costs tokens too. Decide first, in this order:
+
+| Situation | Memory `brief` | RAG `context` |
+| --- | --- | --- |
+| Small talk, thanks, a yes/no about the last answer | Skip | Skip |
+| The user's message holds every fact needed (pasted text, explicit values) | Skip | Skip |
+| Follow-up inside the same task, brief already in context | Skip | Only for a new question |
+| General knowledge (language syntax, public library API) | Skip | Skip |
+| Mechanical edit in a file already open | Skip | Skip |
+| Anything about this project: names, fields, rules, conventions, past decisions | Run | When memory does not answer |
+| Before asking the user a question | Run | Run |
+
+When unsure, run `brief` with a short query; it is capped and cheap.
+
+## Context budget
+
+Default ceilings per turn. Lower them for a small task; raise one only with a
+reason you can state.
+
+| Block | Ceiling | How |
+| --- | --- | --- |
+| `<active_memory>` start pack | 2,500 chars (~600 tokens) | `memory.py brief --max-chars 2500` |
+| `<rag_context>` | 2,400 chars (~600 tokens), at most 5 passages | `rag.py context --max-chars 2400` or `--max-tokens 600` |
+| `<reference_examples>` | 1,500 chars, at most 3 | `memory.py examples --k 3` |
+| One file read | the smallest range that answers; about 200 lines | read by symbol or line range |
+| Command output | failures and the last 40 lines | `rtk`, `--reporter=dot`, `Select-Object -Last 40` |
+
+If the budget runs out before the evidence is enough, stop and say which fact is
+missing; do not widen every ceiling at once.
+
+## Distill before keeping
+
+- Keep only the lines that answer the question and cite their `path:start-end`;
+  `rag.py` already does this when a ceiling is set.
+- Replace a long log or response with its key lines plus where to find the rest.
+- Drop near-duplicates: one passage per file section is enough.
+- Never distill away an error message, a failing assertion or evidence you will
+  quote; keep those verbatim.
+
+## Progressive summary for long sessions
+
+- Every few completed steps, and always before compaction or a context switch,
+  write or update one `handoff` for the topic: Goal, Decisions, Done, Failed,
+  Next, Open. Keep it under about 15 lines.
+- Supersede the previous handoff of the same topic instead of adding another.
+- After compaction, resume from the handoff and `brief`, not from memory of the
+  conversation; re-read live status before reporting it.
+
 ## Order of operations
 
-1. **Remember before reading.** Run `jade-memory`: lessons and glossary, then
-   `search` the task's key words. `list --kind handoff` when resuming work.
+1. **Remember before reading.** Run `jade-memory` `brief --query "<task words>"`
+   (last handoff, lessons, glossary, short RAG excerpts under one budget).
+   Widen with `search` or `list --kind handoff` only when the brief is not enough.
 2. **Reuse a flow.** `search` flows for the task (PR, E2E, release, ticket
    update). Follow a matching flow instead of rediscovering steps.
 3. **Retrieve before scanning.** `rag.py context "<question>" --k 5` before
-   opening folders. Open only the cited `path:start-end`.
+   opening folders. Open only the cited `path:start-end`. `NO_EVIDENCE` means
+   the index does not know: say so instead of guessing.
 4. **Read narrow.** Symbol or name search first, then the smallest range that
    answers the question. Do not reread a file that has not changed.
 5. **Run narrow.** Focused tests and checks for the changed paths; the full suite

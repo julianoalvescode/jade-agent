@@ -87,7 +87,8 @@ def copy_skill(source, target, expected):
     if source.is_symlink() or skill_name(source / 'SKILL.md') != expected:
         raise ValueError('Unexpected identity for skill: ' + expected)
     fingerprint(source)
-    shutil.copytree(source, target)
+    # Local caches never ship: a skill script run in this checkout leaves __pycache__ behind.
+    shutil.copytree(source, target, ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '.DS_Store'))
     return fingerprint(target)
 
 def guarded_destination(project, relative):

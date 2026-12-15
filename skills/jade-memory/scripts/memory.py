@@ -1,23 +1,32 @@
 #!/usr/bin/env python3
-"""Jade project memory stored in SQLite (Python standard library only).
+"""Jade project memory stored in SQLite (Python 3.10+ standard library only).
 
 Database: <project>/.jade/memory/memory.db (override with --db or JADE_MEMORY_DB).
 
 Commands:
   init                                  create the database
   where                                 show the project root and database path
-  add KIND TITLE --body TEXT --source S add an entry (kinds: project, decision,
-                                        lesson, glossary, question, flow, handoff)
-  update ID [--title] [--body] [--source]
+  add KIND TITLE --body TEXT --source S [--scope SCOPE]
+                                        add an entry (kinds: project, decision, lesson,
+                                        glossary, question, flow, handoff, example)
+  update ID [--title] [--body] [--source] [--scope]
   supersede ID --by NEW_ID              mark ID as replaced by NEW_ID
   answer ID --decision NEW_ID           close a question with a decision entry
   get ID                                show one entry
   list [--kind K] [--all]               list active entries (--all includes closed)
-  search QUERY [--kind K] [--limit N]   full-text search over title and body
+  search QUERY [--kind K] [--limit N]   full-text search; all terms first, then any term
+  brief [--query Q] [--scope S] [--max-chars N] [--no-rag]
+                                        minimal start pack: last handoff, relevant lessons,
+                                        matching glossary and decisions, short RAG excerpts
+  examples QUERY [--k N] [--max-chars N]
+                                        approved examples and flows as <reference_examples>
   export [--out DIR]                    write one Markdown file per kind
   stats                                 count entries by kind and status
 
 Every entry needs a source. Text that looks like a secret is refused.
+Stable memory (project, decision, lesson, glossary) is kept apart from reusable
+reference material (flow, example). When two entries conflict, the more specific
+scope wins, then the most recently updated.
 """
 import argparse
 import datetime as dt
@@ -28,17 +37,20 @@ import re
 import sqlite3
 import subprocess
 import sys
+import unicodedata
 
-KINDS = ('project', 'decision', 'lesson', 'glossary', 'question', 'flow', 'handoff')
+KINDS = ('project', 'decision', 'lesson', 'glossary', 'question', 'flow', 'handoff', 'example')
+STABLE_KINDS = ('project', 'decision', 'lesson', 'glossary')
+EXAMPLE_KINDS = ('example', 'flow')
 FILES = {
     'project': 'project.md', 'decision': 'decisions.md', 'lesson': 'lessons.md',
     'glossary': 'glossary.md', 'question': 'open-questions.md',
-    'flow': 'flows.md', 'handoff': 'handoffs.md',
+    'flow': 'flows.md', 'handoff': 'handoffs.md', 'example': 'examples.md',
 }
 TITLES = {
     'project': 'Project', 'decision': 'Decisions', 'lesson': 'Lessons',
     'glossary': 'Glossary', 'question': 'Open questions',
-    'flow': 'Flows', 'handoff': 'Handoffs',
+    'flow': 'Flows', 'handoff': 'Handoffs', 'example': 'Examples',
 }
 SECRET_PATTERNS = [
     re.compile(r'(?i)\b(password|passwd|senha|secret|api[_-]?key|token|bearer)\b\s*[:=]\s*\S{6,}'),
@@ -48,13 +60,18 @@ SECRET_PATTERNS = [
     re.compile(r'\bAKIA[0-9A-Z]{16}\b'),
     re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----'),
 ]
+DEFAULT_BRIEF_CHARS = 2500
+ENTRY_CHARS = 320
+COLUMNS = ('id', 'kind', 'title', 'body', 'source', 'scope', 'status', 'superseded_by',
+           'created_at', 'updated_at')
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS entries (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind          TEXT NOT NULL CHECK (kind IN ('project','decision','lesson','glossary','question','flow','handoff')),
+  kind          TEXT NOT NULL CHECK (kind IN ('project','decision','lesson','glossary','question','flow','handoff','example')),
   title         TEXT NOT NULL,
   body          TEXT NOT NULL DEFAULT '',
   source        TEXT NOT NULL,
+  scope         TEXT NOT NULL DEFAULT '',
   status        TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','superseded','answered')),
   superseded_by INTEGER REFERENCES entries(id),
   created_at    TEXT NOT NULL,
@@ -116,10 +133,17 @@ def default_db(start=None):
 
 
 def migrate(conn):
-    """Rebuild `entries` when an older database lacks the newer kinds."""
+    """Rebuild `entries` when an older database lacks a kind or the scope column.
+
+    Rows, ids and timestamps are kept; older rows get an empty (global) scope.
+    """
     row = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'entries'").fetchone()
-    if not row or "'handoff'" in row[0]:
+    if not row:
         return
+    columns = {r[1] for r in conn.execute('PRAGMA table_info(entries)')}
+    if "'example'" in row[0] and 'scope' in columns:
+        return
+    keep = [c for c in COLUMNS if c in columns]
     conn.executescript("""
     PRAGMA foreign_keys = OFF;
     DROP TRIGGER IF EXISTS entries_ai; DROP TRIGGER IF EXISTS entries_ad; DROP TRIGGER IF EXISTS entries_au;
@@ -127,9 +151,9 @@ def migrate(conn):
     ALTER TABLE entries RENAME TO entries_old;
     """)
     conn.executescript(SCHEMA)
-    conn.executescript("""
-    INSERT INTO entries (id, kind, title, body, source, status, superseded_by, created_at, updated_at)
-      SELECT id, kind, title, body, source, status, superseded_by, created_at, updated_at FROM entries_old;
+    cols = ', '.join(keep)
+    conn.executescript(f"""
+    INSERT INTO entries ({cols}) SELECT {cols} FROM entries_old;
     DROP TABLE entries_old;
     INSERT INTO entries_fts(entries_fts) VALUES ('rebuild');
     PRAGMA foreign_keys = ON;
@@ -160,25 +184,40 @@ def require(value, name):
     return str(value).strip()
 
 
+def normalize(text):
+    """Lowercase, no accents, words only: 'Hours  Field!' == 'hours field'."""
+    plain = unicodedata.normalize('NFKD', text or '')
+    plain = ''.join(c for c in plain if not unicodedata.combining(c))
+    return ' '.join(re.findall(r'\w+', plain.casefold()))
+
+
 def row_dict(row):
     return dict(row) if row else None
 
 
-def add(conn, kind, title, body='', source=''):
+def find_duplicate(conn, kind, title, scope, exclude=None):
+    key = normalize(title)
+    for row in conn.execute("SELECT id, title FROM entries WHERE kind = ? AND scope = ? AND status = 'active'",
+                            (kind, scope)):
+        if row['id'] != exclude and normalize(row['title']) == key:
+            return row['id']
+    return None
+
+
+def add(conn, kind, title, body='', source='', scope=''):
     if kind not in KINDS:
         raise MemoryError_(f'Unknown kind {kind!r}. Use one of: {", ".join(KINDS)}.')
     title = require(title, 'title')
     source = require(source, 'source')
-    check_text(title, body, source)
-    duplicate = conn.execute(
-        "SELECT id FROM entries WHERE kind = ? AND lower(title) = lower(?) AND status = 'active'",
-        (kind, title)).fetchone()
+    scope = (scope or '').strip()
+    check_text(title, body, source, scope)
+    duplicate = find_duplicate(conn, kind, title, scope)
     if duplicate:
-        raise MemoryError_(f'An active {kind} entry with this title exists (id {duplicate["id"]}). Update it instead.')
+        raise MemoryError_(f'An active {kind} entry with this title exists (id {duplicate}). Update it instead.')
     stamp = now()
     cur = conn.execute(
-        'INSERT INTO entries (kind, title, body, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-        (kind, title, body or '', source, stamp, stamp))
+        'INSERT INTO entries (kind, title, body, source, scope, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        (kind, title, body or '', source, scope, stamp, stamp))
     conn.commit()
     return get(conn, cur.lastrowid)
 
@@ -190,15 +229,20 @@ def get(conn, entry_id):
     return row_dict(row)
 
 
-def update(conn, entry_id, title=None, body=None, source=None):
+def update(conn, entry_id, title=None, body=None, source=None, scope=None):
     entry = get(conn, entry_id)
-    check_text(title, body, source)
-    fields = {'title': title, 'body': body, 'source': source}
+    check_text(title, body, source, scope)
+    fields = {'title': title, 'body': body, 'source': source, 'scope': scope}
     fields = {k: v for k, v in fields.items() if v is not None}
     if not fields:
         raise MemoryError_('Nothing to update.')
     if 'source' in fields:
         fields['source'] = require(fields['source'], 'source')
+    if 'title' in fields or 'scope' in fields:
+        duplicate = find_duplicate(conn, entry['kind'], fields.get('title', entry['title']),
+                                   fields.get('scope', entry['scope']).strip(), exclude=entry['id'])
+        if duplicate:
+            raise MemoryError_(f'An active {entry["kind"]} entry with this title exists (id {duplicate}).')
     fields['updated_at'] = now()
     sets = ', '.join(f'{k} = ?' for k in fields)
     conn.execute(f'UPDATE entries SET {sets} WHERE id = ?', (*fields.values(), entry['id']))
@@ -236,18 +280,141 @@ def list_entries(conn, kind=None, include_closed=False):
     return [row_dict(r) for r in conn.execute(sql, args)]
 
 
-def search(conn, query, kind=None, limit=20):
-    terms = [t for t in re.findall(r'\w+', query, re.UNICODE) if t]
-    if not terms:
-        return []
-    fts = ' '.join(f'"{t}"*' for t in terms)
+def query_terms(query):
+    seen, terms = set(), []
+    for term in re.findall(r'\w+', query or '', re.UNICODE):
+        key = term.casefold()
+        if len(term) > 1 and key not in seen:
+            seen.add(key)
+            terms.append(term)
+    return terms
+
+
+def _search(conn, match, kind, limit):
     sql = ("SELECT e.* FROM entries_fts f JOIN entries e ON e.id = f.rowid "
            "WHERE entries_fts MATCH ? AND e.status = 'active'")
-    args = [fts]
+    args = [match]
     if kind:
         sql += ' AND e.kind = ?'; args.append(kind)
     sql += ' ORDER BY bm25(entries_fts) LIMIT ?'; args.append(int(limit))
     return [row_dict(r) for r in conn.execute(sql, args)]
+
+
+def search(conn, query, kind=None, limit=20):
+    """All terms first; if that finds nothing, any term, ranked by BM25.
+
+    A multi-word question rarely has every word in one entry, so the strict
+    pass alone returns false empties.
+    """
+    terms = query_terms(query)
+    if not terms:
+        return []
+    found = _search(conn, ' '.join(f'"{t}"*' for t in terms), kind, limit)
+    if found or len(terms) == 1:
+        return found
+    return _search(conn, ' OR '.join(f'"{t}"*' for t in terms), kind, limit)
+
+
+def specificity(entry, scope):
+    """Higher wins: the entry's scope matches the requested scope more closely."""
+    own = (entry.get('scope') or '').strip()
+    if not own:
+        return 0
+    if scope and (scope == own or scope.startswith(own)):
+        return 1 + len(own)
+    return -1  # scoped to something else: least relevant
+
+
+def rank(entries, scope=''):
+    """Conflict order: more specific scope first, then most recently updated; one per title."""
+    ordered = sorted(entries, key=lambda e: (specificity(e, scope), e['updated_at'], e['id']), reverse=True)
+    seen, out = set(), []
+    for entry in ordered:
+        key = (entry['kind'], normalize(entry['title']))
+        if key not in seen:
+            seen.add(key)
+            out.append(entry)
+    return out
+
+
+def clip(text, limit):
+    text = ' '.join((text or '').split())
+    return text if len(text) <= limit else text[:max(0, limit - 1)].rstrip() + '…'
+
+
+def entry_line(entry, limit=ENTRY_CHARS):
+    scope = f' [{entry["scope"]}]' if entry.get('scope') else ''
+    body = clip(entry['body'], limit)
+    return f'- #{entry["id"]} {entry["title"]}{scope}' + (f': {body}' if body else '') + f' ({entry["source"]})'
+
+
+class Budget:
+    def __init__(self, max_chars):
+        self.left = max(0, int(max_chars))
+
+    def take(self, line):
+        if len(line) + 1 > self.left:
+            return False
+        self.left -= len(line) + 1
+        return True
+
+
+def brief(conn, query='', scope='', max_chars=DEFAULT_BRIEF_CHARS, rag=True, k=3):
+    """Smallest useful start pack within max_chars: handoff, lessons, glossary, decisions, RAG."""
+    budget = Budget(max_chars)
+    lines, used_ids = [], set()
+    open_tag, close_tag = '<active_memory>', '</active_memory>'
+    budget.take(open_tag); budget.take(close_tag)
+
+    def section(title, entries):
+        picked = []
+        for entry in entries:
+            if entry['id'] in used_ids:
+                continue
+            line = entry_line(entry)
+            header = [] if picked else [f'## {title}']
+            if budget.take('\n'.join(header + [line])):
+                picked += header + [line]
+                used_ids.add(entry['id'])
+        lines.extend(picked)
+
+    handoffs = rank(list_entries(conn, 'handoff'), scope)
+    section('Last handoff', handoffs[:1])
+    for kind, title, limit in (('lesson', 'Lessons', 8), ('glossary', 'Glossary', 6), ('decision', 'Decisions', 4)):
+        if query:
+            hits = search(conn, query, kind, limit * 2)
+        else:
+            hits = list_entries(conn, kind) if kind == 'lesson' else []
+        section(title, rank(hits, scope)[:limit])
+    out = [open_tag, *lines, close_tag] if lines else [open_tag, '(no stored memory matches)', close_tag]
+    text = '\n'.join(out)
+    if rag and query and budget.left > 200 and has_rag(conn):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import rag as rag_mod  # noqa: E402  (same folder, standard library only)
+        excerpt = rag_mod.context(conn, query, k=k, max_chars=budget.left - 1, compact_fallback=True)
+        if excerpt:
+            text += '\n' + excerpt
+    return text[:max_chars] if len(text) > max_chars else text
+
+
+def has_rag(conn):
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'rag_chunks'").fetchone() is not None
+
+
+def examples(conn, query, k=3, max_chars=1500):
+    """Approved examples and flows that match the query, as a <reference_examples> block."""
+    hits = [e for e in search(conn, query, limit=k * 4) if e['kind'] in EXAMPLE_KINDS] if query else []
+    budget = Budget(max_chars)
+    open_tag, close_tag = '<reference_examples>', '</reference_examples>'
+    budget.take(open_tag); budget.take(close_tag)
+    lines = []
+    for entry in rank(hits)[:k]:
+        line = f'### {entry["kind"]} #{entry["id"]}: {entry["title"]}\n{clip(entry["body"], 600)}'
+        if budget.take(line):
+            lines.append(line)
+    if not lines:
+        lines = ['(no approved example matches)']
+    return '\n'.join([open_tag, *lines, close_tag])
 
 
 def export(conn, out_dir):
@@ -263,6 +430,8 @@ def export(conn, out_dir):
             lines += [f'## {r["title"]}', '']
             if r['body']:
                 lines += [r['body'], '']
+            if r.get('scope'):
+                lines.append(f'- Scope: {r["scope"]}')
             lines += [f'- Source: {r["source"]}', f'- Updated: {r["updated_at"][:10]} (id {r["id"]})', '']
         if closed:
             lines += ['## Archive', '']
@@ -288,14 +457,20 @@ def build_parser():
     sub.add_parser('where')
     a = sub.add_parser('add'); a.add_argument('kind', choices=KINDS); a.add_argument('title')
     a.add_argument('--body', default=''); a.add_argument('--source', required=True)
+    a.add_argument('--scope', default='')
     u = sub.add_parser('update'); u.add_argument('id', type=int)
-    u.add_argument('--title'); u.add_argument('--body'); u.add_argument('--source')
+    u.add_argument('--title'); u.add_argument('--body'); u.add_argument('--source'); u.add_argument('--scope')
     s = sub.add_parser('supersede'); s.add_argument('id', type=int); s.add_argument('--by', type=int, required=True)
     q = sub.add_parser('answer'); q.add_argument('id', type=int); q.add_argument('--decision', type=int, required=True)
     g = sub.add_parser('get'); g.add_argument('id', type=int)
     l = sub.add_parser('list'); l.add_argument('--kind', choices=KINDS); l.add_argument('--all', action='store_true')
     f = sub.add_parser('search'); f.add_argument('query'); f.add_argument('--kind', choices=KINDS)
     f.add_argument('--limit', type=int, default=20)
+    b = sub.add_parser('brief'); b.add_argument('--query', default=''); b.add_argument('--scope', default='')
+    b.add_argument('--max-chars', type=int, default=DEFAULT_BRIEF_CHARS)
+    b.add_argument('--no-rag', action='store_true')
+    x = sub.add_parser('examples'); x.add_argument('query'); x.add_argument('--k', type=int, default=3)
+    x.add_argument('--max-chars', type=int, default=1500)
     e = sub.add_parser('export'); e.add_argument('--out', type=Path)
     sub.add_parser('stats')
     return p
@@ -313,9 +488,9 @@ def main(argv=None):
         if args.cmd == 'init':
             result = {'project_root': str(project_root()), 'db': str(db)}
         elif args.cmd == 'add':
-            result = add(conn, args.kind, args.title, args.body, args.source)
+            result = add(conn, args.kind, args.title, args.body, args.source, args.scope)
         elif args.cmd == 'update':
-            result = update(conn, args.id, args.title, args.body, args.source)
+            result = update(conn, args.id, args.title, args.body, args.source, args.scope)
         elif args.cmd == 'supersede':
             result = supersede(conn, args.id, args.by)
         elif args.cmd == 'answer':
@@ -326,6 +501,12 @@ def main(argv=None):
             result = list_entries(conn, args.kind, args.all)
         elif args.cmd == 'search':
             result = search(conn, args.query, args.kind, args.limit)
+        elif args.cmd == 'brief':
+            print(brief(conn, args.query, args.scope, args.max_chars, rag=not args.no_rag))
+            return 0
+        elif args.cmd == 'examples':
+            print(examples(conn, args.query, args.k, args.max_chars))
+            return 0
         elif args.cmd == 'export':
             result = export(conn, args.out or Path(db).parent)
         else:

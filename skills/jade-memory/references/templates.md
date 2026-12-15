@@ -66,3 +66,22 @@ body:  Done: ProjectSetChildRedirect on ficha, BOM, BOL, size charts, samples; P
        Open: canvas not covered; removed child opens as its own project.
 source: session 2026-12-10
 ```
+
+## example
+
+```
+title: Answer format for a ticket status question
+body:  Input: "is bug 321037 in UAT?"
+       Output: one-line yes/no, then a table: bug state, PR merge, build with the deploy stage.
+       Why approved: short, live status re-read, no extra prose.
+source: user, 2026-12-15
+```
+
+## Scope, duplicates and conflicts
+
+- `--scope` narrows an entry: empty is the whole project, `module:<name>` or
+  `file:<path>` is narrower. A scoped entry wins over a global one that disagrees.
+- Titles are compared without case, accents or punctuation. Reuse the title and
+  `update` the entry instead of adding a variant.
+- When a fact changes, `add` the new entry and `supersede` the old one; the most
+  recently updated of two equal-scope entries wins until then.
