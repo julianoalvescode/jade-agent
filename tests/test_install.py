@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -14,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import install as jade
 
-LOCAL_SKILLS = 10
+LOCAL_SKILLS = 11
 
 
 def read(relative):
@@ -479,7 +480,7 @@ class MemorySkillTests(unittest.TestCase):
             decision = memory.add(conn, 'decision', 'Removed child opens itself', '', 'user, 2026-12-11')
             self.assertEqual(memory.answer(conn, question['id'], decision['id'])['status'], 'answered')
             written = memory.export(conn, Path(temp) / 'out')
-            self.assertEqual(len(written), 5)
+            self.assertEqual(len(written), len(memory.KINDS))
             lessons = (Path(temp) / 'out' / 'lessons.md').read_text(encoding='utf-8')
             self.assertIn('Hours field v2', lessons)
             self.assertIn('## Archive', lessons)
@@ -570,6 +571,51 @@ class MemorySkillTests(unittest.TestCase):
     def test_workflow_reads_memory(self):
         self.assertIn('jade-memory', read('skills/jade-workflow/SKILL.md'))
         self.assertIn('jade-memory', read('AGENTS.md'))
+
+
+class TokenEconomySkillTests(unittest.TestCase):
+    """Jade spends fewer tokens: memory, flows, RAG, rtk, narrow reads."""
+
+    SKILL = 'skills/jade-token-economy/SKILL.md'
+
+    def test_registered_and_named(self):
+        self.assertIn('jade-token-economy', jade.load_manifest()['localSkills'])
+        self.assertEqual(jade.skill_name(ROOT / self.SKILL), 'jade-token-economy')
+
+    def test_covers_techniques(self):
+        body = read(self.SKILL)
+        for marker in ('rtk git', 'rtk test', 'rtk gain', 'rag.py context', 'kind handoff',
+                       'flow', 'prompt cache', 'subagent', 'Never let compressed output hide a failure'):
+            self.assertIn(marker, body)
+
+    def test_workflow_loads_it(self):
+        self.assertIn('jade-token-economy', read('skills/jade-workflow/SKILL.md'))
+        self.assertIn('jade-token-economy', read('AGENTS.md'))
+
+    def test_flow_and_handoff_kinds(self):
+        memory = load_memory_module()
+        with tempfile.TemporaryDirectory() as temp:
+            conn = memory.connect(Path(temp) / 'memory.db')
+            flow = memory.add(conn, 'flow', 'Open PR to release', '1. branch 2. push 3. PR', 'PR 1, 2026-12-15')
+            memory.add(conn, 'handoff', 'Bug 1', 'Done: x. Next: y.', 'session 2026-12-15')
+            self.assertEqual(memory.search(conn, 'PR release', kind='flow')[0]['id'], flow['id'])
+            self.assertEqual(len(memory.export(conn, Path(temp) / 'out')), 7)
+            conn.close()
+
+    def test_old_database_is_migrated(self):
+        memory = load_memory_module()
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / 'memory.db'
+            old_schema = memory.SCHEMA.replace(",'flow','handoff'", '')
+            raw = sqlite3.connect(db)
+            raw.executescript(old_schema)
+            raw.execute("INSERT INTO entries (kind, title, body, source, created_at, updated_at) "
+                        "VALUES ('lesson', 'Old lesson', 'keep me', 'user', '2026-12-01', '2026-12-01')")
+            raw.commit(); raw.close()
+            conn = memory.connect(db)
+            self.assertEqual(memory.search(conn, 'keep')[0]['title'], 'Old lesson')
+            memory.add(conn, 'flow', 'New flow', 'steps', 'test')
+            conn.close()
 
 if __name__ == '__main__':
     unittest.main()

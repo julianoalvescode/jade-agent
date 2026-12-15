@@ -32,6 +32,8 @@ the source of truth, and memory only points at them.
 | `lesson` | User corrections: what to do and what to avoid |
 | `glossary` | Domain terms and tool fields with their real type |
 | `question` | Questions waiting for an answer and who must answer |
+| `flow` | Reusable procedures that already worked: ordered steps, exact commands, file pointers |
+| `handoff` | Where the last session stopped: done, failed approaches, next step, open items |
 
 Each entry has `id`, `kind`, `title`, `body`, `source`, `status`
 (`active`, `superseded`, `answered`), `superseded_by`, `created_at` and
@@ -75,6 +77,11 @@ message (missing source, duplicate active title, unknown id, secret-like text).
 | A question blocks or will block work | `add question` with who answers |
 | An open question gets an answer | `add decision`, then `answer <question> --decision <new>` |
 | A fact changed | `add` the new entry, then `supersede <old> --by <new>` |
+| A multi-step task worked and will repeat (open a PR, run E2E, release) | `add flow` with the steps and exact commands |
+| A session ends with work open | `add handoff` (done, failed, next step); supersede the previous handoff of the same topic |
+
+Before a multi-step task, `search` flows first and follow a matching flow instead
+of rediscovering the steps. At session start, `list --kind handoff` to resume.
 
 Write at the moment it happens, not at the end. Update an existing entry instead
 of adding a duplicate; the script refuses a second active entry with the same
