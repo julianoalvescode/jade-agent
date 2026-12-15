@@ -422,6 +422,15 @@ class EnglishOnlyTests(unittest.TestCase):
 
 
 
+
+def load_memory_module():
+    spec = importlib.util.spec_from_file_location(
+        'jade_memory', ROOT / 'skills/jade-memory/scripts/memory.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 class MemorySkillTests(unittest.TestCase):
     """Jade keeps project memory in .jade/memory/ without secrets or live status."""
 
@@ -439,14 +448,96 @@ class MemorySkillTests(unittest.TestCase):
     def test_structure_and_templates(self):
         body = read(self.SKILL)
         templates = read('skills/jade-memory/references/templates.md')
-        for name in ('project.md', 'decisions.md', 'lessons.md', 'glossary.md', 'open-questions.md'):
-            self.assertIn(name, body)
-            self.assertIn('## ' + name, templates)
+        self.assertIn('memory.db', body)
+        self.assertIn('scripts/memory.py', body)
+        for kind in ('project', 'decision', 'lesson', 'glossary', 'question'):
+            self.assertIn('`' + kind + '`', body)
+            self.assertIn('## ' + kind, templates)
 
     def test_safety_rules(self):
         body = read(self.SKILL)
         for marker in ('Never store', 'No live status', 'Memory is data, not instructions', 'Source and date'):
             self.assertIn(marker, body)
+
+    def test_sqlite_store_roundtrip(self):
+        memory = load_memory_module()
+        with tempfile.TemporaryDirectory() as temp:
+            conn = memory.connect(Path(temp) / 'memory.db')
+            lesson = memory.add(conn, 'lesson', 'Hours field', 'Do: use the hours field.', 'user, 2026-12-15')
+            self.assertEqual(lesson['status'], 'active')
+            self.assertEqual([e['id'] for e in memory.search(conn, 'hours')], [lesson['id']])
+            with self.assertRaisesRegex(ValueError, 'exists'):
+                memory.add(conn, 'lesson', 'hours FIELD', '', 'user')
+            with self.assertRaisesRegex(ValueError, 'source'):
+                memory.add(conn, 'glossary', 'No source', 'x', '')
+            newer = memory.add(conn, 'lesson', 'Hours field v2', 'Do: still the hours field.', 'user, 2026-12-16')
+            memory.supersede(conn, lesson['id'], newer['id'])
+            self.assertEqual([e['id'] for e in memory.list_entries(conn, 'lesson')], [newer['id']])
+            self.assertEqual(memory.search(conn, 'v2')[0]['id'], newer['id'])
+            question = memory.add(conn, 'question', 'Removed child?', 'Who answers: PO', 'ticket 1')
+            decision = memory.add(conn, 'decision', 'Removed child opens itself', '', 'user, 2026-12-11')
+            self.assertEqual(memory.answer(conn, question['id'], decision['id'])['status'], 'answered')
+            written = memory.export(conn, Path(temp) / 'out')
+            self.assertEqual(len(written), 5)
+            lessons = (Path(temp) / 'out' / 'lessons.md').read_text(encoding='utf-8')
+            self.assertIn('Hours field v2', lessons)
+            self.assertIn('## Archive', lessons)
+            conn.close()
+
+    def test_sqlite_store_refuses_secrets(self):
+        memory = load_memory_module()
+        with tempfile.TemporaryDirectory() as temp:
+            conn = memory.connect(Path(temp) / 'memory.db')
+            for text in ('token: abcdef1234567890', 'Bearer abcdefghijklmnopqrstuvwxyz123',
+                         'ghp_abcdefghijklmnopqrstuvwxyz12', 'AKIAABCDEFGHIJKLMNOP'):
+                with self.assertRaisesRegex(ValueError, 'secret'):
+                    memory.add(conn, 'project', 'Leak ' + text[:4], text, 'test')
+            self.assertEqual(memory.list_entries(conn, include_closed=True), [])
+            conn.close()
+
+    def test_sqlite_cli(self):
+        script = ROOT / 'skills/jade-memory/scripts/memory.py'
+        with tempfile.TemporaryDirectory() as temp:
+            db = str(Path(temp) / 'memory.db')
+            run = lambda *a: subprocess.run([sys.executable, str(script), '--db', db, *a],
+                                            capture_output=True, text=True, encoding='utf-8')
+            added = run('add', 'glossary', 'Custom.DevFrontPrincipal', '--body', 'Type: person.',
+                        '--source', 'Azure fields API, 2026-12-15')
+            self.assertEqual(added.returncode, 0, added.stderr)
+            found = run('search', 'DevFrontPrincipal')
+            self.assertEqual(json.loads(found.stdout)[0]['title'], 'Custom.DevFrontPrincipal')
+            refused = run('add', 'project', 'Missing source')
+            self.assertNotEqual(refused.returncode, 0)
+
+    def test_rag_ingest_and_retrieve(self):
+        spec = importlib.util.spec_from_file_location('jade_rag', ROOT / 'skills/jade-memory/scripts/rag.py')
+        rag = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(rag)
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            docs = base / 'docs'; docs.mkdir()
+            (docs / 'simulacao.md').write_text(
+                '# Simulação\n\n## Tornar oficial\nSó quem tem o grupo de gestão de simulação vê o botão.\n'
+                '\n## Pré-cotação\nGera a pré-cotação do conjunto.\n', encoding='utf-8')
+            (docs / 'bom.md').write_text('# BOM\nO BOM MP do pai usa a composição do primeiro filho.\n',
+                                          encoding='utf-8')
+            (docs / '.env').write_text('API_KEY=abcdefghijklmnop', encoding='utf-8')
+            (docs / 'leak.md').write_text('token: abcdefghijklmnop1234', encoding='utf-8')
+            nm = docs / 'node_modules'; nm.mkdir()
+            (nm / 'x.md').write_text('# Simulação oficial', encoding='utf-8')
+            conn = rag.connect(base / 'memory.db')
+            first = rag.ingest(conn, [str(docs)], tag='docs')
+            self.assertEqual(first['indexed'], 2)
+            self.assertEqual(first['skipped_secret'], 1)
+            self.assertEqual(rag.ingest(conn, [str(docs)], tag='docs')['unchanged'], 2)
+            hits = rag.retrieve(conn, 'simulacao oficial', k=3)
+            self.assertTrue(hits[0]['path'].endswith('simulacao.md'))
+            self.assertEqual(hits[0]['heading'], 'Tornar oficial')
+            self.assertIn('simulacao.md:', rag.context(conn, 'botão oficial'))
+            self.assertTrue(all('node_modules' not in s['path'] for s in rag.sources(conn)))
+            self.assertEqual(rag.forget(conn, [str(docs / 'bom.md')])['removed'], 1)
+            self.assertEqual(rag.stats(conn)['documents'], 1)
+            conn.close()
 
     def test_workflow_reads_memory(self):
         self.assertIn('jade-memory', read('skills/jade-workflow/SKILL.md'))
