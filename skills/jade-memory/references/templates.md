@@ -43,3 +43,26 @@ title: Does a removed child open as its own project?
 body:  Who answers: <name>. Blocks: redirect rule for removed children.
 source: ticket <id>, comment <id>, 2026-12-08
 ```
+
+## flow
+
+```
+title: Open a PR to release in Azure DevOps
+body:  1. Branch from origin/release: git switch -c fix/<bug>-<slug> origin/release
+       2. Run focused checks: npx tsc --noEmit -p tsconfig.app.json; npx jest --config jest.config.cjs <paths>
+       3. Push with the literal branch name: git push -u origin fix/<bug>-<slug>
+       4. Create the PR with workItemRefs = the bug id, target refs/heads/release.
+       Pitfalls: jest needs --config jest.config.cjs (two configs exist).
+source: PR 159093, 2026-12-10
+```
+
+## handoff
+
+```
+title: Bug 319756 child redirect
+body:  Done: ProjectSetChildRedirect on ficha, BOM, BOL, size charts, samples; PR 159106.
+       Failed: none.
+       Next: wait for QA on bug 319756.
+       Open: canvas not covered; removed child opens as its own project.
+source: session 2026-12-10
+```

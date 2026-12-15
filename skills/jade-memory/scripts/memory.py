@@ -7,7 +7,7 @@ Commands:
   init                                  create the database
   where                                 show the project root and database path
   add KIND TITLE --body TEXT --source S add an entry (kinds: project, decision,
-                                        lesson, glossary, question)
+                                        lesson, glossary, question, flow, handoff)
   update ID [--title] [--body] [--source]
   supersede ID --by NEW_ID              mark ID as replaced by NEW_ID
   answer ID --decision NEW_ID           close a question with a decision entry
@@ -29,14 +29,16 @@ import sqlite3
 import subprocess
 import sys
 
-KINDS = ('project', 'decision', 'lesson', 'glossary', 'question')
+KINDS = ('project', 'decision', 'lesson', 'glossary', 'question', 'flow', 'handoff')
 FILES = {
     'project': 'project.md', 'decision': 'decisions.md', 'lesson': 'lessons.md',
     'glossary': 'glossary.md', 'question': 'open-questions.md',
+    'flow': 'flows.md', 'handoff': 'handoffs.md',
 }
 TITLES = {
     'project': 'Project', 'decision': 'Decisions', 'lesson': 'Lessons',
     'glossary': 'Glossary', 'question': 'Open questions',
+    'flow': 'Flows', 'handoff': 'Handoffs',
 }
 SECRET_PATTERNS = [
     re.compile(r'(?i)\b(password|passwd|senha|secret|api[_-]?key|token|bearer)\b\s*[:=]\s*\S{6,}'),
@@ -49,7 +51,7 @@ SECRET_PATTERNS = [
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS entries (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind          TEXT NOT NULL CHECK (kind IN ('project','decision','lesson','glossary','question')),
+  kind          TEXT NOT NULL CHECK (kind IN ('project','decision','lesson','glossary','question','flow','handoff')),
   title         TEXT NOT NULL,
   body          TEXT NOT NULL DEFAULT '',
   source        TEXT NOT NULL,
@@ -113,11 +115,34 @@ def default_db(start=None):
     return project_root(start) / '.jade' / 'memory' / 'memory.db'
 
 
+def migrate(conn):
+    """Rebuild `entries` when an older database lacks the newer kinds."""
+    row = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'entries'").fetchone()
+    if not row or "'handoff'" in row[0]:
+        return
+    conn.executescript("""
+    PRAGMA foreign_keys = OFF;
+    DROP TRIGGER IF EXISTS entries_ai; DROP TRIGGER IF EXISTS entries_ad; DROP TRIGGER IF EXISTS entries_au;
+    DROP TABLE IF EXISTS entries_fts;
+    ALTER TABLE entries RENAME TO entries_old;
+    """)
+    conn.executescript(SCHEMA)
+    conn.executescript("""
+    INSERT INTO entries (id, kind, title, body, source, status, superseded_by, created_at, updated_at)
+      SELECT id, kind, title, body, source, status, superseded_by, created_at, updated_at FROM entries_old;
+    DROP TABLE entries_old;
+    INSERT INTO entries_fts(entries_fts) VALUES ('rebuild');
+    PRAGMA foreign_keys = ON;
+    """)
+    conn.commit()
+
+
 def connect(db_path):
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
+    migrate(conn)
     conn.execute('PRAGMA foreign_keys = ON')
     conn.executescript(SCHEMA)
     return conn

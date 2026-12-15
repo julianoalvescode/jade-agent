@@ -15,3 +15,5 @@ ticket/PR/CI status.
 | `lesson` | `lessons.md` | User corrections: what to do and what to avoid |
 | `glossary` | `glossary.md` | Domain terms and tool fields with their real type |
 | `question` | `open-questions.md` | Questions waiting for an answer and who must answer |
+| `flow` | `flows.md` | Reusable procedures: steps, exact commands, pitfalls |
+| `handoff` | `handoffs.md` | Where the last session stopped and what comes next |

@@ -46,6 +46,7 @@ context.
 | **`jade-delivery`** | Jira, Confluence, GitHub and cross-repo contracts, without duplicate records. |
 | **`jade-test-scenarios`** | 🆕 Complex test scenarios: decision tables, state transitions, concurrency, failure, security; maps each to unit, integration, contract or E2E; full E2E journeys with screenshots, video and trace as evidence, and a PDF test report with them attached. |
 | **`jade-memory`** | 🆕 Project memory in SQLite, one database per repository (shared by its Git worktrees) at `.jade/memory/memory.db`, full-text search: facts, decisions, user corrections, glossary and open questions, each with a source and a date; refuses secret-like text; Markdown export for review; lexical RAG (`rag.py`) over docs, specs and code with cited `path:line` passages. |
+| **`jade-token-economy`** | 🆕 Spend fewer tokens: memory, saved flows and RAG before reading; `rtk` for noisy commands; narrow reads and checks; lean, cache-friendly context; a handoff before ending. |
 | **`frontend-quality-gate`** | Full-stack evidence gate: `PASS`/`FAIL`/`BLOCKED`/`NOT RUN`/`N/A` (name kept for compatibility). |
 
 Plus **21 community skills** (pinned by commit in `skills-lock.json`)
@@ -151,7 +152,7 @@ install the OpenSpec CLI).
 # full install (own skills + 21 community skills)
 bash /path/jade-agent/scripts/install-skills.sh claude-code --project /path/my-project
 
-# only the ten own skills, no network
+# only the eleven own skills, no network
 bash /path/jade-agent/scripts/install-skills.sh claude-code --project /path/my-project --core-only
 
 # update while preserving differing files (backup in .jade/backups/)

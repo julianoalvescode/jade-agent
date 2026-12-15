@@ -13,6 +13,7 @@
     "jade-openspec",
     "jade-test-scenarios",
     "jade-memory",
+    "jade-token-economy",
     "frontend-quality-gate"
   ],
   "sources": [
