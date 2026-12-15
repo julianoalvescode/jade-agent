@@ -43,7 +43,7 @@ context.
 | **`jade-backend-contract`** | Optional/lazy: validates the front ↔ back contract (endpoint, request, response, types) via `contract-first`. |
 | **`jade-delivery`** | Jira, Confluence, GitHub and cross-repo contracts, without duplicate records. |
 | **`jade-test-scenarios`** | 🆕 Complex test scenarios: decision tables, state transitions, concurrency, failure, security; maps each to unit, integration, contract or E2E; full E2E journeys with screenshots, video and trace as evidence, and a PDF test report with them attached. |
-| **`jade-memory`** | 🆕 Project memory in SQLite (`.jade/memory/memory.db`, full-text search): facts, decisions, user corrections, glossary and open questions, each with a source and a date; refuses secret-like text; Markdown export for review; lexical RAG (`rag.py`) over docs, specs and code with cited `path:line` passages. |
+| **`jade-memory`** | 🆕 Project memory in SQLite, one database per repository (shared by its Git worktrees) at `.jade/memory/memory.db`, full-text search: facts, decisions, user corrections, glossary and open questions, each with a source and a date; refuses secret-like text; Markdown export for review; lexical RAG (`rag.py`) over docs, specs and code with cited `path:line` passages. |
 | **`frontend-quality-gate`** | Full-stack evidence gate: `PASS`/`FAIL`/`BLOCKED`/`NOT RUN`/`N/A` (name kept for compatibility). |
 
 Plus **21 community skills** (pinned by commit in `skills-lock.json`)
