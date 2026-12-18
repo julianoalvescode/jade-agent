@@ -37,6 +37,7 @@ Never infer PASS from the absence of errors. A build does not replace a function
 | Operations | Structured logs without sensitive data, generic errors to the client and a rollback plan |
 | CI and delivery | Run on the correct commit, required checks/reviews, conflicts and real state |
 | Documentation | Changed decision or behavior reflected when authorized |
+| Memory | `jade-memory` `status` JSON: `started` true and, after `finish`, `handoff_since_start` true; the `written` entries listed in the delivery. Missing session → `NOT RUN` with the reason |
 
 Start with inspection and focused tests; widen according to risk and the repo's real gates. Do not change dependencies/lockfiles/configuration just to get green. Distinguish introduced failure, demonstrated pre-existing failure and unknown origin.
 

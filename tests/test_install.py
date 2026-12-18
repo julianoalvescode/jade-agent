@@ -573,6 +573,99 @@ class MemorySkillTests(unittest.TestCase):
         self.assertIn('jade-memory', read('AGENTS.md'))
 
 
+class AutomaticSessionTests(unittest.TestCase):
+    """`start` / `finish` / `status` make memory automatic, per repository and out of Git."""
+
+    SCRIPT = ROOT / 'skills/jade-memory/scripts/memory.py'
+
+    def make_repo(self, base):
+        repo = base / 'repo'
+        repo.mkdir()
+        subprocess.run(['git', 'init', '-q', str(repo)], check=True)
+        subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@t',
+                        'commit', '-q', '--allow-empty', '-m', 'init'], check=True)
+        (repo / 'docs').mkdir()
+        (repo / 'docs' / 'bom.md').write_text('# BOM\nO BOM MP do pai usa a composição do primeiro filho.\n',
+                                              encoding='utf-8')
+        worktree = base / 'repo-feature'
+        subprocess.run(['git', '-C', str(repo), 'worktree', 'add', '-q', '-b', 'feature', str(worktree)],
+                       check=True)
+        return repo, worktree
+
+    def run_cli(self, cwd, *args):
+        env = {k: v for k, v in os.environ.items() if k != 'JADE_MEMORY_DB'}
+        env['PYTHONIOENCODING'] = 'utf-8'
+        return subprocess.run([sys.executable, str(self.SCRIPT), *args], cwd=cwd, capture_output=True,
+                              text=True, encoding='utf-8', env=env)
+
+    def test_start_protects_git_indexes_docs_and_prints_brief(self):
+        if shutil.which('git') is None:
+            self.skipTest('git not available')
+        with tempfile.TemporaryDirectory() as temp:
+            repo, worktree = self.make_repo(Path(temp))
+            started = self.run_cli(worktree, 'start', '--query', 'BOM composição')
+            self.assertEqual(started.returncode, 0, started.stderr)
+            self.assertIn('<active_memory>', started.stdout)
+            self.assertIn('docs/bom.md', started.stdout)
+            self.assertIn('session started; docs indexed 1', started.stdout)
+            self.assertTrue((repo / '.jade' / 'memory' / 'memory.db').is_file())
+            self.assertEqual((repo / '.jade' / '.gitignore').read_text(encoding='utf-8').splitlines()[-1], '*')
+            porcelain = subprocess.run(['git', '-C', str(repo), 'status', '--porcelain'],
+                                       capture_output=True, text=True).stdout
+            self.assertNotIn('.jade', porcelain)
+            again = self.run_cli(worktree, 'start', '--query', 'BOM')
+            self.assertIn('docs indexed 0, unchanged 1', again.stdout)
+
+    def test_finish_writes_handoff_supersedes_topic_and_status_reports_it(self):
+        if shutil.which('git') is None:
+            self.skipTest('git not available')
+        with tempfile.TemporaryDirectory() as temp:
+            repo, worktree = self.make_repo(Path(temp))
+            self.assertEqual(self.run_cli(worktree, 'start').returncode, 0)
+            before = json.loads(self.run_cli(worktree, 'status').stdout)
+            self.assertTrue(before['started'])
+            self.assertFalse(before['handoff_since_start'])
+            self.run_cli(worktree, 'add', 'lesson', 'Hours field', '--body', 'Do: hours.', '--source', 'user')
+            first = self.run_cli(worktree, 'finish', '--title', 'Bug 1', '--done', 'PR 1', '--next', 'QA',
+                                 '--source', 'session')
+            self.assertEqual(first.returncode, 0, first.stderr)
+            result = json.loads(first.stdout)
+            self.assertEqual([e['kind'] for e in result['written']], ['lesson', 'handoff'])
+            second = json.loads(self.run_cli(repo, 'finish', '--title', 'bug 1', '--done', 'PR 2',
+                                             '--next', 'merge', '--source', 'session').stdout)
+            self.assertEqual(second['superseded'], [result['handoff']])
+            after = json.loads(self.run_cli(repo, 'status').stdout)
+            self.assertTrue(after['handoff_since_start'])
+            self.assertEqual(after['last_handoff']['id'], second['handoff'])
+            resumed = self.run_cli(worktree, 'start', '--query', 'Bug 1')
+            self.assertIn('Done: PR 2', resumed.stdout)
+            self.assertNotIn('Done: PR 1', resumed.stdout)
+
+    def test_handoff_rolls_back_on_refused_text(self):
+        memory = load_memory_module()
+        with tempfile.TemporaryDirectory() as temp:
+            conn = memory.connect(Path(temp) / 'memory.db')
+            kept, _ = memory.handoff(conn, 'Bug 2', 'Done: x', 'session')
+            with self.assertRaisesRegex(ValueError, 'secret'):
+                memory.handoff(conn, 'Bug 2', 'token: abcdef1234567890', 'session')
+            self.assertEqual(memory.get(conn, kept['id'])['status'], 'active')
+            conn.close()
+
+    def test_explicit_db_outside_jade_is_not_touched(self):
+        memory = load_memory_module()
+        with tempfile.TemporaryDirectory() as temp:
+            self.assertIsNone(memory.protect(Path(temp) / 'memory.db'))
+            self.assertFalse((Path(temp) / '.gitignore').exists())
+
+    def test_workflow_and_gate_require_the_session(self):
+        workflow = read('skills/jade-workflow/SKILL.md')
+        for marker in ('memory.py start', 'memory.py finish'):
+            self.assertIn(marker, workflow)
+            self.assertIn(marker, read('AGENTS.md'))
+        self.assertIn('handoff_since_start', read('skills/frontend-quality-gate/SKILL.md'))
+        self.assertIn('Automatic session (mandatory)', read('skills/jade-memory/SKILL.md'))
+
+
 class TokenEconomySkillTests(unittest.TestCase):
     """Jade spends fewer tokens: memory, flows, RAG, rtk, narrow reads."""
 
