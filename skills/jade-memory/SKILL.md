@@ -26,6 +26,30 @@ the source of truth, and memory only points at them.
 - Always go through the script. Do not edit the database with other tools.
 - Older databases are migrated in place on first use (new kinds, `scope` column);
   ids, text and dates are kept.
+- **Kept out of Git automatically.** Every command (except `where`) writes
+  `.jade/.gitignore` with `*` when it is missing, so `memory.db`, the session file,
+  receipts and backups never show up as untracked files or slip into a commit.
+
+## Automatic session (mandatory)
+
+Every Jade task is one memory session. Two commands do the work, so memory does
+not depend on remembering many steps:
+
+| When | Command | What it does |
+| --- | --- | --- |
+| First command of the task | `start --query "<task words>"` | Creates the database, protects `.jade/` from Git, re-indexes the project docs that changed (`README.md`, `AGENTS.md`, `CLAUDE.md`, `JADE.md`, `docs/`, `openspec/specs/`, `openspec/changes/`), records the start and prints the brief |
+| During the task | `add lesson`, `add decision`, `add glossary`, `add flow` | Write at the moment it happens (see "When to write") |
+| Last command before the delivery | `finish --title "<topic>" --done ... --next ... --source ...` | Writes the handoff, supersedes the previous handoff of the same topic and lists every entry written since `start` |
+| Quality gate | `status` | JSON evidence: session started, handoff written, entries written since start |
+
+- The topic is the title plus scope: use the ticket or bug id (`Bug 324507`) so the
+  next session on the same item resumes from it.
+- `finish` runs even when the task failed or is blocked: `--failed` and `--open`
+  carry what did not work and what is still open.
+- When an orchestrator already injects `<active_memory>`, still run `start`
+  (use `--no-rag` to skip the excerpts) so the session and the docs index exist.
+- Skip `start` and `finish` only for small talk or a one-line answer that touches
+  no project fact (see `jade-token-economy`, triage).
 
 ## Kinds
 
@@ -57,8 +81,12 @@ as `module:simulations` or `file:src/pages/Bom.tsx`.
 
 ```bash
 M="python .claude/skills/jade-memory/scripts/memory.py"
+$M start --query "bug 324507 modificado por e-mail"  # first command: session + docs index + brief
+$M finish --title "Bug 324507" --done "PR 160091" --next "QA retest" --source "session 2026-12-18"
+$M status                                 # gate evidence (JSON)
+$M handoff "Bug 324507" --body "Done: ... Next: ..." --source "..."  # same as finish, without the session
 $M init
-$M brief --query "simulation BOM" --max-chars 2500   # start pack (see below)
+$M brief --query "simulation BOM" --max-chars 2500   # start pack only (see below)
 $M add lesson "Hours go in the hours field" --body "Do: ... Avoid: ... Why: ..." --source "user, 2026-12-15"
 $M add lesson "Prices keep 4 decimals" --scope module:simulations --body "..." --source "bug 314380, 2026-12-01"
 $M search "DevFrontPrincipal"            # all terms first, then any term
@@ -78,10 +106,10 @@ source, duplicate active title, unknown id, secret-like text).
 
 ## When to read
 
-- **Start with `brief`.** At the start of every Jade invocation, after
-  `jade-workflow` step 1, run `brief --query "<task key words>"` (add `--scope`
-  when the task is clearly inside one area). It returns, inside `--max-chars`
-  (default 2500):
+- **Start with `start`.** At the start of every Jade invocation, after
+  `jade-workflow` step 1, run `start --query "<task key words>"` (add `--scope`
+  when the task is clearly inside one area). It prints the same pack as `brief`,
+  inside `--max-chars` (default 2500):
   1. the last active `handoff`;
   2. the `lesson` entries that match (all recent lessons when there is no query);
   3. matching `glossary` and `decision` entries;
@@ -109,7 +137,7 @@ source, duplicate active title, unknown id, secret-like text).
 | A fact changed | `add` the new entry, then `supersede <old> --by <new>` |
 | A multi-step task worked and will repeat (open a PR, run E2E, release) | `add flow` with the steps and exact commands |
 | The user approves an output as the model to follow | `add example` with the input, the output and why it was approved |
-| A session ends with work open | `add handoff` (done, failed, next step); supersede the previous handoff of the same topic |
+| The task ends (done, failed or blocked) | `finish` (writes the handoff and supersedes the previous one of the same topic) |
 
 Write at the moment it happens, not at the end.
 
@@ -189,13 +217,14 @@ $R stats
 
 ## Versioning
 
-`.jade/` is local by default (the installer stores receipts and backups there).
+`.jade/` is local by default (the installer stores receipts and backups there),
+and `jade-memory` writes `.jade/.gitignore` so Git ignores it.
 The database is a binary file: to share memory with the team, commit the
 `export` Markdown files, not `memory.db`. Ask before committing them the first
 time, and never mix them with unrelated code changes.
 
 ## Delivery
 
-When Jade wrote to memory during a task, list the entries added, updated or
-superseded in the delivery summary (id, kind and title), so the user can correct
-them.
+List the entries from the `finish` output (`written`: id, kind, title and status)
+in the delivery summary, so the user can correct them. When `start` or `finish`
+did not run, say so in the delivery as `Memory: NOT RUN` with the reason.

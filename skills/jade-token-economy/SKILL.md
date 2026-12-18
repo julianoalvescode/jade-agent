@@ -32,7 +32,7 @@ reason you can state.
 
 | Block | Ceiling | How |
 | --- | --- | --- |
-| `<active_memory>` start pack | 2,500 chars (~600 tokens) | `memory.py brief --max-chars 2500` |
+| `<active_memory>` start pack | 2,500 chars (~600 tokens) | `memory.py start --max-chars 2500` (same pack as `brief`) |
 | `<rag_context>` | 2,400 chars (~600 tokens), at most 5 passages | `rag.py context --max-chars 2400` or `--max-tokens 600` |
 | `<reference_examples>` | 1,500 chars, at most 3 | `memory.py examples --k 3` |
 | One file read | the smallest range that answers; about 200 lines | read by symbol or line range |
@@ -56,13 +56,15 @@ missing; do not widen every ceiling at once.
   write or update one `handoff` for the topic: Goal, Decisions, Done, Failed,
   Next, Open. Keep it under about 15 lines.
 - Supersede the previous handoff of the same topic instead of adding another.
+- `memory.py handoff "<topic>"` (or `finish` at the end) supersedes it for you.
 - After compaction, resume from the handoff and `brief`, not from memory of the
   conversation; re-read live status before reporting it.
 
 ## Order of operations
 
-1. **Remember before reading.** Run `jade-memory` `brief --query "<task words>"`
-   (last handoff, lessons, glossary, short RAG excerpts under one budget).
+1. **Remember before reading.** Run `jade-memory` `start --query "<task words>"`
+   (last handoff, lessons, glossary, short RAG excerpts under one budget; it also
+   refreshes the docs index, so `rag.py ingest` is only needed for code areas).
    Widen with `search` or `list --kind handoff` only when the brief is not enough.
 2. **Reuse a flow.** `search` flows for the task (PR, E2E, release, ticket
    update). Follow a matching flow instead of rediscovering steps.
@@ -74,8 +76,9 @@ missing; do not widen every ceiling at once.
 5. **Run narrow.** Focused tests and checks for the changed paths; the full suite
    only at the gate.
 6. **Compress output.** Route noisy commands through `rtk` (below).
-7. **Save what you learned.** Store new flows, decisions, lessons and a handoff
-   in `jade-memory` before ending, so the next session starts warm.
+7. **Save what you learned.** Store new flows, decisions and lessons in
+   `jade-memory` when they happen, and end with `memory.py finish` (the handoff),
+   so the next session starts warm.
 
 ## rtk — command output compression
 

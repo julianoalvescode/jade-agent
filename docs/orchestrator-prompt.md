@@ -74,6 +74,20 @@ Append after the two parts above. Keep each block inside its budget
 `memory.py brief` without `--no-rag` returns `<active_memory>` and
 `<rag_context>` together under one budget.
 
+## Session commands for orchestrators
+
+An orchestrator that delegates a task to Jade (a subagent, a worker, a CI job)
+should not rely on Jade remembering the memory steps. Put them in the task brief,
+or run them around the task:
+
+| When | Command |
+| --- | --- |
+| Before the task | `memory.py start --query "<ticket id and task words>"` and inject its output as `<active_memory>` / `<rag_context>` |
+| After the task | `memory.py finish --title "<ticket id>" --done "..." --next "..." --source "<orchestrator>, <date>"` |
+| To check the work | `memory.py status` (`started`, `handoff_since_start`, `written_since_start`) |
+
+Run them from the repository or any of its worktrees; the database is the same.
+
 ## Handling the `<learning>` tag
 
 - The orchestrator strips the tag before showing the reply and stores its sentence
