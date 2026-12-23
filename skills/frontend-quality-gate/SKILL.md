@@ -37,7 +37,8 @@ Never infer PASS from the absence of errors. A build does not replace a function
 | Operations | Structured logs without sensitive data, generic errors to the client and a rollback plan |
 | CI and delivery | Run on the correct commit, required checks/reviews, conflicts and real state |
 | Documentation | Changed decision or behavior reflected when authorized |
-| Team review | `jade-team` findings by role with severity and evidence; no open `BLOCKER`; skipped roles justified |
+| Team critique | `jade-team` critique block written before editing (functional and technical refinement verdicts, business rules at risk, open questions with owner) and the five core questions answered with evidence |
+| Team review | `jade-team` findings by role with severity and evidence; no open `BLOCKER`; skipped roles justified; team verdict table in the delivery |
 | UX review | `jade-ux-ui` findings with severity, `file:line` and a screenshot per state; keyboard walk in a browser; labels match the U.S. text and each U.S.-vs-Figma difference is in the deviation log |
 | Web Vitals and bundle | Field data or interaction trace for INP/LCP/CLS and route bundle before and after, against the project budget; lab data is not field p75 |
 | Threat model | `jade-security` threat-model-lite table (threat, boundary, control, evidence, status); no open high or critical row |

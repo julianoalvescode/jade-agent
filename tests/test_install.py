@@ -956,7 +956,9 @@ class TeamSkillsTests(unittest.TestCase):
 
     MARKERS = {
         'jade-team': ('security > correctness > accessibility > performance > preference', '## Roles and skills',
-                      '## Team pass', '## Conflict resolution', 'BLOCKER'),
+                      '## Team pass', '## Conflict resolution', 'BLOCKER', '## Critical team lifecycle (mandatory)',
+                      'Does the back end support it?', 'Does it break a business rule?', 'NEEDS REFINEMENT',
+                      '[critical-team.md](references/critical-team.md)'),
         'jade-ux-ui': ('## Severity scale', '## Source of truth: U.S. text vs Figma', 'Deviation log',
                        'Keyboard walk', 'WCAG 2.2 AA'),
         'jade-security': ('Authorized scope only', 'No active testing against production', 'No exploit code',
@@ -992,6 +994,12 @@ class TeamSkillsTests(unittest.TestCase):
             self.assertIn('`' + name + '`', workflow, name)
             self.assertIn('`' + name + '`', agents, name)
         self.assertIn('### Agent discipline', workflow)
+        self.assertIn('Think as a critical team on every task', workflow)
+        self.assertIn('team verdict table', workflow)
+        lifecycle = read('skills/jade-team/references/critical-team.md')
+        for marker in ('## The five core questions', '## Critical questions by role', '## Team critique block',
+                       '## Team verdict table', 'Challenge the requirement, then follow the decision'):
+            self.assertIn(marker, lifecycle)
         self.assertLess(len(workflow.splitlines()), 200)
 
     def test_gate_has_team_rows(self):

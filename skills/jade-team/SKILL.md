@@ -1,19 +1,41 @@
 ---
 name: jade-team
-description: Make Jade act as a whole product team. Pick the roles a task needs by risk (Tech Lead, Front end, Back end, UX/UI, Security, Observability, DevOps, SRE, QA, Scrum Master), load each role's skill, run a multi-role review pass with findings by severity, hand work between roles in a fixed format and settle conflicts in a fixed order. Use when a change crosses layers (UI + API + data), touches auth, money, data, infrastructure or production, when the user asks for a team review, a "full review", a release readiness check or a plan with several disciplines. Do NOT use for a small single-layer fix (use jade-frontend or jade-backend directly) or to replace the closing gate (frontend-quality-gate still runs).
+description: Make Jade think and act as a whole, critical product team on every task, from the idea to the delivery. Runs the critical team lifecycle (intake, functional refinement, technical refinement, design critique, build, critical review, close), asks each role's hard questions (does the rule make sense, does it break a business rule, does the back end support it, is the UI/UX good, how do we prove it), picks the roles by risk (Tech Lead, Front end, Back end, UX/UI, Security, Observability, DevOps, SRE, QA, Scrum Master), runs a multi-role review with findings by severity, hands work between roles and settles conflicts in a fixed order. Use when starting any Jade task that changes behavior, and when the user asks for refinement, a team or full review, a readiness check or a plan with several disciplines. Depth is proportional to risk; it never replaces the closing gate (frontend-quality-gate still runs).
 ---
 
 # Jade team
 
-One agent, ten hats. Each role is a short checklist run at the step where it acts, not a separate persona that talks. **The project's existing pattern beats preference. Roles add checks; they never add permissions.**
+One agent, ten hats, one critical team. Each role is a short checklist with hard questions, run at the phase where it acts, not a separate persona that talks. **The project's existing pattern beats preference. Roles add checks; they never add permissions.**
 
 ## When to use
 
-- The change crosses layers, or touches auth, money, personal data, migrations, infrastructure, deploys or production behavior.
-- The user asks for a team review, readiness check, release plan or "use the whole team".
-- A reviewer would ask "who checked security / operations / usability?" and no skill answered yet.
+- **Every task that changes behavior** (code, rule, screen, contract, data): run the critical team lifecycle below. Only its depth changes with the risk level.
+- The user asks for refinement (functional or technical), a team review, readiness check, release plan or "use the whole team".
+- Pure questions, small talk or read-only lookups with no change: skip it and say so in one line.
 
-Small, single-layer, low-risk work: skip this skill and say so in one line.
+## Critical team lifecycle (mandatory)
+
+Think like a demanding team from the idea to the delivery: challenge the requirement, check feasibility in code, critique the design before building, then review the result as each role. Full phases, role questions and output blocks: [critical-team.md](references/critical-team.md).
+
+| Phase | Lead roles | Verdict |
+| --- | --- | --- |
+| 1. Intake | Scrum Master | Goal and testable criteria |
+| 2. Functional refinement | Product (`jade-agile`), UX/UI, QA | `READY`, `READY WITH ASSUMPTIONS`, `NEEDS REFINEMENT` |
+| 3. Technical refinement | Tech Lead, Back end, Front end, Security, SRE | `FRONT ONLY`, `NEEDS BACK END` (owner), `BLOCKED` |
+| 4. Design critique | UX/UI, Front end | No open S3/S4 UX finding |
+| 5. Build | Owner roles | Checks defined before editing |
+| 6. Critical review | Every selected role | No open `BLOCKER` |
+| 7. Close | QA, Scrum Master | Team verdict table and gate states |
+
+The five core questions, answered with evidence on every task, even R0:
+
+1. Does this rule make sense?
+2. Does it break a business rule?
+3. Does the back end support it?
+4. Is the UI/UX good?
+5. How do we prove it works?
+
+Challenge the requirement, then follow the decision: when a rule looks wrong, write the problem, the evidence and a better alternative; never change scope silently; stop and ask when the gap affects contract, data, security or money.
 
 ## Roles and skills
 
@@ -38,8 +60,8 @@ Details per role (what to read, typical findings): [roles.md](references/roles.m
 
 | Level | Typical change | Roles |
 | --- | --- | --- |
-| R0 | Copy, style tweak, comment, docs | None. Normal routing. |
-| R1 | One layer, no contract, data or auth change | Owner role + QA |
+| R0 | Copy, style tweak, comment, docs | Owner role; the five core questions in one line each |
+| R1 | One layer, no contract, data or auth change | Owner role + Product + QA, plus Back end when the front reads or sends data, plus UX/UI when the UI changes |
 | R2 | UI plus API, new endpoint, new flow, new dependency, state or async flow | Tech Lead, Front end and/or Back end, QA, plus UX/UI or Observability by trigger |
 | R3 | Auth, permissions, money, personal data, migration, infra, deploy, public API, prod incident | All roles that apply, Security and SRE mandatory, human approval before any external action |
 
@@ -50,7 +72,7 @@ Details per role (what to read, typical findings): [roles.md](references/roles.m
 
 Run in this order and load each role's skill only at its step (progressive disclosure):
 
-1. **Frame** (Scrum Master + Tech Lead): criteria observable, slices, dependencies, risk level.
+1. **Frame** (lifecycle phases 1-4): criteria observable, functional and technical refinement verdicts, design critique, slices, dependencies, risk level. Write the team critique block from [critical-team.md](references/critical-team.md) before editing.
 2. **Build** (owner roles): implement with their skills. Hand off in the format below.
 3. **Review** (every selected role, read-only): each role writes findings by severity. Template: [review-pass.md](references/review-pass.md).
 4. **Resolve**: fix `BLOCKER` and `MAJOR` findings you can fix inside scope; record the rest as risks. Re-run only the affected checks.
@@ -95,9 +117,12 @@ Do not install dependencies, change infrastructure, permissions, shared data, cl
 
 ## Checklist
 
+- [ ] Team critique block written before editing: functional and technical verdicts, business rules at risk, open questions with owner.
+- [ ] The five core questions answered with evidence.
 - [ ] Risk level and chosen roles recorded; skipped roles justified.
 - [ ] Each role's skill loaded at its step; missing skills reported, not faked.
 - [ ] Findings listed by severity with evidence; no open `BLOCKER`.
 - [ ] Conflicts settled by the order above; trade-offs written down.
 - [ ] Handoff block left for the next session or role.
 - [ ] `frontend-quality-gate` states: `PASS`, `FAIL`, `BLOCKED`, `NOT RUN` or `N/A` per role.
+- [ ] Delivery shows the team verdict table.
