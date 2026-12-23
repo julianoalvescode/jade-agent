@@ -6,7 +6,8 @@ const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'star
   'setAccess', 'rememberBackend', 'pickFolder', 'pickFiles', 'pickPython', 'openExternal', 'copy', 'capture', 'imageData',
   'renameSession', 'deleteSession', 'pinSession', 'notify', 'changes', 'ls', 'context', 'showFolder',
   'memoryList', 'memorySearch', 'skillsList', 'skillRead', 'settingsGet', 'settingsSet', 'setAgents', 'cancelAgent',
-  'reviewCommentSend', 'fileAccept', 'fileReject', 'agentMerge', 'agentDiscard', 'board', 'checkpoints', 'rewind', 'steer', 'sideAsk', 'previewOpen', 'previewBounds', 'previewNav', 'previewExternal', 'previewLog', 'previewClear', 'previewShot', 'runCommand', 'runCancel', 'runOutput', 'ghStatus', 'ghChecks', 'ghPrCreate', 'adoStatus', 'adoWorkItem', 'adoMyItems', 'adoPrStatus', 'compare', 'setAutoReview', 'schedulesList', 'scheduleSave', 'scheduleDelete', 'scheduleRunNow'];
+  'reviewCommentSend', 'fileAccept', 'fileReject', 'agentMerge', 'agentDiscard', 'board', 'checkpoints', 'rewind', 'steer', 'sideAsk', 'previewOpen', 'previewBounds', 'previewNav', 'previewExternal', 'previewLog', 'previewClear', 'previewShot', 'runCommand', 'runCancel', 'runOutput', 'ghStatus', 'ghChecks', 'ghPrCreate', 'adoStatus', 'adoWorkItem', 'adoMyItems', 'adoPrStatus', 'compare', 'setAutoReview', 'schedulesList', 'scheduleSave', 'scheduleDelete', 'scheduleRunNow',
+  'mcpState', 'mcpSave', 'mcpCustomSave', 'mcpRemove', 'mcpTest', 'mcpDocs', 'mcpPlan', 'mcpApply'];
 
 const api = {};
 for (const name of INVOKE) api[name] = (payload) => ipcRenderer.invoke('jade:' + name, payload);

@@ -11,6 +11,9 @@ const { redact, scrub } = require('./lib/redact');
 const verify = require('./verify');
 const { createScheduler } = require('./lib/scheduler');
 const { randomUUID } = require('node:crypto');
+const mcp = require('./lib/mcp');
+const mcpApply = require('./lib/mcpapply');
+const { createStore: createMcpStore } = require('./lib/mcpstore');
 
 const DEV = process.argv.includes('--dev');
 const SHOT_DIR = (process.argv.find((a) => a.startsWith('--capture-dir=')) || '').slice('--capture-dir='.length) || null;
@@ -104,6 +107,85 @@ async function call(type, payload, timeoutMs) {
   return scrub(reply);
 }
 
+// -- MCP servers: helpers ----------------------------------------------------------------
+const { safeStorage } = require('electron');
+const mcpStore = createMcpStore({
+  read: readSettings, write: writeSettings,
+  crypto: {
+    available: () => safeStorage.isEncryptionAvailable() && !(process.platform === 'linux' && typeof safeStorage.getSelectedStorageBackend === 'function' && safeStorage.getSelectedStorageBackend() === 'basic_text'),
+    encrypt: (s) => safeStorage.encryptString(s).toString('base64'),
+    decrypt: (b) => safeStorage.decryptString(Buffer.from(b, 'base64')),
+  },
+});
+let mcpCatalogCache = null;
+async function mcpLoadCatalog(force) {
+  if (mcpCatalogCache && !force && mcpCatalogCache.source === 'engine') return mcpCatalogCache;
+  try {
+    const r = await call('mcp_catalog', {}, 20000);
+    const servers = mcp.normalizeCatalog(r && r.servers);
+    if (!servers.length) throw new Error('the engine returned no servers');
+    mcpCatalogCache = { servers, source: 'engine', error: '' };
+  } catch (e) {
+    mcpCatalogCache = { servers: mcp.FALLBACK_CATALOG, source: 'fallback', error: redact(String(e.message || e)).slice(0, 200) };
+  }
+  return mcpCatalogCache;
+}
+async function mcpEntry(id) {
+  const custom = mcpStore.customs().find((c) => c.id === id);
+  if (custom) return custom;
+  const e = (await mcpLoadCatalog(false)).servers.find((s) => s.id === id);
+  if (!e) throw new Error('Unknown MCP server.');
+  return e;
+}
+const mcpPublic = (entry) => ({ ...entry, ...mcpStore.view(entry) });
+async function mcpState(refresh) {
+  const cat = await mcpLoadCatalog(refresh);
+  const servers = [...cat.servers, ...mcpStore.customs()].map(mcpPublic);
+  return { servers, source: cat.source, error: cat.error, encryption: mcpStore.canEncrypt(), targets: mcpStore.targets(), platform: process.platform };
+}
+// Servers saved and enabled, with their real values. Used for the config writers and for the Jade API backend (start_session).
+async function mcpEnabled() {
+  const out = [];
+  for (const id of mcpStore.enabledIds()) {
+    let entry; try { entry = await mcpEntry(id); } catch { continue; }
+    const vals = mcpStore.values(id);
+    if (mcp.missingRequired(entry, vals).length) continue;
+    out.push({ entry, vals });
+  }
+  return out;
+}
+async function mcpServersForSession() {
+  if (!mcpStore.targets().api) return [];
+  try { return (await mcpEnabled()).map(({ entry, vals }) => mcp.resolveServer(entry, vals)); } catch { return []; }
+}
+function mcpRunner(cmd, args) {
+  return new Promise((resolve, reject) => {
+    require('node:child_process').execFile(cmd, args, { timeout: 30000, windowsHide: true, maxBuffer: 1 << 20 }, (err, stdout, stderr) => {
+      if (err && (err.code === 'ENOENT' || err.code === 'EINVAL' || err.code === 'EACCES')) { reject(err); return; }
+      resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') });
+    });
+  });
+}
+async function mcpMakePlan(req) {
+  const enabled = await mcpEnabled();
+  const items = enabled.map(({ entry, vals }) => {
+    const secret = new Set(mcp.secretNames(entry));
+    const maskedVals = Object.fromEntries(Object.entries(vals).map(([k, x]) => [k, secret.has(k) ? mcp.SECRET_TEXT : x]));
+    return {
+      id: entry.id, secretNames: [...secret].filter((n) => vals[n]),
+      lit: mcp.resolveServer(entry, vals), ref: mcp.resolveServer(entry, vals, { refs: true }),
+      masked: mcp.resolveServer(entry, maskedVals), maskedRef: mcp.resolveServer(entry, maskedVals, { refs: true }),
+    };
+  });
+  const secrets = enabled.flatMap(({ entry, vals }) => mcp.secretNames(entry).map((n) => vals[n]).filter(Boolean));
+  const home = app.getPath('home');
+  return mcpApply.buildPlan({
+    targets: req.targets, applied: mcpStore.targets(), refs: req.refs, items, secrets, managed: (t) => mcpStore.managed(t), run: mcpRunner,
+    paths: { codex: path.join(process.env.CODEX_HOME || path.join(home, '.codex'), 'config.toml'), kiro: path.join(home, '.kiro', 'settings', 'mcp.json') },
+  });
+}
+const mcpPlanPublic = (plan) => ({ targets: plan.map((p) => p.pub) });
+
 // -- IPC: one handler per action, payload validated first ---------------------
 function handle(channel, fn) {
   ipcMain.handle(channel, async (event, payload) => {
@@ -131,6 +213,8 @@ function registerIpc() {
     const req = v.startSession(p);
     if (!fs.existsSync(req.root) || !fs.statSync(req.root).isDirectory()) throw new Error('That folder does not exist.');
     writeSettings({ lastRoot: req.root });
+    const servers = await mcpServersForSession();
+    if (servers.length) req.mcp_servers = servers;
     return call('start_session', req, 120000);
   });
   handle('jade:renameSession', async (p) => call('rename_session', v.renameSession(p)));
@@ -257,6 +341,72 @@ function registerIpc() {
   handle('jade:adoWorkItem', async (p) => call('ado_work_item', { ...connectRoot(), ...adoConn(), ...v.adoWorkItem(p) }, 40000));
   handle('jade:adoMyItems', async () => call('ado_my_items', { ...connectRoot(), ...adoConn() }, 60000));
   handle('jade:adoPrStatus', async (p) => call('ado_pr_status', { ...connectRoot(), ...adoConn(), ...v.adoPrStatus(p) }, 60000));
+  // MCP servers: catalog from the engine, values in this process (secrets encrypted with safeStorage), config files written here.
+  // The renderer only receives public views (set / not set, last 4 characters); resolved servers never leave this process
+  // except to the engine (mcp_test, start_session) and the config files the user confirmed.
+  handle('jade:mcpState', async (p) => mcpState(p && p.refresh === true));
+  handle('jade:mcpSave', async (p) => {
+    const r = v.mcpSave(p);
+    const entry = await mcpEntry(r.id);
+    mcpStore.save(entry, r);
+    return mcpPublic(entry);
+  });
+  handle('jade:mcpCustomSave', async (p) => {
+    const r = v.mcpCustom(p);
+    const entry = mcp.customEntry(r);
+    if (!entry) throw new v.ValidationError('this server is not valid');
+    if (!p.id && mcpStore.rec(r.id)) throw new v.ValidationError('a custom server with this name already exists');
+    const names = entry.env.map((f) => f.name);
+    const values = {};
+    r.rows.forEach((row, i) => { if (row.value !== '') values[names[i]] = row.value; });
+    mcpStore.save(entry, { enabled: r.enabled, values });
+    return mcpPublic(entry);
+  });
+  handle('jade:mcpRemove', async (p) => { const { id } = v.mcpId(p); mcpStore.remove(id); return true; });
+  handle('jade:mcpTest', async (p) => {
+    const r = v.mcpTest(p);
+    const entry = await mcpEntry(r.id);
+    const vals = { ...mcpStore.values(r.id), ...Object.fromEntries(Object.entries(r.values).filter(([, x]) => x !== '')) };
+    const missing = mcp.missingRequired(entry, vals);
+    if (missing.length) return { ok: false, tools: [], error: `Fill in ${missing.join(', ')} first.` };
+    const secrets = Object.values(vals);
+    const clean = (s, n) => mcp.maskText(redact(String(s || '')), secrets).slice(0, n);
+    let reply;
+    try { reply = await call('mcp_test', { server: mcp.resolveServer(entry, vals) }, 40000); } catch (e) { reply = { ok: false, error: String(e.message || e) }; }
+    const out = {
+      ok: !!(reply && reply.ok), error: clean(reply && reply.error, 600),
+      tools: (reply && Array.isArray(reply.tools) ? reply.tools : []).slice(0, 200).map((t) => ({ name: clean(t && t.name, 120), description: clean(t && t.description, 300) })),
+    };
+    if (mcpStore.rec(r.id)) mcpStore.setTest(r.id, out.ok, out.error);
+    return out;
+  });
+  handle('jade:mcpDocs', async (p) => {
+    const { id } = v.mcpId(p);
+    const entry = await mcpEntry(id);
+    const url = mcp.docsUrl(entry && entry.docs_url);
+    if (!url) throw new Error('This server has no documentation link.');
+    if (!allowExternal(url)) {
+      const r = await dialog.showMessageBox(win, { type: 'question', buttons: ['Open in browser', 'Cancel'], defaultId: 1, cancelId: 1, title: 'Open documentation', message: 'Open this link in your browser?', detail: url });
+      if (r.response !== 0) return false;
+    }
+    await shell.openExternal(url);
+    return true;
+  });
+  handle('jade:mcpPlan', async (p) => mcpPlanPublic(await mcpMakePlan(v.mcpPlan(p))));
+  handle('jade:mcpApply', async (p) => {
+    const req = v.mcpApply(p);
+    const plan = await mcpMakePlan(req);
+    const results = await mcpApply.runPlan(plan);
+    const applied = { ...mcpStore.targets() };
+    for (const r of results) {
+      if (!r.ok) continue;
+      applied[r.target] = !!req.targets[r.target];
+      if (r.managed) mcpStore.setManaged(r.target, r.managed);
+      else if (r.target !== 'api' && !req.targets[r.target]) mcpStore.setManaged(r.target, []);
+    }
+    mcpStore.setTargets(applied);
+    return { results: results.map((r) => ({ target: r.target, label: r.label, ok: r.ok, error: r.error, errors: r.errors, wrote: r.wrote, removed: r.removed, skipped: r.skipped, backup: r.backup ? path.basename(r.backup) : '' })), targets: mcpStore.targets() };
+  });
   handle('jade:settingsGet', async () => uiSettings());
   handle('jade:settingsSet', async (p) => { writeSettings(v.uiSettings(p)); return uiSettings(); });
   handle('jade:copy', async (p) => {
@@ -598,6 +748,34 @@ async function tourAuto(js, until, shot, sleep) {
   await js("window.jadeApp.auto.setAutoReview(false)");
 }
 
+// MCP servers tour: real IPC (secrets go through safeStorage into the temporary profile), the engine's catalog request fails in the
+// smoke run (the fake engine has no catalog), so the page shows the three built-in examples. The test result is a demo value.
+async function tourMcp(js, until, shot, sleep) {
+  process.env.CODEX_HOME = path.join(app.getPath('userData'), 'codex-demo'); // plan only; the tour never applies
+  const seedOk = await js(`(async () => {
+    const a = await window.jade.mcpSave({ id: 'brave-search', enabled: true, values: { BRAVE_API_KEY: 'BSA-demo-key-000000000abcd1234' } });
+    const b = await window.jade.mcpSave({ id: 'filesystem', enabled: true, values: { ALLOWED_DIR: 'C:\\\\Users\\\\you\\\\notes' } });
+    return !!(a && a.ok && b && b.ok);
+  })()`);
+  await js("window.jadeApp.openPage('mcp')");
+  await until("document.querySelectorAll('.mcp-card').length >= 3", 15000);
+  await js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))'); await sleep(800);
+  await shot('mcpui-catalog');
+  await js("window.jadeApp.mcp.demo({ test: { ok: true, error: '', tools: [{ name: 'brave_web_search', description: 'Search the web with Brave' }, { name: 'brave_local_search', description: 'Find places near a location' }] } })");
+  await js("window.jadeApp.mcp.openConfigure('brave-search')");
+  await until("document.querySelector('dialog.mcp-dlg[open]')", 5000);
+  await js("(() => { const b = [...document.querySelectorAll('dialog.mcp-dlg[open] button')].find((x) => x.textContent === 'Test connection'); b && b.click(); })()");
+  await until("document.querySelector('.mcp-test.ok')", 5000);
+  await shot('mcpui-configure');
+  await js("window.jadeApp.mcp.demo(null); window.jadeApp.mcp.closeDialogs()");
+  await js("window.jadeApp.mcp.openPreview({ claude: true, codex: true, kiro: true, api: true })");
+  await until("document.querySelectorAll('dialog.mcp-dlg[open] .mcp-plan').length >= 3", 20000);
+  await js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))'); await sleep(800);
+  await shot('mcpui-apply');
+  await js("window.jadeApp.mcp.closeDialogs(); window.jadeApp.closePage()");
+  await js("Promise.all([window.jade.mcpRemove({ id: 'brave-search' }), window.jade.mcpRemove({ id: 'filesystem' })])");
+  if (!seedOk) console.error('[tour] note: safeStorage was unavailable, the MCP screenshots show unsaved servers');
+}
 async function tour() {
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -699,6 +877,7 @@ async function tour() {
     await require('./verify-tour').tourVerify({ panes: verifyPanes, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await tourConnect(js, until, shot);
     await tourAuto(js, until, shot, sleep);
+  await tourMcp(js, until, shot, sleep);
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');
