@@ -1,0 +1,122 @@
+/* Jade Desktop: full pages (Memory, Skills, Settings) and the preferences they set. Uses the tokens from styles.css. 8-point grid. */
+
+/* Sidebar page links */
+.side-nav { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.side-nav .side-link { width: 100%; text-align: left; }
+.nav-mark { width: 8px; height: 8px; border-radius: 2px; background: transparent; box-shadow: inset 0 0 0 1px var(--muted); }
+.side-nav .side-link[aria-current="page"] { color: #fff; background: rgba(157, 157, 255, 0.14); }
+.side-nav .side-link[aria-current="page"] .nav-mark { background: var(--blue); box-shadow: inset 0 0 0 1px #fff; }
+
+/* The page sits over the chat column */
+.page-host { grid-column: 2; grid-row: 1; z-index: 5; min-width: 0; min-height: 0; overflow-y: auto; background: var(--win); }
+.page { max-width: 960px; margin: 0 auto; padding: 32px 32px 40px; }
+.page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; margin-bottom: 24px; }
+.page-head > * { grid-column: 1; }
+.page-head .page-close { grid-column: 2; grid-row: 1 / span 2; }
+.page-head h1 { margin: 0; font: 300 56px/1 var(--font-display); color: var(--text); }
+.page-head h1:focus-visible { outline-offset: 4px; }
+.page-lead { margin: 0; max-width: 640px; color: var(--muted); }
+.page-body { display: flex; flex-direction: column; gap: 16px; }
+.page-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.page-count { margin: 0; min-height: 24px; }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+
+/* Fields */
+.field { min-height: 40px; padding: 0 16px; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); }
+.field:focus-visible { outline: 2px solid var(--link); outline-offset: 0; border-color: transparent; }
+input[type="search"].field { flex: 1 1 240px; min-width: 160px; }
+select.field { padding-right: 8px; }
+.field option { background: var(--win); color: var(--text); }
+.link-btn { display: inline; align-self: flex-start; min-height: 32px; padding: 0 8px 0 0; background: none; border: 0; color: var(--link); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
+.link-btn:hover { color: #fff; }
+
+/* Halftone art, loading, empty and error states */
+.page-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 16px; text-align: center; }
+.page-state p { margin: 0; max-width: 480px; }
+.page-state .btn { margin-top: 8px; }
+.page-state-title { margin: 8px 0 0; font: 300 32px/1.1 var(--font-display); color: var(--text); }
+.page-art { overflow: hidden; width: 240px; height: 84px; border-radius: 4px; background: var(--blue); }
+.page-art canvas { display: block; width: 100%; height: 100%; }
+.page-state.loading .page-art { animation: art-pulse 1.6s ease-in-out infinite; }
+@keyframes art-pulse { 50% { opacity: 0.55; } }
+
+/* Memory */
+.mem-list, .skill-grid { display: flex; flex-direction: column; gap: 8px; }
+.mem-card { padding: 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); }
+.mem-top { display: flex; align-items: center; gap: 8px; }
+.mem-title { flex: 1; min-width: 0; margin: 0; font: 600 16px/1.4 var(--font-body); overflow-wrap: anywhere; }
+.mem-date { font: 12px var(--font-mono); color: var(--muted); white-space: nowrap; }
+.mem-body { margin: 8px 0 0; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.mem-body.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.mem-meta { margin: 8px 0 0; font: 12px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.mem-card .link-btn { margin-top: 4px; }
+
+/* Skills */
+.skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.skill-grid > .page-state { grid-column: 1 / -1; }
+.skill-card { display: flex; flex-direction: column; gap: 8px; align-items: stretch; padding: 16px; text-align: left; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); }
+.skill-card:hover { background: rgba(157, 157, 255, 0.1); border-color: var(--link); }
+.skill-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.skill-name { color: var(--text); font: 600 14px var(--font-mono); overflow-wrap: anywhere; }
+.skill-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; line-height: 1.5; }
+.skill-path { font: 11px var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skill-doc-wrap { display: flex; flex-direction: column; gap: 8px; }
+.skill-doc-head { display: flex; align-items: center; gap: 16px; }
+.skill-doc-name { margin: 0; font: 400 40px/1.1 var(--font-display); }
+.skill-doc { padding: 16px 24px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); }
+.page-body > .btn { align-self: flex-start; }
+
+/* Settings */
+.tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tab { flex: 0 0 auto; min-height: 40px; padding: 0 16px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font-size: 15px; }
+.tab:hover { color: #fff; }
+.tab[aria-selected="true"] { color: #fff; border-bottom-color: var(--blue); box-shadow: 0 2px 0 var(--link); }
+.tab-panel { display: flex; flex-direction: column; gap: 16px; padding-top: 8px; }
+.tab-panel:focus-visible { outline-offset: 4px; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); }
+.set-text { min-width: 0; }
+.set-label { margin: 0; font-weight: 600; }
+.set-hint { margin: 0; max-width: 480px; }
+.set-static { margin: 0; font: 14px var(--font-mono); color: var(--muted); }
+.set-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.set-sub { margin: 8px 0 0; font: 400 28px/1.1 var(--font-display); }
+.set-preview { padding: 16px; border: 1px dashed var(--line); border-radius: var(--radius); }
+.set-preview p:last-child { margin: 8px 0 0; }
+.seg { display: inline-flex; padding: 2px; background: var(--field); border-radius: 16px; }
+.seg-btn { min-height: 32px; min-width: 40px; padding: 0 16px; background: transparent; border: 0; border-radius: 14px; font: 13px var(--font-mono); color: var(--muted); }
+.seg-btn:hover { color: #fff; }
+.seg-btn[aria-checked="true"] { background: var(--blue); color: #fff; }
+.tab-panel .facts { padding: 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); }
+.tab-panel .doctor table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tab-panel .doctor th { padding: 8px; text-align: left; font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); border-bottom: 1px solid var(--line); }
+.tab-panel .doctor td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.sec-card { padding: 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); }
+.sec-card p { margin: 8px 0 0; }
+.sec-yolo { border-color: #fff; }
+.sec-top { display: flex; align-items: center; gap: 8px; }
+.sec-title { margin: 0; font: 600 16px var(--font-body); }
+.lic { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lic li { display: flex; align-items: center; gap: 16px; padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--radius); }
+.lic-name { min-width: 160px; font-weight: 600; }
+.lic .st { margin-left: auto; }
+
+/* Preferences. Font size scales the reading areas only, so the sidebar and its grid stay put. */
+html[data-font="s"] :is(.chat, .composer, .page) { zoom: 0.92; }
+html[data-font="l"] :is(.chat, .composer, .page) { zoom: 1.12; }
+html[data-density="compact"] .chat { gap: 8px; padding: 16px 24px; }
+html[data-density="compact"] .card { padding: 8px 16px; }
+html[data-density="compact"] .msg-user .bubble { padding: 8px 16px; }
+html[data-density="compact"] .history button { min-height: 40px; }
+html[data-density="compact"] .page { padding-top: 24px; }
+html[data-density="compact"] :is(.mem-card, .skill-card, .set-row, .sec-card) { padding: 8px 16px; }
+html[data-density="compact"] .page-body { gap: 8px; }
+html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+
+@media (max-width: 1080px) {
+  .page { padding: 24px 16px 32px; }
+  .page-head h1 { font-size: 44px; }
+  .set-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+
+.app > .main { grid-column: 2; grid-row: 1; }
+.page-head h1:focus { outline: none; }

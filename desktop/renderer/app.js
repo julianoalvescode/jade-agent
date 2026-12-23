@@ -281,7 +281,6 @@
       case 'history':
         if (ev.sessions) { state.history = ev.sessions; renderHistory(); } else if (ev.session) showTranscript(ev.session);
         break;
-      case 'doctor': renderDoctor(ev.rows || []); break;
       default: break;
     }
   });
@@ -465,38 +464,6 @@
   $('stop').addEventListener('click', () => call('cancel').catch((e) => toast(e.message)));
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.busy && !document.querySelector('dialog[open]')) call('cancel').catch(() => {}); });
 
-  // -- settings ---------------------------------------------------------------------
-  async function openSettings() {
-    const st = await call('status').catch(() => ({}));
-    const facts = $('settings-facts');
-    facts.textContent = '';
-    [['Jade', st.version], ['Engine', st.engine], ['Python', st.python || 'not found'], ['AI', state.backend ? NICE[state.backend] : 'none'],
-      ['Permission mode', { read: 'plan (read only)', edit: 'auto (edits files)', yolo: 'yolo (no approvals)' }[state.access]], ['Project', state.root || '-'],
-      ['Auto-update', 'off'], ['Remembered AI', state.saved || 'none (asks on every new chat)']].forEach(([k, val]) => {
-      facts.appendChild(el('dt', '', k));
-      facts.appendChild(el('dd', '', val === undefined || val === null ? '-' : val));
-    });
-    $('doctor').textContent = '';
-    $('settings-modal').showModal();
-  }
-  function renderDoctor(rows) {
-    const box = $('doctor');
-    box.textContent = '';
-    const t = el('table');
-    rows.forEach((r) => {
-      const tr = el('tr');
-      tr.appendChild(el('td', '', r.check));
-      tr.appendChild(el('td', '', r.evidence));
-      const s = el('td'); s.appendChild(el('span', 'st ' + (STATE_CLASS[r.state] || 'st-idle'), r.state)); tr.appendChild(s);
-      t.appendChild(tr);
-    });
-    box.appendChild(t);
-  }
-  $('open-settings').addEventListener('click', openSettings);
-  $('run-doctor').addEventListener('click', () => { $('doctor').textContent = 'Running…'; call('doctor', state.root ? { root: state.root } : {}).catch((e) => { $('doctor').textContent = e.message; }); });
-  $('restart-engine').addEventListener('click', () => call('restartEngine').then((ok) => toast(ok ? 'Engine restarted.' : 'Engine did not start.')).catch((e) => toast(e.message)));
-  $('pick-python').addEventListener('click', () => call('pickPython').then((p) => { if (p) toast('Saved. Press Restart engine.'); }).catch((e) => toast(e.message)));
-
   // -- setup screen ---------------------------------------------------------------------
   function showSetup(detail) {
     $('setup').hidden = false;
@@ -509,6 +476,10 @@
 
   // -- debug capture (only works when the app runs with --capture-dir) --------------------
   window.jadeCapture = (name) => call('capture', { name });
+
+  // -- hooks for feature modules (additive: other modules may add their own keys to window.jadeApp) --
+  window.jadeApp = window.jadeApp || {};
+  window.jadeApp.getState = window.jadeApp.getState || (() => state);
 
   // -- start -------------------------------------------------------------------------
   let started = false;

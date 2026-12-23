@@ -7,6 +7,7 @@
   <title>Jade</title>
   <link rel="stylesheet" href="assets/fonts.css">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="features/pages.css">
 </head>
 <body>
   <a class="skip" href="#composer-input">Skip to the message box</a>
@@ -24,7 +25,12 @@
         <p class="side-label" id="history-label">Sessions</p>
         <ul class="history" id="history" aria-labelledby="history-label"></ul>
       </div>
-      <button class="side-link" id="open-settings" type="button"><span aria-hidden="true">&#x2699;</span> Settings</button>
+      <nav class="side-nav" aria-label="Pages">
+        <button class="side-link" data-page="chat" type="button" aria-current="page"><span class="nav-mark" aria-hidden="true"></span> Chat</button>
+        <button class="side-link" data-page="memory" type="button"><span class="nav-mark" aria-hidden="true"></span> Memory</button>
+        <button class="side-link" data-page="skills" type="button"><span class="nav-mark" aria-hidden="true"></span> Skills</button>
+        <button class="side-link" id="open-settings" data-page="settings" type="button"><span class="nav-mark" aria-hidden="true"></span> Settings</button>
+      </nav>
     </aside>
 
     <main class="main" id="main">
@@ -68,6 +74,7 @@
         </div>
       </form>
     </main>
+    <div class="page-host" id="page-host" hidden></div>
   </div>
 
   <dialog class="modal" id="uplinks-modal" aria-labelledby="uplinks-title">
@@ -96,20 +103,6 @@
     </form>
   </dialog>
 
-  <dialog class="modal modal-wide" id="settings-modal" aria-labelledby="settings-title">
-    <form method="dialog" class="modal-body">
-      <h2 id="settings-title" class="modal-title">Settings</h2>
-      <dl class="facts" id="settings-facts"></dl>
-      <div class="settings-row">
-        <button class="btn btn-ghost" type="button" id="pick-python">Choose python.exe&#x2026;</button>
-        <button class="btn btn-ghost" type="button" id="restart-engine">Restart engine</button>
-        <button class="btn btn-ghost" type="button" id="run-doctor">Run doctor</button>
-      </div>
-      <div class="doctor" id="doctor"></div>
-      <p class="muted small">Logins: <code>claude auth login</code> &#xb7; <code>codex login</code> &#xb7; <code>kiro-cli login</code>. API keys are read only from your environment and never shown here.</p>
-      <div class="modal-actions"><button class="btn btn-primary" value="close">Close</button></div>
-    </form>
-  </dialog>
 
   <div class="setup" id="setup" hidden>
     <div class="setup-card" role="alertdialog" aria-labelledby="setup-title" aria-describedby="setup-text">
@@ -129,5 +122,6 @@
 <script src="assets/avatar-data.js"></script>
 <script src="halftone.js"></script>
   <script src="app.js"></script>
+  <script src="features/pages.js"></script>
 </body>
 </html>
