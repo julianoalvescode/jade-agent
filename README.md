@@ -242,7 +242,7 @@ A Windows app with a chat window, like the Claude or ChatGPT desktop apps, on th
 
 ![Jade Desktop](docs/assets/desktop-verdict.png)
 
-Download `Jade Setup <version>.exe` (per-user installer) or `Jade <version>.exe` (portable) from [GitHub Releases](https://github.com/julianoalvescode/jade-agent/releases), install Python 3.10+, log in to one AI and run it. The build is unsigned for now: SmartScreen asks you to confirm. Build from source: `cd desktop && npm ci && npm run build:win`. Details: [docs/desktop.md](docs/desktop.md) · [ADR 0003](docs/adr/0003-jade-desktop.md)
+Download `Jade Setup <version>.exe` (per-user installer) or `Jade <version>.exe` (portable) from [GitHub Releases](https://github.com/julianoalvescode/jade-agent/releases), install Python 3.10+, log in to one AI and run it. On macOS use `Jade-<version>-arm64.dmg` (Apple Silicon) or `Jade-<version>-x64.dmg` (Intel). The builds are unsigned for now: SmartScreen asks you to confirm, and on macOS you right-click Jade.app and choose **Open** the first time. Build from source: `cd desktop && npm ci && npm run build:win` (or `build:mac` on a Mac). Details: [docs/desktop.md](docs/desktop.md) · [ADR 0003](docs/adr/0003-jade-desktop.md)
 
 ## Install in your project
 

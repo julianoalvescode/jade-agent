@@ -524,6 +524,7 @@
   renderTop();
   renderHistory();
   call('status').then((st) => {
+    if (st.version) $('app-version').textContent = 'v' + st.version;
     if (st.engine === 'ready') afterReady();
     else if (st.engine === 'python-missing') showSetup('Python 3.10+ was not found.');
   }).catch(() => {});

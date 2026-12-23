@@ -119,7 +119,7 @@ function registerIpc() {
     return r.canceled ? [] : r.filePaths.slice(0, 20);
   });
   handle('jade:pickPython', async () => {
-    const r = await dialog.showOpenDialog(win, { title: 'Choose python.exe', properties: ['openFile'], filters: process.platform === 'win32' ? [{ name: 'Python', extensions: ['exe'] }] : [] });
+    const r = await dialog.showOpenDialog(win, { title: process.platform === 'win32' ? 'Choose python.exe' : 'Choose python3', properties: ['openFile'], filters: process.platform === 'win32' ? [{ name: 'Python', extensions: ['exe'] }] : [] });
     if (r.canceled) return null;
     const s = v.settings({ pythonPath: r.filePaths[0] });
     writeSettings(s);

@@ -64,6 +64,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; color: var(--text); ba
 /* Same wordmark as the site nav (site/styles.css .wordmark), left-aligned for the sidebar. */
 .wordmark { display: flex; flex-direction: column; align-items: flex-start; margin: 0; line-height: 0.88; color: #fff; font-family: var(--font-display); font-weight: 500; font-size: 32px; letter-spacing: 0.01em; text-transform: uppercase; }
 .wordmark span:last-child { letter-spacing: 0.18em; font-size: 24px; }
+.app-version { margin: 8px 0 0; color: var(--muted); font: 400 11px/16px var(--font-mono); letter-spacing: 0.04em; }
 .side-block { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .side-grow { flex: 1; }
 .project { display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-height: 56px; padding: 8px 16px; text-align: left;
