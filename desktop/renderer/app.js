@@ -403,7 +403,7 @@
       confirmed = true;
     }
     if (!state.session) { state.access = access; renderTop(); return; }
-    try { await call('setAccess', { access, yoloConfirmed: confirmed }); state.access = access; renderTop(); if (access === 'yolo') addStatus('yolo is on: the AI runs tools without approvals or a sandbox.', 'err'); }
+    try { await call('setAccess', { access, yoloConfirmed: confirmed }); state.access = access; renderTop(); if (access === 'yolo') addStatus('yolo is on: the AI runs tools without approvals or a sandbox.', 'warn'); }
     catch (e) { toast(e.message); renderTop(); }
   }
   document.querySelectorAll('.access-btn').forEach((b) => {
