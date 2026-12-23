@@ -75,6 +75,9 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("rest", nargs="*")
     h = sub.add_parser("history", parents=[com], help="local transcripts (secrets redacted)")
     h.add_argument("index", nargs="?", type=int, default=None)
+    from .report_cmd import add_parser as add_report
+
+    add_report(sub, com)
     return ap
 
 
@@ -601,6 +604,10 @@ def main(argv=None, provider=None, input_fn=None, out=None) -> int:
             return cmd_task(args, console, input_fn, provider, readonly=False)
         if cmd == "team":
             return cmd_task(args, console, input_fn, provider, readonly=True)
+        if cmd == "report":
+            from .report_cmd import cmd_report
+
+            return cmd_report(args, console)
         handler = {"doctor": cmd_doctor, "skills": cmd_skills, "memory": cmd_memory, "spec": cmd_spec, "gate": cmd_gate,
                    "config": cmd_config, "history": cmd_history}[cmd]
         return handler(args, console)

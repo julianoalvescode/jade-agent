@@ -10,6 +10,7 @@ Requests (one JSON object per line, `id` is echoed in the `reply`):
   (review: serve_review.py; events file_review and agent_review)
   checkpoints   rewind {checkpoint, mode}   steer {text}   side_ask {text}   (run control: serve_control.py)
   gh_status   gh_checks   gh_pr_create   ado_status   ado_work_item   ado_my_items   ado_pr_status   (Connections: serve_connect.py)
+  report_data {from, to, sources, project?, group_by}   report_export {format, data, path}   (reports: serve_reports.py)
   compare {text, targets}   set_auto_review {enabled}   (serve_auto.py)   start_session also takes tags: ["scheduled"]
   mcp_catalog   mcp_test {server}   (serve_mcp.py)   start_session also takes mcp_servers: [{id, transport, command, args, url, env, headers, enabled, write}]
 Events: reply, uplinks, session, phase, text_delta, tool_call, diff, approval_request, usage, critique, verdict,
@@ -42,6 +43,7 @@ from .serve_shell import ShellRequests, pinned_ids
 from .serve_pages import PagesMixin
 from .serve_review import ReviewRequests
 from .serve_connect import ConnectMixin
+from .serve_reports import ReportsMixin
 from .serve_auto import AutoMixin
 from .serve_mcp import McpMixin, start_hub
 from .ui import PHASES
@@ -114,7 +116,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin):
+class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider
