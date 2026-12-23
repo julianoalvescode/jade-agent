@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import install as jade
 
-LOCAL_SKILLS = 11
+LOCAL_SKILLS = 19
 
 
 def read(relative):
@@ -949,3 +949,59 @@ class ContextArchitectureTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TeamSkillsTests(unittest.TestCase):
+    """Jade works as a whole team: one skill per discipline, routed from the workflow and closed by the gate."""
+
+    MARKERS = {
+        'jade-team': ('security > correctness > accessibility > performance > preference', '## Roles and skills',
+                      '## Team pass', '## Conflict resolution', 'BLOCKER'),
+        'jade-ux-ui': ('## Severity scale', '## Source of truth: U.S. text vs Figma', 'Deviation log',
+                       'Keyboard walk', 'WCAG 2.2 AA'),
+        'jade-security': ('Authorized scope only', 'No active testing against production', 'No exploit code',
+                          'Threat-model-lite', '[triage-and-reporting.md](references/triage-and-reporting.md)'),
+        'jade-observability': ('## Instrumentation plan (before editing)', '## Never log or send to telemetry',
+                               'sentinel-token-123', 'references/alerts-and-dashboards.md', '## Proof'),
+        'jade-devops': ('## Boundary (hard rules)', '## PR readiness checklist', '## Release readiness checklist',
+                        '## Read status before reporting', 'Never deploy, promote'),
+        'jade-sre': ('Change risk review', 'references/change-risk-review.md', 'blameless', 'error budget',
+                     'Do NOT use to add instrumentation'),
+        'jade-agile': ('Read-only by default', 'NEEDS REFINEMENT', 'Slice vertically', 'READY WITH ASSUMPTIONS',
+                       'Questions for the PO'),
+        'jade-architecture': ('## ADR triggers', 'Cross-team contract', 'fitness function',
+                              'references/tech-debt.md', 'frontend-quality-gate'),
+    }
+
+    def test_registered_named_and_short(self):
+        manifest = jade.load_manifest()['localSkills']
+        for name, markers in self.MARKERS.items():
+            path = ROOT / 'skills' / name / 'SKILL.md'
+            self.assertIn(name, manifest)
+            self.assertEqual(jade.skill_name(path), name)
+            body = path.read_text(encoding='utf-8')
+            self.assertLess(len(body.splitlines()), 200, name)
+            self.assertIn('Use when', body.split('---', 2)[1], name)
+            for marker in markers:
+                self.assertIn(marker, body, (name, marker))
+
+    def test_workflow_routes_every_team_skill(self):
+        workflow = read('skills/jade-workflow/SKILL.md')
+        agents = read('AGENTS.md')
+        for name in self.MARKERS:
+            self.assertIn('`' + name + '`', workflow, name)
+            self.assertIn('`' + name + '`', agents, name)
+        self.assertIn('### Agent discipline', workflow)
+        self.assertLess(len(workflow.splitlines()), 200)
+
+    def test_gate_has_team_rows(self):
+        gate = read('skills/frontend-quality-gate/SKILL.md')
+        for row in ('| Team review |', '| Threat model |', '| Observability |', '| Reliability |',
+                    '| Pipeline and deploy status |', '| Architecture decision |'):
+            self.assertIn(row, gate)
+
+    def test_core_install_includes_team(self):
+        with tempfile.TemporaryDirectory() as temp:
+            jade.install(Path(temp), core_only=True)
+            for name in self.MARKERS:
+                self.assertTrue((Path(temp) / '.claude/skills' / name / 'SKILL.md').is_file(), name)

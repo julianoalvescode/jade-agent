@@ -11,7 +11,7 @@ data, queues) with a focus on quality, scalability, security, performance and
 UI/UX — with real context from Jira, Confluence, GitHub and Figma, spec-driven by
 OpenSpec, and evidence criterion by criterion.
 
-<sub>Version 2.0.0 · Claude Code · Codex · Cursor · Copilot · Windsurf · Gemini CLI · Cline</sub>
+<sub>Version 2.1.0 · Claude Code · Codex · Cursor · Copilot · Windsurf · Gemini CLI · Cline</sub>
 
 **[Documentation site →](https://julianoalvescode.github.io/jade-agent/)**
 
@@ -47,6 +47,14 @@ context.
 | **`jade-test-scenarios`** | 🆕 Complex test scenarios: decision tables, state transitions, concurrency, failure, security; maps each to unit, integration, contract or E2E; full E2E journeys with screenshots, video and trace as evidence, and a PDF test report with them attached. |
 | **`jade-memory`** | 🆕 Project memory in SQLite, one database per repository (shared by its Git worktrees) at `.jade/memory/memory.db`, full-text search: facts, decisions, user corrections, glossary and open questions, each with a source and a date; refuses secret-like text; Markdown export for review; lexical RAG (`rag.py`) over docs, specs and code with cited `path:line` passages. |
 | **`jade-token-economy`** | 🆕 Spend fewer tokens: memory, saved flows and RAG before reading; `rtk` for noisy commands; narrow reads and checks; lean, cache-friendly context; a handoff before ending. |
+| **`jade-team`** | 🆕 Jade as a whole team: picks roles by risk (Tech Lead, Front end, Back end, UX/UI, Security, Observability, DevOps, SRE, QA, Scrum Master), runs a multi-role review with findings by severity, hands off between roles and settles conflicts in a fixed order. |
+| **`jade-architecture`** | 🆕 Tech lead: when a change needs an ADR, ADR template, design review by quality attribute, cross-team contract checklist and a tech-debt record. |
+| **`jade-ux-ui`** | 🆕 UX/UI review with severity scale, keyboard walk, WCAG 2.2 AA, states, content and forms; U.S. text wins over Figma for labels, with a deviation log. |
+| **`jade-security`** | 🆕 AppSec: threat-model-lite, secure review by boundary, dependency and supply chain check, LLM/agent features, LGPD basics, triage with severity and fix; authorized scope only. |
+| **`jade-observability`** | 🆕 What to instrument for each change (OpenTelemetry, structured logs, RED/USE, Web Vitals), signal naming, what must never be logged, and how to prove it. |
+| **`jade-devops`** | 🆕 CI/CD and release review: pipeline security, containers and IaC, rollout and rollback, PR and release readiness, reading pipeline and deploy status live. Never deploys on its own. |
+| **`jade-sre`** | 🆕 Reliability: SLOs and error budgets, change risk review, resilience, runbooks, incidents and blameless postmortems. |
+| **`jade-agile`** | 🆕 Scrum Master and refinement: ticket readiness, questions for the PO, story slicing, bug root-cause classification and status notes; read-only on tickets by default. |
 | **`frontend-quality-gate`** | Full-stack evidence gate: `PASS`/`FAIL`/`BLOCKED`/`NOT RUN`/`N/A` (name kept for compatibility). |
 
 Plus **21 community skills** (pinned by commit in `skills-lock.json`)
