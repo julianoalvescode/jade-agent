@@ -1,0 +1,47 @@
+/* Jade Desktop: Connections page, side-panel PR tab and the Settings > Connections tab. Uses the tokens from styles.css. 8-point grid. */
+
+.cn-card { display: flex; flex-direction: column; gap: 16px; padding: 24px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); }
+.cn-card-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.cn-card-title { margin: 0; font: 300 32px/1.1 var(--font-display); color: var(--text); }
+.cn-actions { gap: 8px; }
+.cn-sub { margin: 0; font: 600 14px var(--font-body); color: var(--text); }
+
+.cn-search { display: flex; gap: 8px; }
+.cn-search .field { flex: 1 1 auto; min-width: 0; }
+
+.cn-item { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--bg-alt); border: 1px solid var(--line); border-radius: var(--radius); }
+.cn-item-title { margin: 0; font: 600 16px/1.4 var(--font-body); color: var(--text); overflow-wrap: anywhere; }
+.cn-text { margin: 0; color: var(--text); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cn-pr-num { font: 600 14px var(--font-mono); color: var(--link); }
+
+.cn-mine { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.cn-mine-row { display: grid; grid-template-columns: 64px 96px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 8px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 4px; color: var(--text); font: 14px var(--font-body); }
+.cn-mine-row:hover { background: rgba(157, 157, 255, 0.1); border-color: var(--line); }
+.cn-mine-id { font: 12px var(--font-mono); color: var(--link); }
+.cn-mine-type, .cn-mine-state { font: 12px var(--font-mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cn-mine-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* PR tab */
+.cn-pr-root { display: flex; flex-direction: column; gap: 8px; }
+.cn-branch { font: 600 13px var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
+.cn-repo { font: 12px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.cn-pr { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 0; }
+.cn-pr-title { margin: 0; font: 600 14px/1.4 var(--font-body); color: var(--text); overflow-wrap: anywhere; }
+.cn-checks { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.cn-check { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 32px; }
+.cn-check .pn-chip { text-align: center; overflow: hidden; text-overflow: ellipsis; }
+.cn-check-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text); }
+.cn-open { min-height: 32px; }
+.cn-foot { font-size: 12px; }
+
+.cn-form { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.cn-field { display: flex; flex-direction: column; gap: 4px; }
+.cn-label { font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--link); }
+.cn-body { padding: 8px 16px; resize: vertical; font: 13px/1.5 var(--font-mono); }
+.cn-form .field { width: 100%; box-sizing: border-box; }
+
+.cn-settings { display: flex; flex-direction: column; gap: 0; }
+.cn-settings .field { width: 280px; max-width: 100%; }
+.cn-settings .panel-row { padding-top: 16px; }
+
+@media (prefers-reduced-motion: reduce) { .cn-card * { transition: none; animation: none; } }

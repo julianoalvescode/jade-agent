@@ -10,8 +10,8 @@
 .panel-resize:focus-visible::after { background: #fff; }
 
 .panel-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 0 8px; min-height: 56px; background: var(--bar); border-bottom: 1px solid var(--line); }
-.panel-tabs { display: flex; flex: 1; min-width: 0; gap: 0; align-self: stretch; align-items: flex-end; }
-.panel-tab { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 8px; background: transparent; border: 0; border-bottom: 2px solid transparent;
+.panel-tabs { overflow-x: auto; scrollbar-width: none; display: flex; flex: 1; min-width: 0; gap: 0; align-self: stretch; align-items: flex-end; }
+.panel-tab { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 8px; background: transparent; border: 0; border-bottom: 2px solid transparent;
   color: var(--muted); font: 500 13px var(--font-mono); letter-spacing: 0.02em; white-space: nowrap; }
 .panel-tab:hover { color: #fff; background: rgba(157, 157, 255, 0.1); border-radius: 4px 4px 0 0; }
 .panel-tab[aria-selected="true"] { color: #fff; border-bottom-color: var(--link); }

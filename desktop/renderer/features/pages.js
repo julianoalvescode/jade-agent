@@ -13,7 +13,7 @@
   const appState = () => (typeof J.getState === 'function' ? J.getState() : {}) || {};
 
   const REPO = 'https://github.com/julianoalvescode/jade-agent';
-  const PAGES = ['chat', 'memory', 'skills', 'settings'];
+  const PAGES = ['chat', 'memory', 'skills', 'connections', 'settings'];
   const NICE = { claude: 'Claude Code', codex: 'Codex', kiro: 'Kiro', api: 'API key', auto: 'Ask me every time' };
   const DEFAULT_PREFS = { fontSize: 'm', density: 'comfortable', reduceMotion: false, rememberChoice: false, defaultAccess: 'read', agentsMode: 'single', agentsMax: 3 };
 
@@ -154,6 +154,7 @@
     markNav(name);
     if (name === 'memory') renderMemory();
     else if (name === 'skills') renderSkills(opts && opts.skill);
+    else if (name === 'connections') renderConnections();
     else renderSettings(opts && opts.tab);
     const h = $('page-title');
     if (h) h.focus();
@@ -348,8 +349,15 @@
     }
   }
 
+  // -- Connections (GitHub and Azure DevOps; the page itself lives in features/connect.js) -------------------
+  function renderConnections() {
+    const b = frame('Connections', 'Connections', 'Link GitHub and Azure DevOps. GitHub uses your own gh login; Azure DevOps uses a token from an environment variable. Jade never stores either.');
+    if (J.connect) J.connect.renderPage(b);
+    else b.appendChild(stateBox('grid', 'Connections are not available', 'The Connections module did not load.'));
+  }
+
   // -- Settings ----------------------------------------------------------------------------------
-  const TABS = [['general', 'General'], ['appearance', 'Appearance'], ['engine', 'Engine'], ['security', 'Security'], ['about', 'About']];
+  const TABS = [['general', 'General'], ['appearance', 'Appearance'], ['engine', 'Engine'], ['connections', 'Connections'], ['security', 'Security'], ['about', 'About']];
   let tab = 'general';
   let doctorRows = null;
   let doctorBox = null;
@@ -387,7 +395,7 @@
       btns.forEach((t, i) => { const on = TABS[i][0] === id; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
       panel.setAttribute('aria-labelledby', 'tab-' + id);
       panel.textContent = '';
-      ({ general: tabGeneral, appearance: tabAppearance, engine: tabEngine, security: tabSecurity, about: tabAbout })[id](panel);
+      ({ general: tabGeneral, appearance: tabAppearance, engine: tabEngine, connections: (p) => { if (J.connect) J.connect.renderSettings(p); }, security: tabSecurity, about: tabAbout })[id](panel);
     }
     select(tab);
   }

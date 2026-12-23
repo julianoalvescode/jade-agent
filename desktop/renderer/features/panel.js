@@ -136,7 +136,7 @@
     }
     const appState = () => (typeof hub.getState === 'function' ? hub.getState() : {});
 
-    const TABS = [['changes', 'Changes'], ['team', 'Team'], ['context', 'Context'], ['files', 'Files'], ['agents', 'Agents']];
+    const TABS = [['changes', 'Changes'], ['team', 'Team'], ['context', 'Context'], ['files', 'Files'], ['agents', 'Agents'], ['pr', 'PR']];
     const S = {
       open: store.get('jade.panel.open') === '1', width: clampWidth(store.get('jade.panel.w') || DEF_W, win.innerWidth), tab: 'changes',
       diffs: {}, git: null, changesErr: '', selected: null, detail: null, phase: null, critique: [], verdict: [],
@@ -212,6 +212,7 @@
       });
       body.setAttribute('aria-labelledby', 'panel-tab-' + id);
       if (focus) tabBtns[id].focus();
+      if (tabBtns[id].scrollIntoView) tabBtns[id].scrollIntoView({ block: 'nearest', inline: 'nearest' });
       refreshTab();
     }
     function refreshTab() {
@@ -558,6 +559,12 @@
       body.appendChild(ul);
     }
 
+    // PR tab: drawn by features/connect.js (GitHub through gh, Azure Repos through REST)
+    function renderPr() {
+      if (hub.connect) hub.connect.renderPrTab(body);
+      else body.appendChild(empty('PR is not available', 'The Connections module did not load.'));
+    }
+
     function renderBadges() {
       const n = files().length;
       const b = tabBtns.changes.querySelector('.panel-badge');
@@ -572,7 +579,7 @@
       renderBadges();
       if (!S.open) return;
       body.textContent = '';
-      ({ changes: renderChanges, team: renderTeam, context: renderContext, files: renderFiles, agents: renderAgents })[S.tab]();
+      ({ changes: renderChanges, team: renderTeam, context: renderContext, files: renderFiles, agents: renderAgents, pr: renderPr })[S.tab]();
     }
 
     // -- engine events -------------------------------------------------------------------
