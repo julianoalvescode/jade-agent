@@ -112,6 +112,7 @@ Slash commands inside a session:
 | --- | --- |
 | `/help` | list commands |
 | `/backend [name]` | reopen the UPLINKS panel, or switch to `claude`, `codex`, `kiro` or `api` |
+| `/agents [single\|parallel] [n]` | single: one agent does everything (default). parallel: the AI may split the task into 2 to `n` (2..4, default 3) independent parts that run at the same time, then writes the final answer from their results |
 | `/model [id]` | show or change the model |
 | `/phase [0-7]` | show or set the lifecycle phase |
 | `/team <task>` | critique only, no edits |
@@ -127,6 +128,9 @@ Slash commands inside a session:
 
 ![bridged session](assets/cli-bridge.png)
 
+### Parallel agents
+
+In parallel mode the main AI can end a turn with one `JADE-SPAWN: [{"label": "...", "task": "...", "write": false}]` line (in single mode this line is hidden and ignored). Jade then runs every part as its own agent on the same AI and model, at the same time, and prints progress lines (`agents: a1 ...`, `a1 done in 4.2s`). Parts are read-only unless `write` is true, and always read-only in a read/plan session. A write part works in its own `git worktree` under the Jade config folder (`worktrees/<session>/<agent>`, from `HEAD`, so uncommitted changes are not included) and Jade lists its changed files; without git it runs read-only. Afterwards the main AI gets the results and writes the final answer. Jade Desktop uses the same engine (`set_agents`, `cancel_agent`, `agent_*` events in `jade serve --jsonl`).
 ## 7. Permission modes: what each AI is allowed to do
 
 The backend runs its tools itself, so Jade maps its own levels to each CLI's permission flags.

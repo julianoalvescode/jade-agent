@@ -5,10 +5,12 @@ import argparse
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
 from . import __version__
+from . import agents as agentmod
 from . import backends as backmod
 from . import config as cfgmod
 from . import flows
@@ -25,7 +27,7 @@ SLASH_HELP = [
     ("/help", "this list"), ("/model [id]", "show or change the model"), ("/phase [0-7]", "show or set the lifecycle phase"),
     ("/team <task>", "critique only, no edits"), ("/gate", "quality gate matrix of this session"), ("/memory [cmd]", "memory brief|search|list|stats"),
     ("/backend [name]", "show or switch backend (claude|codex|kiro|api)"), ("/cost", "tokens and estimated cost"), ("/diff", "git diff of the project"), ("/undo-last-edit", "revert the last approved edit"),
-    ("/clear", "forget the conversation (keeps memory)"), ("/exit", "end the session"),
+    ("/agents [mode] [n]", "single or parallel sub-agents (n = 2..4)"), ("/clear", "forget the conversation (keeps memory)"), ("/exit", "end the session"),
 ]
 
 
@@ -139,6 +141,7 @@ class Runtime:
         self.mem_status = "off"
         self.last_status = "done"
         self.last_text = ""
+        self.agents_mode, self.agents_max = "single", agentmod.DEFAULT_MAX
 
     def hud_state(self) -> dict:
         a = self.agent
@@ -252,10 +255,12 @@ class Runtime:
         self.brief = brief
         if self.bridge:
             self.agent = BridgeSession(self.bridge, self.sess, compact_system(self.root, brief), self.budget, hud=None, yolo=self.yolo)
+            agentmod.apply_mode(self)
             return
         dyn = f"## Session\nProject: {self.root.name}\nBranch: {git_branch(self.root)}\n\n<active_memory>\n{redact(brief)[:3500]}\n</active_memory>"
         system = skills_mod.build_system(self.root, dyn)
         self.agent = Agent(self.provider, self.sess, system, self.budget, int(self.cfg.get("max_iterations", 25)), hud=self.show_hud)
+        agentmod.apply_mode(self)
 
     def finish(self, title: str) -> None:
         """Always runs: memory finish + local transcript."""
@@ -364,6 +369,17 @@ def slash(rt: Runtime, line: str) -> bool:
                 rt.last_status = res.status
             finally:
                 rt.sess.readonly = old
+    elif cmd == "/agents":
+        bits = rest.split()
+        if bits:
+            try:
+                n = int(bits[1]) if len(bits) > 1 else rt.agents_max
+                rt.agents_mode, rt.agents_max = agentmod.validate_settings(bits[0], n)
+                agentmod.apply_mode(rt)
+            except ValueError as e:
+                con.status("warn", f"{e}; usage: /agents single|parallel [2-4]")
+                return True
+        con.status("info", f"agents: {rt.agents_mode}" + (f" (max {rt.agents_max})" if rt.agents_mode == "parallel" else ""))
     elif cmd == "/gate":
         data = {"checks": rt.sess.checks, "critique": rt.sess.critique, "verdict": rt.sess.verdict, "phase": rt.sess.phase}
         rows, ready = flows.gate_matrix(data)
@@ -393,6 +409,17 @@ def slash(rt: Runtime, line: str) -> bool:
     return True
 
 
+def run_agents_turn(rt: Runtime, line: str):
+    """One interactive turn; in parallel mode sub-agents run at the same time and print progress lines."""
+    lock = threading.Lock()
+
+    def ask(prompt: str, agent_id: str | None = None) -> str:
+        with lock:  # one prompt at a time on the terminal
+            return str(rt.input_fn(f"[{agent_id}] {prompt}" if agent_id else prompt))
+
+    return agentmod.run_turn(rt, line, agentmod.terminal_emit(rt.console), ask)
+
+
 def cmd_interactive(args, console, input_fn, provider) -> int:
     rt = Runtime(args, console, input_fn, provider)
     console.boot(__version__, skip=bool(getattr(args, "no_anim", False)))
@@ -415,7 +442,7 @@ def cmd_interactive(args, console, input_fn, provider) -> int:
                     break
                 continue
             first_task = first_task or line
-            res = rt.agent.run(line)
+            res = run_agents_turn(rt, line)
             rt.last_status = res.status
             rt.show_hud()
     except KeyboardInterrupt:
