@@ -83,6 +83,7 @@ jobs:
           - os: ubuntu-latest
             name: Linux
             script: build:linux
+            # prepare-assets draws the icon with Electron, which needs a display: use a virtual one
             prefix: xvfb-run -a
             files: |
               desktop/dist/*.AppImage
