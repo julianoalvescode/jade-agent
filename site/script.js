@@ -41,6 +41,27 @@
     });
   });
 
+  // Open the macOS and Linux steps for visitors on those systems. Windows stays the default.
+  if (/Mac|Linux|X11/i.test(navigator.userAgent) && !/Windows/i.test(navigator.userAgent)) {
+    const nix = document.getElementById('tab-nix');
+    if (nix) nix.click();
+  }
+
+  // CLI terminal: lines appear one by one when it scrolls into view. Static when motion is reduced or the browser
+  // cannot observe scrolling. The whole run is under 5 seconds, so it needs no pause control.
+  document.querySelectorAll('[data-term]').forEach((term) => {
+    const lines = Array.from(term.querySelectorAll('.ln'));
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (calm || !('IntersectionObserver' in window)) return;
+    lines.forEach((line) => line.classList.add('ln-wait'));
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      seen.disconnect();
+      lines.forEach((line, index) => setTimeout(() => line.classList.remove('ln-wait'), index * 70));
+    }, { threshold: 0.25 });
+    seen.observe(term);
+  });
+
   document.querySelectorAll('[data-copy]').forEach((button) => {
     button.addEventListener('click', async () => {
       const code = button.parentElement.querySelector('code').innerText;
