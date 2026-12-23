@@ -360,6 +360,8 @@ async function tour() {
     const icon = path.join(__dirname, '..', 'build', 'icon.png');
     if (fs.existsSync(icon)) pickedFiles.add(path.resolve(icon));
     await js(`(() => { const a = window.jadeApp; a.addUser('Bump the version and check the attached icon.', [${JSON.stringify(icon)}]); a.state.busy = true; a.renderTop(); })()`);
+    await sleep(1200);
+    await shot('chat-0-thinking');
     for (const [name, detail] of [['read_file', 'VERSION'], ['grep', 'version in desktop/package.json'], ['edit_file', 'desktop/package.json'], ['run_tests', 'npm test']]) {
       await js(`window.jadeApp.handleEvent({ event: 'tool_call', name: ${JSON.stringify(name)}, detail: ${JSON.stringify(detail)} })`);
       await sleep(350);
