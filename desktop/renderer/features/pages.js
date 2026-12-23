@@ -143,7 +143,7 @@
     J.emit('page', 'chat');
   }
   function openPage(name, opts) {
-    if (!PAGES.includes(name)) return false;
+    if (!PAGES.includes(name) && !(J.extraPages && J.extraPages[name])) return false;
     if (name === 'chat') { closePage(); return true; }
     if (current === 'chat') returnFocus = document.activeElement;
     current = name;
@@ -156,6 +156,7 @@
     else if (name === 'skills') renderSkills(opts && opts.skill);
     else if (name === 'board') { const b = frame('Board', 'Board', 'Chats and sub-agents by state. Click a card to open it.'); if (J.boardPage) J.boardPage(b); }
     else if (name === 'connections') renderConnections();
+    else if (J.extraPages && J.extraPages[name]) J.extraPages[name](opts);
     else renderSettings(opts && opts.tab);
     const h = $('page-title');
     if (h) h.focus();
@@ -163,6 +164,7 @@
     return true;
   }
   J.openPage = openPage;
+  J.pageFrame = frame; // other features (features/auto.js) draw their own page into the same frame
   J.closePage = () => closePage();
   J.currentPage = () => current;
 
@@ -540,6 +542,7 @@
       ['auto', 'May edit files', 'The AI can edit files in the project. Writes, commands and anything that leaves your computer still ask you first.'],
       ['yolo', 'No approvals, no sandbox', 'The AI runs tools on its own: it can delete files, push code and call the network. Only for Claude Code, Codex and Kiro. Turning it on always shows a confirmation, every time.'],
     ];
+    if (J.auto && J.auto.securityRow) p.appendChild(J.auto.securityRow());
     cards.forEach(([mode, title, text]) => {
       const c = el('article', 'sec-card' + (mode === 'yolo' ? ' sec-yolo' : ''));
       const top = el('div', 'sec-top');

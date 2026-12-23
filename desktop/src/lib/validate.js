@@ -218,6 +218,7 @@ const UI_SETTINGS = {
   adoPatEnv: (v) => envName(v, 'adoPatEnv'),
   adoOrg: (v) => plainLine(v, 'adoOrg', 200),
   adoProject: (v) => plainLine(v, 'adoProject', 100),
+  autoReview: (v) => { if (typeof v !== 'boolean') bad('autoReview must be true or false'); return v; },
 };
 
 function memoryList(p) {
@@ -339,4 +340,63 @@ function adoPrStatus(p) {
   return out;
 }
 
-module.exports = { ValidationError, reviewFile, reviewComments, agentRef, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS, rewind, textOnly, REWIND_MODES, previewOpen, previewBounds, previewNav, runCommand, ghPrCreate, adoWorkItem, adoPrStatus };
+// -- compare, auto-review, scheduled tasks -------------------------------------------------
+const COMPARE_BACKENDS = ['claude', 'codex', 'kiro', 'api'];
+function compare(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const text = str(p.text, 'text', { min: 1, max: MAX_TEXT });
+  if (!text.trim()) bad('text is empty');
+  if (!Array.isArray(p.targets) || p.targets.length < 2 || p.targets.length > 3) bad('targets must be 2 or 3 entries');
+  const targets = p.targets.map((t) => {
+    if (!isObj(t)) bad('each target must be an object');
+    const out = { backend: oneOf(t.backend, COMPARE_BACKENDS, 'backend') };
+    const model = str(t.model, 'model', { max: 100, optional: true });
+    if (model && model.trim()) {
+      if (/[\u0001-\u001f]/.test(model)) bad('model has control characters');
+      out.model = model.trim();
+    }
+    return out;
+  });
+  return { text, targets };
+}
+
+function autoReview(p) {
+  if (!isObj(p) || typeof p.enabled !== 'boolean') bad('enabled must be true or false');
+  return { enabled: p.enabled };
+}
+
+const SCHEDULE_BACKENDS = ['claude', 'codex', 'kiro', 'api'];
+const SCHEDULE_ACCESS = ['read', 'edit']; // yolo is never allowed in an unattended run
+const MAX_SCHEDULES = 20;
+const SCHEDULE_ID = /^[0-9a-f-]{8,40}$/;
+function scheduleId(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const id = str(p.id, 'id', { min: 8, max: 40 });
+  if (!SCHEDULE_ID.test(id)) bad('id has a bad format');
+  return { id };
+}
+function schedule(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const title = str(p.title, 'title', { min: 1, max: 80 });
+  if (/[\u0000-\u001f]/.test(title) || !title.trim()) bad('title has bad characters');
+  const prompt = str(p.prompt, 'prompt', { min: 1, max: 20000 });
+  if (!prompt.trim()) bad('prompt is empty');
+  const out = {
+    title: title.trim(), prompt, root: folder(p.root, 'root'),
+    backend: oneOf(p.backend, SCHEDULE_BACKENDS, 'backend'), access: oneOf(p.access ?? 'read', SCHEDULE_ACCESS, 'access'),
+    mode: oneOf(p.mode, ['days', 'hours'], 'mode'), enabled: p.enabled !== false,
+  };
+  if (out.mode === 'days') {
+    if (!Array.isArray(p.days) || !p.days.length || p.days.length > 7 || !p.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)) bad('days must list weekdays 0 to 6');
+    out.days = [...new Set(p.days)].sort((a, b) => a - b);
+    out.time = str(p.time, 'time', { min: 5, max: 5 });
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(out.time)) bad('time must look like 09:30');
+  } else {
+    if (!Number.isInteger(p.everyHours) || p.everyHours < 1 || p.everyHours > 168) bad('everyHours must be a whole number from 1 to 168');
+    out.everyHours = p.everyHours;
+  }
+  if (p.id !== undefined && p.id !== null) out.id = scheduleId({ id: p.id }).id;
+  return out;
+}
+
+module.exports = { ValidationError, reviewFile, reviewComments, agentRef, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS, rewind, textOnly, REWIND_MODES, previewOpen, previewBounds, previewNav, runCommand, ghPrCreate, adoWorkItem, adoPrStatus, compare, autoReview, schedule, scheduleId, MAX_SCHEDULES };

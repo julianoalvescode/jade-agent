@@ -234,7 +234,7 @@
       case 'tool_call': addTool(ev.name, ev.detail); break;
       case 'diff': addDiff(ev); break;
       case 'approval_request': addApproval(ev); break;
-      case 'agents_plan': closeAnswer(); JadeChat.settle('done'); if (hooks.agents) append(hooks.agents.card()); break;
+      case 'agents_plan': closeAnswer(); JadeChat.settle('done'); if (hooks.agents && !ev.compare) append(hooks.agents.card()); break; // a compare has its own card (features/auto.js)
       case 'critique': JadeChat.settle('done'); addCritique(ev); break;
       case 'verdict': JadeChat.settle('done'); addVerdict(ev); break;
       case 'phase': state.phase = ev.phase; renderStepper(); break;

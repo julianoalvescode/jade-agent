@@ -1,0 +1,78 @@
+/* Jade Desktop: automation (compare, schedules, auto-review). Tokens from styles.css; 8-point grid (4 px only in chips). */
+
+/* Compare card: one column per AI */
+.cmp-card { padding: 0; overflow: hidden; }
+.cmp-card-head { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.cmp-title { flex: 1; margin: 0; }
+.cmp-grid { display: grid; grid-template-columns: repeat(var(--cmp-cols, 2), minmax(0, 1fr)); }
+.cmp-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px; border-right: 1px solid rgba(157, 157, 255, 0.12); }
+.cmp-col:last-child { border-right: 0; }
+.cmp-col.picked { background: rgba(31, 31, 255, 0.12); box-shadow: inset 0 0 0 2px var(--blue); }
+.cmp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cmp-name { margin: 0; font: 600 16px/1.3 var(--font-body); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; padding: 0 8px; border-radius: 4px; font: 500 11px var(--font-mono); letter-spacing: 0.08em; box-shadow: inset 0 0 0 1px var(--link); color: var(--link); white-space: nowrap; }
+.cmp-chip[data-status="done"] { background: var(--blue); box-shadow: none; color: #fff; }
+.cmp-chip[data-status="failed"] { background: #fff; box-shadow: none; color: var(--bg); }
+.cmp-chip[data-status="stopped"] { box-shadow: inset 0 0 0 1px var(--muted); color: var(--muted); }
+.cmp-chip .spin[hidden] { display: none; }
+.cmp-meta { margin: 0; font: 12px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cmp-stat { margin: 0; font: 500 13px var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
+.cmp-sub { margin: 8px 0 0; font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--link); }
+.cmp-diff { margin: 0; max-height: 200px; overflow: auto; padding: 8px; background: #07071a; border: 1px solid rgba(157, 157, 255, 0.12); border-radius: 4px; font: 12px/1.5 var(--font-mono); }
+.cmp-ln { display: block; white-space: pre; color: var(--muted); }
+.cmp-ln.add { color: #fff; background: rgba(31, 31, 255, 0.32); }
+.cmp-ln.del { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(183, 183, 208, 0.5); }
+.cmp-ln.hunk { color: var(--link); }
+.cmp-ln.meta { color: var(--link); opacity: 0.8; }
+.cmp-none { margin: 0; color: var(--muted); font-size: 13px; }
+.cmp-text { max-height: 200px; overflow-y: auto; font-size: 14px; }
+.cmp-pick { align-self: flex-start; margin-top: 8px; }
+.cmp-foot { margin: 0; padding: 8px 16px; border-top: 1px solid var(--line); font: 12px var(--font-mono); color: var(--muted); }
+@container (max-width: 760px) { .cmp-grid { grid-template-columns: minmax(0, 1fr); } .cmp-col { border-right: 0; border-bottom: 1px solid rgba(157, 157, 255, 0.12); } }
+
+/* Compare dialog */
+.cmp-dlg { max-width: 640px; }
+.cmp-rows { display: flex; flex-direction: column; gap: 8px; }
+.cmp-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) 200px; align-items: center; gap: 8px 16px; padding: 8px 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); }
+.cmp-pickbox { color: var(--text); font-weight: 600; }
+.cmp-note { font: 12px var(--font-mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-model { min-width: 0; }
+.cmp-msg { min-height: 24px; margin: 0; color: #fff; font: 500 13px var(--font-mono); }
+
+/* Schedules page */
+.sch-list { display: flex; flex-direction: column; gap: 8px; }
+.sch-card { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); }
+.sch-top { display: flex; align-items: center; gap: 8px; }
+.sch-title { flex: 1; min-width: 0; margin: 0; font: 600 16px/1.4 var(--font-body); overflow-wrap: anywhere; }
+.sch-when { margin: 0; color: var(--text); font-weight: 500; }
+.sch-meta { margin: 0; font: 12px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.sch-facts { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 4px 16px; margin: 0; font-size: 13px; }
+.sch-facts dt { color: var(--muted); }
+.sch-facts dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.sch-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+/* Schedule form */
+.sch-dlg { max-width: 640px; }
+.sch-dlg .modal-body { gap: 16px; max-height: calc(100vh - 48px); overflow-y: auto; padding: 24px 32px; }
+.sch-dlg .modal-title { font-size: 40px; }
+.sch-field { display: flex; flex-direction: column; gap: 8px; }
+.sch-label { margin: 0; font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--link); }
+.sch-hint { margin: 0; font-size: 13px; color: var(--muted); }
+.sch-prompt { padding: 8px 16px; min-height: 96px; resize: vertical; font: 14px/1.5 var(--font-body); }
+.sch-folder { display: flex; gap: 8px; }
+.sch-folder .field { flex: 1; min-width: 0; }
+.sch-days { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sch-day { min-width: 48px; min-height: 40px; padding: 0 8px; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); font: 500 13px var(--font-mono); }
+.sch-day:hover { color: #fff; border-color: var(--link); }
+.sch-day[aria-pressed="true"] { background: var(--blue); border-color: transparent; color: #fff; }
+.sch-time { margin-left: 8px; color-scheme: dark; }
+.sch-hours { display: flex; align-items: center; gap: 8px; }
+.sch-num { width: 96px; }
+
+/* Auto-review note on the approval card */
+.approval-review { margin: 0 0 8px !important; padding: 8px 16px; border-radius: var(--radius); font: 500 13px var(--font-mono); overflow-wrap: anywhere; }
+.approval-review.ok { background: rgba(31, 31, 255, 0.28); color: #fff; box-shadow: inset 0 0 0 1px var(--blue-2); }
+.approval-review.ask { background: transparent; color: #fff; box-shadow: inset 0 0 0 1px #fff; }
+
+/* scheduled runs in the sessions list */
+.history .sx-tag { align-self: flex-start; margin: 4px 0 0; min-height: 20px; line-height: 18px; }

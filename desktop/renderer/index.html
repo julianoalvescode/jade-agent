@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="features/control.css">
   <link rel="stylesheet" href="features/verify.css">
   <link rel="stylesheet" href="features/connect.css">
+  <link rel="stylesheet" href="features/auto.css">
 </head>
 <body>
   <a class="skip" href="#composer-input">Skip to the message box</a>
@@ -40,6 +41,7 @@
         <button class="side-link" data-page="skills" type="button"><span class="nav-mark" aria-hidden="true"></span> Skills</button>
         <button class="side-link" data-page="board" type="button"><span class="nav-mark" aria-hidden="true"></span> Board</button>
         <button class="side-link" data-page="connections" type="button"><span class="nav-mark" aria-hidden="true"></span> Connections</button>
+        <button class="side-link" data-page="schedules" type="button"><span class="nav-mark" aria-hidden="true"></span> Schedules</button>
         <button class="side-link" id="open-settings" data-page="settings" type="button"><span class="nav-mark" aria-hidden="true"></span> Settings</button>
       </nav>
     </aside>
@@ -91,6 +93,7 @@
         <div class="composer-row">
           <button class="icon-btn" id="attach" type="button" title="Attach file paths (only the path is sent)"><span aria-hidden="true">&#x1f4ce;</span><span class="sr-only">Attach file paths</span></button>
           <label class="team-toggle"><input type="checkbox" id="team-only"> Critique only</label>
+          <button class="btn btn-ghost btn-sm" id="compare-btn" type="button" aria-haspopup="dialog" title="Run this message on 2 or 3 AIs and pick the best result">Compare on&#x2026;</button>
           <span class="composer-hint" id="composer-hint"></span>
           <button class="btn btn-ghost" id="stop" type="button" hidden>Stop</button>
           <button class="btn btn-primary" id="send" type="submit">Send</button>
@@ -157,5 +160,6 @@
   <script src="features/control.js"></script>
   <script src="features/verify.js"></script>
   <script src="features/connect.js"></script>
+  <script src="features/auto.js"></script>
 </body>
 </html>
