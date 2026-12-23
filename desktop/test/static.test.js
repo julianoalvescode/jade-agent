@@ -11,6 +11,7 @@ const MAIN = read('src/main.js');
 const PRELOAD = read('src/preload.js');
 const HTML = read('renderer/index.html');
 const APP = read('renderer/app.js');
+const SHELL = read('renderer/features/shell.js');
 const MD = read('renderer/markdown.js');
 const PKG = JSON.parse(read('package.json'));
 
@@ -48,13 +49,13 @@ test('CSP is strict and nothing loads from the network', () => {
 });
 
 test('the renderer never uses innerHTML or eval', () => {
-  for (const [name, src] of [['app.js', APP], ['markdown.js', MD]]) {
+  for (const [name, src] of [['app.js', APP], ['markdown.js', MD], ['shell.js', SHELL]]) {
     assert.ok(!/\.innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/.test(src), name);
   }
 });
 
 test('sources are clean UTF-8 without BOM or mojibake', () => {
-  const files = ['src/main.js', 'src/preload.js', 'renderer/index.html', 'renderer/app.js', 'renderer/styles.css', 'renderer/markdown.js', 'renderer/halftone.js', 'scripts/prepare-assets.js', 'scripts/make-icons.js', 'scripts/smoke.js'];
+  const files = ['src/main.js', 'src/preload.js', 'renderer/index.html', 'renderer/app.js', 'renderer/features/shell.js', 'renderer/features/shell.css', 'renderer/styles.css', 'renderer/markdown.js', 'renderer/halftone.js', 'scripts/prepare-assets.js', 'scripts/make-icons.js', 'scripts/smoke.js'];
   for (const f of files) {
     const t = read(f);
     assert.ok(!t.startsWith('\ufeff'), f + ' has a BOM');

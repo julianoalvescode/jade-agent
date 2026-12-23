@@ -17,6 +17,15 @@
     attachments: [], answer: null, answerText: '', phase: null, history: [], engine: 'starting', pendingNewChat: false,
   };
 
+  // Small shared hook object (additive: other modules add to it too). Events: on(name, fn) / emit(name, data).
+  const hooks = window.jadeApp = window.jadeApp || {};
+  if (!hooks.on) {
+    const listeners = {};
+    hooks.on = (name, fn) => { (listeners[name] = listeners[name] || []).push(fn); };
+    hooks.emit = (name, data) => { (listeners[name] || []).forEach((fn) => { try { fn(data); } catch (e) { console.warn('hook failed:', name, e.message); } }); };
+  }
+  hooks.state = state;
+
   // -- small helpers ---------------------------------------------------------
   function toast(text) {
     const t = $('toast');
@@ -91,6 +100,7 @@
     try { await call('history'); } catch (e) { /* engine not ready yet */ }
   }
   function renderHistory() {
+    if (hooks.shell && hooks.shell.renderSessions) { hooks.shell.renderSessions(state.history); return; }
     const ul = $('history');
     ul.textContent = '';
     if (!state.history.length) { ul.appendChild(el('li', 'h-empty', 'No sessions yet')); return; }
@@ -252,6 +262,7 @@
 
   // -- engine events -------------------------------------------------------------
   api.onEvent((ev) => {
+    hooks.emit('event', ev);
     switch (ev.event) {
       case 'text_delta': onText(ev.text); break;
       case 'tool_call': addTool(ev.name, ev.detail); break;
@@ -506,6 +517,15 @@
   $('setup-download').addEventListener('click', () => call('openExternal', { url: 'https://www.python.org/downloads/' }).catch((e) => toast(e.message)));
   $('setup-pick').addEventListener('click', () => call('pickPython').then((p) => { if (p) call('restartEngine'); }).catch((e) => toast(e.message)));
   $('setup-retry').addEventListener('click', () => call('restartEngine').catch((e) => toast(e.message)));
+
+  // Actions other modules (shell, palette) may call. Additive: nothing here changes app behavior.
+  hooks.actions = Object.assign(hooks.actions || {}, {
+    newChat: () => { state.pendingNewChat = true; openUplinks(); },
+    chooseAI: () => openUplinks(),
+    useBackend, setAccess, openSettings, toast, loadHistory,
+    openSession: (id) => call('history', { sessionId: id }),
+    focusComposer: () => composer-input.focus(),
+  });
 
   // -- debug capture (only works when the app runs with --capture-dir) --------------------
   window.jadeCapture = (name) => call('capture', { name });

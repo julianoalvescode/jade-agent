@@ -89,6 +89,30 @@ function history(p) {
   return { session_id: id };
 }
 
+function sessionId(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const id = str(p.sessionId, 'sessionId', { min: 1, max: 40 });
+  if (!/^[0-9A-Za-z_-]+$/.test(id)) bad('sessionId has a bad format');
+  return id;
+}
+function renameSession(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const title = str(p.title, 'title', { min: 1, max: 200 });
+  if (/[\u0000-\u001f]/.test(title) || !title.trim()) bad('title has bad characters');
+  return { session_id: sessionId(p), title: title.trim() };
+}
+function deleteSession(p) { return { session_id: sessionId(p) }; }
+function pinSession(p) {
+  if (!isObj(p) || typeof p.pinned !== 'boolean') bad('pinned must be true or false');
+  return { session_id: sessionId(p), pinned: p.pinned };
+}
+// A desktop notification: plain text only, short, no markup.
+function notify(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const clean = (v, name, max) => str(v, name, { min: 1, max }).replace(/[\u0000-\u001f]/g, ' ').trim();
+  return { title: clean(p.title, 'title', 80), body: clean(p.body, 'body', 200) };
+}
+
 const SETTINGS_KEYS = { pythonPath: (v) => str(v, 'pythonPath', { max: 1024 }), lastRoot: (v) => folder(v, 'lastRoot') };
 function settings(p) {
   if (!isObj(p)) bad('payload must be an object');
@@ -100,4 +124,4 @@ function settings(p) {
   return out;
 }
 
-module.exports = { ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, settings, BACKENDS, ACCESS };
+module.exports = { ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, BACKENDS, ACCESS };

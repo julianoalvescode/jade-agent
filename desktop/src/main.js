@@ -1,6 +1,6 @@
 'use strict';
 // Jade Desktop main process. Owns the engine, every OS action and all validation. The renderer is sandboxed.
-const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, clipboard, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, clipboard, nativeTheme, Notification } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -104,6 +104,18 @@ function registerIpc() {
     writeSettings({ lastRoot: req.root });
     return call('start_session', req, 120000);
   });
+  handle('jade:renameSession', async (p) => call('rename_session', v.renameSession(p)));
+  handle('jade:deleteSession', async (p) => call('delete_session', v.deleteSession(p)));
+  handle('jade:pinSession', async (p) => call('pin_session', v.pinSession(p)));
+  handle('jade:notify', async (p) => {
+    // a system notification only while the window is not focused; clicking it brings the window back
+    const n = v.notify(p);
+    if (!win || win.isFocused() || !Notification.isSupported()) return false;
+    const note = new Notification({ title: n.title, body: redact(n.body), silent: false });
+    note.on('click', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+    note.show();
+    return true;
+  });
   handle('jade:send', async (p) => call('send', v.send(p), 30000));
   handle('jade:approve', async (p) => call('approve', v.approve(p)));
   handle('jade:cancel', async () => call('cancel', {}));
@@ -197,6 +209,23 @@ const TOUR_PROMPTS = [
   + '"How do we prove it?", then JADE-PHASE: 7, then one JADE-VERDICT line with a JSON array of two rows (role, question, verdict, evidence, '
   + 'state) using PASS and N/A. Then one short sentence.',
 ];
+// Evidence only: a few saved sessions (several days, one pinned) so the sessions list has something to group.
+function seedSessions() {
+  const cfg = process.env.JADE_CONFIG_DIR;
+  if (!cfg) return;
+  const dir = path.join(cfg, 'history');
+  fs.mkdirSync(dir, { recursive: true });
+  const pad = (n) => String(n).padStart(2, '0');
+  const rows = [[0, 'Fix the login redirect', 'web-app'], [1, 'Review the billing PR', 'billing'], [3, 'Plan the API migration', 'api'], [20, 'Tidy the docs site', 'docs'], [30, 'Spike: offline cache', 'web-app']];
+  const ids = rows.map(([ago, title, project], i) => {
+    const d = new Date(Date.now() - ago * 86400000 - i * 3600000);
+    const id = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}00`;
+    const time = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+    fs.writeFileSync(path.join(dir, id + '.json'), JSON.stringify({ title, status: 'done', project, time, transcript: [] }));
+    return id;
+  });
+  fs.writeFileSync(path.join(cfg, 'sessions_meta.json'), JSON.stringify({ pinned: [ids[2]] }));
+}
 async function tour() {
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -218,6 +247,24 @@ async function tour() {
       done += 1;
       await shot(done === 1 ? '3-chat-answer' : '4-phases-verdict');
     }
+    // shell: sessions list with groups, pin and the row menu; command palette; notification center
+    seedSessions();
+    await js('window.jadeApp.actions.loadHistory()');
+    await until("document.querySelectorAll('#history .sx-row').length >= 5", 10000);
+    await js("document.querySelector('#history .sx-row .sx-more').click()");
+    await shot('shell-sessions');
+    await js("document.querySelector('.sx-menu .sx-item').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+    const key = (k) => js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, ctrlKey: true, bubbles: true }))`);
+    await key('b');
+    if (!(await js("document.getElementById('app').classList.contains('side-collapsed')"))) console.error('[tour] failed: Ctrl+B did not collapse');
+    await key('b');
+    await key('k');
+    await js("(() => { const i = document.querySelector('.sx-pal-input'); i.value = 'se'; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+    await shot('shell-palette');
+    await js("document.querySelector('.sx-palette').close()");
+    await js("document.querySelector('.sx-bell').click()");
+    await shot('shell-notifications');
+    await js("document.querySelector('.sx-bell').click()");
     await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
     await js("document.getElementById('open-settings').click()");
     await until("document.getElementById('settings-modal').open", 10000);
