@@ -430,7 +430,7 @@
       list.push({ label: 'Agents: ' + mode, group: 'Agents', hint: hooks.agents && hooks.agents.mode() === mode ? 'current' : '', run: () => a.setAgents(mode) });
     });
     list.push({ label: 'Open Settings', group: 'App', hint: '', run: () => a.openSettings() });
-    [['memory', 'Memory'], ['skills', 'Skills'], ['board', 'Board'], ['connections', 'Connections'], ['schedules', 'Schedules'], ['chat', 'Chat']].forEach(([page, nice]) => {
+    [['memory', 'Memory'], ['skills', 'Skills'], ['board', 'Board'], ['connections', 'Connections'], ['schedules', 'Schedules'], ['reports', 'Reports'], ['chat', 'Chat']].forEach(([page, nice]) => {
       list.push({ label: 'Open ' + nice, group: 'App', hint: '', run: () => { if (hooks.openPage) hooks.openPage(page); } });
     });
     if (hooks.control) {

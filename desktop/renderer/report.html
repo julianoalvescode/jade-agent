@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Jade report</title>
+  <link rel="stylesheet" href="assets/fonts.css">
+  <link rel="stylesheet" href="report.css">
+</head>
+<body>
+  <!-- Print-only page: the main process loads it in a hidden window and calls window.renderReport(data, options), then printToPDF. -->
+  <main class="sheet" id="sheet" aria-live="off"></main>
+  <script src="report-core.js"></script>
+  <script src="report.js"></script>
+</body>
+</html>
