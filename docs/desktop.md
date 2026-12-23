@@ -81,11 +81,18 @@ npm run build:win      # dist\Jade Setup <version>.exe and dist\Jade <version>.e
 
 **Evidence screenshots.** Any build accepts `--capture-dir=<folder> --tour --tour-root=<project> [--tour-backend=codex] [--tour-quit]`: it drives the real UI (uplinks, two prompts, settings, yolo confirm) and saves PNGs. It sends real prompts to the chosen AI.
 
-### Release (manual)
+### Release (automatic)
 
-1. Bump `VERSION`, `desktop/package.json`, `skills-lock.json`, README and the site footer.
-2. `npm ci && npm test && npm run build:win` on Windows, or run the "Build Jade Desktop" workflow to get both Windows and macOS files.
-3. Create a GitHub Release and upload `Jade Setup <version>.exe`, `Jade <version>.exe` and the two `.dmg` files with their SHA-256 hashes.
+The workflow `.github/workflows/desktop-build.yml` builds Windows and macOS and publishes a GitHub Release with
+`Jade Setup <version>.exe`, `Jade <version>.exe`, `Jade-<version>-arm64.dmg`, `Jade-<version>-x64.dmg` and `SHA256SUMS.txt`.
+
+1. Bump `VERSION`, `desktop/package.json`, `skills-lock.json`, README and the site footer, and merge to `main`.
+2. Start the release in one of two ways:
+   - push a tag that matches the app version: `git tag desktop-v2.4.0` then `git push origin desktop-v2.4.0`;
+   - or open Actions → **Build Jade Desktop** → **Run workflow** on `main`, tick **release** (and **prerelease** if you want).
+3. The `release` job checks that the tag equals `desktop-v<desktop/package.json version>`, so a wrong tag fails before anything is published. Running it again for the same tag replaces the files.
+
+Local build still works: `npm ci && npm test && npm run build:win` (Windows) or `npm run build:mac` (Mac).
 
 ### Signing later
 
