@@ -11,6 +11,7 @@ Requests (one JSON object per line, `id` is echoed in the `reply`):
   checkpoints   rewind {checkpoint, mode}   steer {text}   side_ask {text}   (run control: serve_control.py)
   gh_status   gh_checks   gh_pr_create   ado_status   ado_work_item   ado_my_items   ado_pr_status   (Connections: serve_connect.py)
   compare {text, targets}   set_auto_review {enabled}   (serve_auto.py)   start_session also takes tags: ["scheduled"]
+  mcp_catalog   mcp_test {server}   (serve_mcp.py)   start_session also takes mcp_servers: [{id, transport, command, args, url, env, headers, enabled, write}]
 Events: reply, uplinks, session, phase, text_delta, tool_call, diff, approval_request, usage, critique, verdict,
         status, error, doctor, history, done, agents_plan, agent_start, agent_text, agent_tool, agent_done, agents_done
         (sub-agents, parallel mode only; see agents.py), checkpoint, rewound, side_text, side_done (serve_control.py),
@@ -42,6 +43,7 @@ from .serve_pages import PagesMixin
 from .serve_review import ReviewRequests
 from .serve_connect import ConnectMixin
 from .serve_auto import AutoMixin
+from .serve_mcp import McpMixin, start_hub
 from .ui import PHASES
 
 ACCESS = ("read", "edit", "yolo")
@@ -112,7 +114,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin):
+class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider
@@ -280,6 +282,7 @@ class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMix
             if req.get(k) is not None and not isinstance(req[k], str):
                 raise ValueError(f"{k} must be a string")
         amode, amax = agentmod.validate_settings(req.get("agents_mode", "single"), req.get("agents_max", agentmod.DEFAULT_MAX))
+        mcp_servers = self.parse_mcp_servers(req)
         root = self._root(req)
         self.close_session("replaced")
         args = SimpleNamespace(root=str(root), backend=backend, model=req.get("model") or None, auto=access == "edit", yolo=access == "yolo",
@@ -298,6 +301,7 @@ class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMix
         self.rt = rt
         brief = rt.start_memory(req.get("title") or f"{root.name} session") if req.get("memory", True) else ""
         rt.build_agent(brief)
+        start_hub(rt, mcp_servers, self.console.status)
         self._session_event(rt, access)
         rt.show_hud()
         self.reply(rid)
@@ -471,6 +475,9 @@ class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMix
             rt.finish(session_title(getattr(rt, "first_task", None), rt.title))
         except Exception as e:
             self.emit({"event": "status", "level": "warn", "text": f"finish failed: {type(e).__name__}"})
+        if rt.sess.mcp is not None:
+            rt.sess.mcp.close()
+            rt.sess.mcp = None
         self.rt = None
 
     def shutdown(self) -> None:
