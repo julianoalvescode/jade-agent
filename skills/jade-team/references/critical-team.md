@@ -6,6 +6,7 @@ Jade runs this on **every task that changes behavior**, from the idea to the del
 
 | Phase | Lead roles | Output | Gate to the next phase |
 | --- | --- | --- | --- |
+| 0. Context 360 | Tech Lead, every role | Map of repos, docs, tickets, design, environments and signals; end-to-end trace; blind spots; access request | Every blind spot that can change the outcome is read or asked for ([context-360.md](context-360.md)) |
 | 1. Intake | Scrum Master | Goal in one sentence, observable criteria, source list (U.S., Figma, bug, code) | Every criterion is testable |
 | 2. Functional refinement | Product (via `jade-agile`), UX/UI, QA | Rule critique, conflicts, missing cases, questions for the PO | Verdict `READY`, `READY WITH ASSUMPTIONS` or `NEEDS REFINEMENT` |
 | 3. Technical refinement | Tech Lead, Back end, Front end, Security, SRE | Feasibility per layer, contract read in code, slices, risks, who owns each part | Verdict `FRONT ONLY`, `NEEDS BACK END` (owner named) or `BLOCKED` |
@@ -102,6 +103,7 @@ Ask only the lines that apply. Each answer cites evidence (file:line, ticket fie
 
 ```
 Team critique - <ticket id> - Risk R0-R3
+Context 360: <sources read> | Blind spots: <source -> access asked | not relevant>
 Functional: READY | READY WITH ASSUMPTIONS | NEEDS REFINEMENT - <reason, rule ids>
 Technical: FRONT ONLY | NEEDS BACK END (<owner>) | BLOCKED - <evidence file:line>
 UX/UI: <verdict and top finding>

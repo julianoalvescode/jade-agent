@@ -2,9 +2,14 @@
   "projectName": "",
   "frontend": {"repository": "", "localPath": "", "baseBranch": "", "validationCommands": []},
   "backends": [{"name": "", "repository": "", "localPath": "", "ref": "", "contractPaths": []}],
+  "otherRepositories": [{"name": "", "repository": "", "localPath": "", "ref": "", "role": ""}],
   "jira": {"siteUrl": "", "projectKey": ""},
+  "boards": {"provider": "", "organizationUrl": "", "project": "", "areaPath": ""},
   "confluence": {"siteUrl": "", "spaceKey": "", "authoritativePages": []},
+  "docs": [{"name": "", "url": "", "authoritative": false}],
   "environments": [{"name": "", "url": "", "deploymentEvidenceUrl": ""}],
+  "pipelines": [{"name": "", "url": "", "deployStage": ""}],
+  "observability": {"logs": "", "dashboards": [], "errorTracking": ""},
   "figma": {"fileUrls": []},
   "definitionOfDone": []
 }

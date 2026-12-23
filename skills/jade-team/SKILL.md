@@ -19,6 +19,7 @@ Think like a demanding team from the idea to the delivery: challenge the require
 
 | Phase | Lead roles | Verdict |
 | --- | --- | --- |
+| 0. Context 360 | Tech Lead, every role | All repos, docs, tickets, design, environments and signals read or blind spots listed; access asked for each gap that matters |
 | 1. Intake | Scrum Master | Goal and testable criteria |
 | 2. Functional refinement | Product (`jade-agile`), UX/UI, QA | `READY`, `READY WITH ASSUMPTIONS`, `NEEDS REFINEMENT` |
 | 3. Technical refinement | Tech Lead, Back end, Front end, Security, SRE | `FRONT ONLY`, `NEEDS BACK END` (owner), `BLOCKED` |
@@ -34,6 +35,8 @@ The five core questions, answered with evidence on every task, even R0:
 3. Does the back end support it?
 4. Is the UI/UX good?
 5. How do we prove it works?
+
+**Context 360 before judging.** Know the whole application the change touches: every front-end and back-end repository, other squads' consumers, the U.S. and its history, Figma, docs, environments and production signals. Trace the change end to end and list blind spots. **Ask for access instead of guessing** (repo, page, board, dashboard), grouped with a reason per item, and continue with what does not depend on it. Routine and access request format: [context-360.md](references/context-360.md).
 
 Challenge the requirement, then follow the decision: when a rule looks wrong, write the problem, the evidence and a better alternative; never change scope silently; stop and ask when the gap affects contract, data, security or money.
 

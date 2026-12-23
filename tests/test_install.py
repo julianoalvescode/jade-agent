@@ -998,8 +998,17 @@ class TeamSkillsTests(unittest.TestCase):
         self.assertIn('team verdict table', workflow)
         lifecycle = read('skills/jade-team/references/critical-team.md')
         for marker in ('## The five core questions', '## Critical questions by role', '## Team critique block',
-                       '## Team verdict table', 'Challenge the requirement, then follow the decision'):
+                       '## Team verdict table', 'Challenge the requirement, then follow the decision',
+                       '0. Context 360'):
             self.assertIn(marker, lifecycle)
+        context = read('skills/jade-team/references/context-360.md')
+        for marker in ('## The map', '## Asking for access', '## Blind-spot rules', 'Access needed -',
+                       'Never ask for a password or token'):
+            self.assertIn(marker, context)
+        self.assertIn('Context 360', workflow)
+        config = json.loads(read('jade.project.example.json'))
+        for key in ('otherRepositories', 'boards', 'docs', 'pipelines', 'observability'):
+            self.assertIn(key, config)
         self.assertLess(len(workflow.splitlines()), 200)
 
     def test_gate_has_team_rows(self):
