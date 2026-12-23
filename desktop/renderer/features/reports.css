@@ -1,0 +1,42 @@
+/* Jade Desktop: Reports page. Tokens from styles.css; 8-point spacing. */
+.rpt-page { gap: 24px; }
+.rpt-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; padding: 24px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); }
+.rpt-field { display: flex; flex-direction: column; gap: 4px; min-width: 160px; }
+.rpt-custom { display: flex; gap: 16px; }
+.rpt-label { font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--link); padding: 0; }
+.rpt-input { min-height: 40px; padding: 0 16px; background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 4px; color-scheme: dark; }
+.rpt-input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.rpt-sources { display: flex; align-items: center; gap: 16px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.rpt-sources .rpt-label { float: none; margin-right: 8px; }
+.rpt-check { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+.rpt-check input { width: 18px; height: 18px; accent-color: var(--blue); }
+.rpt-state { margin: 0; padding: 16px 24px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); }
+.rpt-state.err, .rpt-status.err { color: #fff; border-color: #fff; }
+.rpt-warns { display: flex; flex-direction: column; gap: 8px; }
+.rpt-warn { margin: 0; padding: 8px 16px; border-left: 4px solid #fff; background: var(--blk); font-size: 14px; }
+.rpt-result { display: flex; flex-direction: column; gap: 16px; }
+.rpt-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 16px; }
+.rpt-card { padding: 16px 24px; background: var(--blk); border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: var(--radius); }
+.rpt-card p { margin: 0; }
+.rpt-card-label { font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--link); }
+.rpt-card-value { font: 300 40px/1.1 var(--font-display); color: var(--text); }
+.rpt-card-sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.rpt-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.rpt-search { flex: 0 1 320px; }
+.rpt-count, .rpt-empty { margin: 0; font-size: 14px; }
+.rpt-table-wrap { overflow: auto; max-height: 520px; border: 1px solid var(--line); border-radius: var(--radius); }
+.rpt-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.rpt-table th { position: sticky; top: 0; z-index: 1; background: var(--bar); text-align: left; padding: 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.rpt-sort { width: 100%; min-height: 40px; padding: 0 12px; text-align: left; background: transparent; border: 0; color: var(--link); font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; }
+.rpt-sort:hover { color: #fff; }
+.rpt-table td { padding: 8px 12px; border-bottom: 1px solid rgba(157, 157, 255, 0.14); vertical-align: top; }
+.rpt-table td.rpt-title { min-width: 200px; max-width: 360px; }
+.rpt-title .link-btn { text-align: left; }
+.rpt-table .num { text-align: right; }
+.rpt-sort-num, .rpt-table th.num .rpt-sort { text-align: right; }
+.rpt-mono { font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
+.rpt-note { display: block; color: var(--muted); font-size: 13px; }
+.rpt-group td { background: var(--blue-deep); color: #fff; font-weight: 600; }
+.rpt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.rpt-status { margin: 0; min-height: 24px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .rpt-page * { transition: none; animation: none; } }

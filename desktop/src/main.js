@@ -30,6 +30,7 @@ let engine = null;
 let python = null;
 let engineError = null;
 let verifyPanes = null;
+let reportsApi = null;
 let scheduler = null;
 const pickedFiles = new Set();
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -200,6 +201,7 @@ function handle(channel, fn) {
 
 function registerIpc() {
   verifyPanes = verify.register({ handle, getWin: () => win, send, readSettings, pickedFiles, userData: () => app.getPath('userData') });
+  reportsApi = require('./reports').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, shell, BrowserWindow, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-report-tour', name) : null });
   handle('jade:status', async () => ({
     engine: engine && engine.ready ? 'ready' : (engineError === 'python-missing' ? 'python-missing' : (engine ? 'starting' : 'stopped')),
     python: python ? python.version : null, pythonCmd: python ? [python.cmd, ...python.args].join(' ') : null, version: app.getVersion(), home: app.getPath('home'),
@@ -876,6 +878,7 @@ async function tour() {
     await tourPages(js, until, shot);
     await require('./verify-tour').tourVerify({ panes: verifyPanes, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await tourConnect(js, until, shot);
+    await require('./reports-tour').tourReports({ reports: reportsApi, js, until, shot, shotDir: SHOT_DIR });
     await tourAuto(js, until, shot, sleep);
   await tourMcp(js, until, shot, sleep);
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
