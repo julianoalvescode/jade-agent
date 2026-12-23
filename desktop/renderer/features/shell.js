@@ -425,6 +425,9 @@
     [['read', 'plan (read only)'], ['edit', 'auto (edits files)'], ['yolo', 'yolo (no approvals)']].forEach(([mode, nice]) => {
       list.push({ label: 'Permission mode: ' + nice, group: 'Mode', hint: s.access === mode ? 'current' : '', run: () => a.setAccess(mode) });
     });
+    ['single', 'parallel'].forEach((mode) => {
+      list.push({ label: 'Agents: ' + mode, group: 'Agents', hint: hooks.agents && hooks.agents.mode() === mode ? 'current' : '', run: () => a.setAgents(mode) });
+    });
     list.push({ label: 'Open Settings', group: 'App', hint: '', run: () => a.openSettings() });
     [['memory', 'Memory'], ['skills', 'Skills'], ['chat', 'Chat']].forEach(([page, nice]) => {
       list.push({ label: 'Open ' + nice, group: 'App', hint: '', run: () => { if (hooks.openPage) hooks.openPage(page); } });
@@ -496,7 +499,7 @@
     body.appendChild(el('h2', 'modal-title', 'Shortcuts'));
     const dl = el('dl', 'sx-keys');
     [[MOD + '+K', 'Command palette'], [MOD + '+B', 'Show or hide the sidebar'], [MOD + '+/', 'This help'], ['Enter', 'Send the message'], ['Shift+Enter', 'New line in the message'],
-      ['Esc', 'Stop the running task, or close a window'], ['F2', 'Rename the focused session'], ['Right-click', 'Session menu (rename, pin, delete)']].forEach(([k, v]) => {
+      ['Alt+Shift+A', 'Switch between single and parallel agents'], ['Esc', 'Stop the running task, or close a window'], ['F2', 'Rename the focused session'], ['Right-click', 'Session menu (rename, pin, delete)']].forEach(([k, v]) => {
       dl.appendChild(el('dt', '', k));
       dl.appendChild(el('dd', '', v));
     });
