@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="site/jade-logo.svg" alt="Jade butterfly logo" width="96" height="96">
+<img src="docs/assets/jade-banner.png" alt="Jade 2.1: the agent that thinks like a team. A hooded silver figure with red eyes, drawn in blue halftone dots." width="100%">
 
 # Jade
 
