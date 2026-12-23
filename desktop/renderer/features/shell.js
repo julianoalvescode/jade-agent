@@ -432,6 +432,10 @@
     [['memory', 'Memory'], ['skills', 'Skills'], ['chat', 'Chat']].forEach(([page, nice]) => {
       list.push({ label: 'Open ' + nice, group: 'App', hint: '', run: () => { if (hooks.openPage) hooks.openPage(page); } });
     });
+    if (hooks.control) {
+      list.push({ label: 'Rewind\u2026', group: 'Chat', hint: 'Esc Esc', run: () => hooks.control.openRewind() });
+      list.push({ label: 'Side question', group: 'Chat', hint: 'Ctrl+Shift+Enter', run: () => hooks.control.openSide() });
+    }
     list.push({ label: 'Toggle sidebar', group: 'View', hint: MOD + '+B', run: toggleSidebar });
     list.push({ label: 'Toggle right panel', group: 'View', hint: '', run: () => hooks.emit('panel:toggle') });
     list.push({ label: 'Show notifications', group: 'View', hint: '', run: () => openPop() });
@@ -499,7 +503,7 @@
     body.appendChild(el('h2', 'modal-title', 'Shortcuts'));
     const dl = el('dl', 'sx-keys');
     [[MOD + '+K', 'Command palette'], [MOD + '+B', 'Show or hide the sidebar'], [MOD + '+/', 'This help'], ['Enter', 'Send the message'], ['Shift+Enter', 'New line in the message'],
-      ['Alt+Shift+A', 'Switch between single and parallel agents'], ['Esc', 'Stop the running task, or close a window'], ['F2', 'Rename the focused session'], ['Right-click', 'Session menu (rename, pin, delete)']].forEach(([k, v]) => {
+      ['Alt+Shift+A', 'Switch between single and parallel agents'], ['Esc', 'Stop the running task, or close a window'], ['Esc Esc', 'Rewind to a checkpoint (empty message box)'], ['Ctrl+Shift+Enter', 'Side question'], ['F2', 'Rename the focused session'], ['Right-click', 'Session menu (rename, pin, delete)']].forEach(([k, v]) => {
       dl.appendChild(el('dt', '', k));
       dl.appendChild(el('dd', '', v));
     });

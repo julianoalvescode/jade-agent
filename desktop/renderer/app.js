@@ -93,11 +93,11 @@
       if (usage.memory) $('memory-state').textContent = usage.memory;
     }
     $('send').textContent = state.busy ? 'Steer' : 'Send';
-    $('send').title = state.busy ? 'Queue this message; Jade gets it when the run ends' : 'Send';
+    $('send').title = state.busy ? 'Steer: send a correction now; Jade continues from where it stopped' : 'Send';
     $('stop').hidden = !state.busy;
     const queued = JadeChat.queueSize();
     hub.emit('state');
-    $('composer-hint').textContent = state.busy ? (queued ? `Jade is working…  queued` : 'Jade is working… type to steer, it is queued.') : (state.root ? '' : 'Choose a project folder first.');
+    $('composer-hint').textContent = state.busy ? (queued ? `Jade is working…  queued` : 'Jade is working… type a correction and press Steer.') : (state.root ? '' : 'Choose a project folder first.');
   }
 
   // -- project and history -----------------------------------------------------
@@ -442,7 +442,10 @@
   async function sendText(text, files, team) {
     if (!text || !text.trim()) return;
     if (!state.session) { state.pendingNewChat = true; await openUplinks(); toast('Choose an AI first.'); return; }
-    if (state.busy) { JadeChat.enqueue(text, files || [], null); renderTop(); return; }
+    if (state.busy) {
+      if (hooks.control && await hooks.control.steer(text, files || [])) { renderTop(); return; } // live steer first; the queue is the fallback
+      JadeChat.enqueue(text, files || [], null); renderTop(); return;
+    }
     await deliver(text, files, team);
   }
   $('composer').addEventListener('submit', async (e) => {
@@ -487,7 +490,7 @@
   JadeChat.init({
     chat, call, toast, append, scrollDown, copy: (text) => copyText(text),
     sendText: (text) => sendText(text, [], false),
-    resend: () => { if (state.busy) toast('Jade is working. Use Steer to queue a message.'); else if (state.last) sendText(state.last.text, state.last.files, state.last.team); },
+    resend: () => { if (state.busy) toast('Jade is working. Use Steer to send a correction.'); else if (state.last) sendText(state.last.text, state.last.files, state.last.team); },
     editLast: (text) => { input.value = text; autosize(); input.focus(); },
     queueChanged: () => renderTop(),
   });
