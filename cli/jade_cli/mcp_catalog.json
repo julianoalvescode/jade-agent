@@ -1,0 +1,1580 @@
+[
+  {
+    "id": "atlassian-remote",
+    "name": "Atlassian (Jira, Confluence, Bitbucket)",
+    "vendor": "Atlassian",
+    "category": "Project management",
+    "description": "Official remote server for Jira, Confluence, Jira Service Management, Bitbucket, Compass and more.",
+    "docs_url": "https://support.atlassian.com/atlassian-rovo-mcp-server/docs/getting-started-with-the-atlassian-remote-mcp-server/",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "oauth",
+    "official": true,
+    "url": "https://mcp.atlassian.com/v2/mcp",
+    "oauth_only": true,
+    "notes": "Default sign-in is OAuth 2.1. For a token instead, use the 'Atlassian remote (API token)' entry. OAuth: configure in the AI CLI (Jade cannot sign in for you)."
+  },
+  {
+    "id": "atlassian-remote-token",
+    "name": "Atlassian remote (API token)",
+    "vendor": "Atlassian",
+    "category": "Project management",
+    "description": "Same official remote server, authenticated with an API token or service account key. An Atlassian admin must allow API-token auth.",
+    "docs_url": "https://support.atlassian.com/atlassian-rovo-mcp-server/docs/configuring-authentication-via-api-token/",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "header",
+    "official": true,
+    "url": "https://mcp.atlassian.com/v2/mcp",
+    "env": [
+      {
+        "name": "ATLASSIAN_AUTHORIZATION",
+        "label": "Authorization header value",
+        "secret": true,
+        "required": true,
+        "help": "Personal token: 'Basic ' + base64(email:api_token). Service account key: 'Bearer ' + the key.",
+        "as_env": false
+      }
+    ],
+    "headers": [
+      {
+        "name": "Authorization",
+        "value_template": "${ATLASSIAN_AUTHORIZATION}"
+      }
+    ],
+    "notes": "Some tools are unavailable with token auth (Atlassian lists the limits on the docs page)."
+  },
+  {
+    "id": "mcp-atlassian",
+    "name": "Atlassian (community mcp-atlassian)",
+    "vendor": "sooperset (community)",
+    "category": "Project management",
+    "description": "Community Jira and Confluence server for Cloud and Server/Data Center, run locally with uvx.",
+    "docs_url": "https://github.com/sooperset/mcp-atlassian",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "env",
+    "official": false,
+    "command": "uvx",
+    "args": [
+      "mcp-atlassian"
+    ],
+    "env": [
+      {
+        "name": "JIRA_URL",
+        "label": "Jira URL",
+        "secret": false,
+        "required": true,
+        "help": "For example https://your-company.atlassian.net"
+      },
+      {
+        "name": "JIRA_USERNAME",
+        "label": "Jira e-mail",
+        "secret": false,
+        "required": true,
+        "help": "The e-mail of the Atlassian account that owns the token."
+      },
+      {
+        "name": "JIRA_API_TOKEN",
+        "label": "Jira API token",
+        "secret": true,
+        "required": true,
+        "help": "Create one at https://id.atlassian.com/manage-profile/security/api-tokens"
+      },
+      {
+        "name": "CONFLUENCE_URL",
+        "label": "Confluence URL",
+        "secret": false,
+        "required": false,
+        "help": "For example https://your-company.atlassian.net/wiki"
+      },
+      {
+        "name": "CONFLUENCE_USERNAME",
+        "label": "Confluence e-mail",
+        "secret": false,
+        "required": false,
+        "help": "Usually the same e-mail as Jira."
+      },
+      {
+        "name": "CONFLUENCE_API_TOKEN",
+        "label": "Confluence API token",
+        "secret": true,
+        "required": false,
+        "help": "Can be the same token as Jira."
+      }
+    ],
+    "notes": "Server/Data Center: use JIRA_PERSONAL_TOKEN instead of JIRA_USERNAME + JIRA_API_TOKEN (see the docs)."
+  },
+  {
+    "id": "github-remote",
+    "name": "GitHub (remote, token)",
+    "vendor": "GitHub",
+    "category": "Source control",
+    "description": "Official hosted GitHub server: repositories, issues, pull requests, Actions and more.",
+    "docs_url": "https://docs.github.com/en/copilot/how-tos/provide-context/use-mcp/set-up-the-github-mcp-server",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "header",
+    "official": true,
+    "url": "https://api.githubcopilot.com/mcp/",
+    "env": [
+      {
+        "name": "GITHUB_PERSONAL_ACCESS_TOKEN",
+        "label": "GitHub personal access token",
+        "secret": true,
+        "required": true,
+        "help": "Create one at https://github.com/settings/personal-access-tokens/new; grant only what you need.",
+        "as_env": false
+      }
+    ],
+    "headers": [
+      {
+        "name": "Authorization",
+        "value_template": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
+    ],
+    "notes": "Without a token the hosted server uses OAuth: configure that in the AI CLI."
+  },
+  {
+    "id": "github-remote-readonly",
+    "name": "GitHub (remote, read-only)",
+    "vendor": "GitHub",
+    "category": "Source control",
+    "description": "Official hosted GitHub server restricted to read tools (the /readonly URL).",
+    "docs_url": "https://github.com/github/github-mcp-server/blob/main/docs/remote-server.md",
+    "transport": "http",
+    "write_capable": false,
+    "auth": "header",
+    "official": true,
+    "url": "https://api.githubcopilot.com/mcp/readonly",
+    "env": [
+      {
+        "name": "GITHUB_PERSONAL_ACCESS_TOKEN",
+        "label": "GitHub personal access token",
+        "secret": true,
+        "required": true,
+        "help": "Create one at https://github.com/settings/personal-access-tokens/new.",
+        "as_env": false
+      }
+    ],
+    "headers": [
+      {
+        "name": "Authorization",
+        "value_template": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
+    ]
+  },
+  {
+    "id": "github-local",
+    "name": "GitHub (local, Docker)",
+    "vendor": "GitHub",
+    "category": "Source control",
+    "description": "Official GitHub server run locally in Docker (needs Docker running).",
+    "docs_url": "https://github.com/github/github-mcp-server",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "env",
+    "official": true,
+    "command": "docker",
+    "args": [
+      "run",
+      "-i",
+      "--rm",
+      "-e",
+      "GITHUB_PERSONAL_ACCESS_TOKEN",
+      "ghcr.io/github/github-mcp-server"
+    ],
+    "env": [
+      {
+        "name": "GITHUB_PERSONAL_ACCESS_TOKEN",
+        "label": "GitHub personal access token",
+        "secret": true,
+        "required": true,
+        "help": "Create one at https://github.com/settings/personal-access-tokens/new."
+      }
+    ],
+    "notes": "For GitHub Enterprise Server also pass GITHUB_HOST (see the docs)."
+  },
+  {
+    "id": "gitlab",
+    "name": "GitLab",
+    "vendor": "GitLab",
+    "category": "Source control",
+    "description": "Official GitLab MCP server on the instance (GitLab.com or self-managed): issues, merge requests, pipelines.",
+    "docs_url": "https://docs.gitlab.com/user/gitlab_duo/model_context_protocol/mcp_server/",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "header",
+    "official": true,
+    "url": "https://${GITLAB_HOST}/api/v4/mcp",
+    "env": [
+      {
+        "name": "GITLAB_HOST",
+        "label": "GitLab host",
+        "secret": false,
+        "required": true,
+        "help": "gitlab.com or your self-managed host name (no https://).",
+        "default": "gitlab.com",
+        "as_env": false
+      },
+      {
+        "name": "GITLAB_TOKEN",
+        "label": "GitLab fine-grained token",
+        "secret": true,
+        "required": true,
+        "help": "A fine-grained personal access token with the MCP tool resource and the Execute permission. Legacy PATs and project/group tokens are refused.",
+        "as_env": false
+      }
+    ],
+    "headers": [
+      {
+        "name": "Authorization",
+        "value_template": "Bearer ${GITLAB_TOKEN}"
+      }
+    ],
+    "notes": "The docs name the accepted token types but show OAuth setup; the Bearer header is the standard form, so run Test connection. Instance admin must allow the MCP server."
+  },
+  {
+    "id": "azure-devops-remote",
+    "name": "Azure DevOps (remote)",
+    "vendor": "Microsoft",
+    "category": "Project management",
+    "description": "Official hosted Azure DevOps server (recommended by Microsoft): work items, repos, pipelines, wiki, test plans.",
+    "docs_url": "https://learn.microsoft.com/en-us/azure/devops/mcp-server/remote-mcp-server",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "oauth",
+    "official": true,
+    "url": "https://mcp.dev.azure.com/${ADO_ORGANIZATION}",
+    "env": [
+      {
+        "name": "ADO_ORGANIZATION",
+        "label": "Azure DevOps organization",
+        "secret": false,
+        "required": true,
+        "help": "The organization name in dev.azure.com/<organization>.",
+        "as_env": false
+      }
+    ],
+    "oauth_only": true,
+    "notes": "Microsoft Entra ID sign-in only. Clients that cannot sign in with Entra use the local server entry. OAuth: configure in the AI CLI (Jade cannot sign in for you)."
+  },
+  {
+    "id": "azure-devops",
+    "name": "Azure DevOps (local, PAT)",
+    "vendor": "Microsoft",
+    "category": "Project management",
+    "description": "Official local Azure DevOps server run with npx, authenticated with a personal access token.",
+    "docs_url": "https://github.com/microsoft/azure-devops-mcp/blob/main/docs/GETTINGSTARTED.md",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "env",
+    "official": true,
+    "command": "npx",
+    "args": [
+      "-y",
+      "@azure-devops/mcp",
+      "${ADO_ORGANIZATION}",
+      "--authentication",
+      "pat"
+    ],
+    "env": [
+      {
+        "name": "ADO_ORGANIZATION",
+        "label": "Azure DevOps organization",
+        "secret": false,
+        "required": true,
+        "help": "The organization name in dev.azure.com/<organization>.",
+        "as_env": false
+      },
+      {
+        "name": "PERSONAL_ACCESS_TOKEN",
+        "label": "Base64 of e-mail:PAT",
+        "secret": true,
+        "required": true,
+        "help": "Not the raw PAT: the base64 encoding of '<email>:<pat>' (the e-mail can be any non-empty value), as the Microsoft docs require."
+      }
+    ],
+    "notes": "Needs Node.js 20 or later."
+  },
+  {
+    "id": "datadog",
+    "name": "Datadog",
+    "vendor": "Datadog",
+    "category": "Observability",
+    "description": "Official remote server: metrics, logs, traces, monitors, dashboards and incidents.",
+    "docs_url": "https://docs.datadoghq.com/bits_ai/mcp_server/",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "header",
+    "official": true,
+    "url": "https://mcp.${DD_SITE}/v1/mcp",
+    "env": [
+      {
+        "name": "DD_SITE",
+        "label": "Datadog site",
+        "secret": false,
+        "required": true,
+        "help": "datadoghq.com (US1), us3.datadoghq.com, us5.datadoghq.com or datadoghq.eu (EU1). GovCloud is not supported.",
+        "default": "datadoghq.com",
+        "as_env": false
+      },
+      {
+        "name": "DD_ACCESS_TOKEN",
+        "label": "Datadog personal or service access token",
+        "secret": true,
+        "required": true,
+        "help": "Personal or Service Access Token with the permissions you want to give the agent.",
+        "as_env": false
+      }
+    ],
+    "headers": [
+      {
+        "name": "Authorization",
+        "value_template": "Bearer ${DD_ACCESS_TOKEN}"
+      }
+    ],
+    "notes": "Without a token the server uses OAuth: configure that in the AI CLI. Add ?toolsets=... to the URL in your AI CLI to limit tools."
+  },
+  {
+    "id": "sentry",
+    "name": "Sentry (remote)",
+    "vendor": "Sentry",
+    "category": "Observability",
+    "description": "Official hosted Sentry server: issues, events, releases, Seer analysis.",
+    "docs_url": "https://github.com/getsentry/sentry-mcp",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "header",
+    "official": true,
+    "url": "https://mcp.sentry.dev/mcp",
+    "env": [
+      {
+        "name": "SENTRY_ACCESS_TOKEN",
+        "label": "Sentry user auth token",
+        "secret": true,
+        "required": true,
+        "help": "A Sentry user auth token; sent as 'Sentry-Bearer' as the Sentry README describes.",
+        "as_env": false
+      }
+    ],
+    "headers": [
+      {
+        "name": "Authorization",
+        "value_template": "Sentry-Bearer ${SENTRY_ACCESS_TOKEN}"
+      }
+    ],
+    "notes": "OAuth is the default in AI CLIs; this entry uses an explicit token."
+  },
+  {
+    "id": "sentry-local",
+    "name": "Sentry (local, npx)",
+    "vendor": "Sentry",
+    "category": "Observability",
+    "description": "Sentry server run locally with npx; also works with self-hosted Sentry.",
+    "docs_url": "https://github.com/getsentry/sentry-mcp",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "env",
+    "official": true,
+    "command": "npx",
+    "args": [
+      "-y",
+      "@sentry/mcp-server@latest"
+    ],
+    "env": [
+      {
+        "name": "SENTRY_AUTH_TOKEN",
+        "label": "Sentry user auth token",
+        "secret": true,
+        "required": true,
+        "help": "A Sentry user auth token."
+      }
+    ],
+    "notes": "Sentry now recommends 'sentry mcp' from the Sentry CLI; this npx form is documented as legacy.",
+    "status": "legacy"
+  },
+  {
+    "id": "grafana",
+    "name": "Grafana",
+    "vendor": "Grafana Labs",
+    "category": "Observability",
+    "description": "Official Grafana server: dashboards, datasources, Prometheus, Loki, alerts, incidents.",
+    "docs_url": "https://github.com/grafana/mcp-grafana",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "env",
+    "official": true,
+    "command": "uvx",
+    "args": [
+      "mcp-grafana"
+    ],
+    "env": [
+      {
+        "name": "GRAFANA_URL",
+        "label": "Grafana URL",
+        "secret": false,
+        "required": true,
+        "help": "For example http://localhost:3000"
+      },
+      {
+        "name": "GRAFANA_SERVICE_ACCOUNT_TOKEN",
+        "label": "Service account token",
+        "secret": true,
+        "required": true,
+        "help": "A Grafana service account token with the roles you want to allow."
+      }
+    ]
+  },
+  {
+    "id": "pagerduty",
+    "name": "PagerDuty",
+    "vendor": "PagerDuty",
+    "category": "Observability",
+    "description": "PagerDuty's open-source server: incidents, services, schedules. Read-only unless --enable-write-tools is added.",
+    "docs_url": "https://github.com/PagerDuty/pagerduty-mcp-server",
+    "transport": "stdio",
+    "write_capable": false,
+    "auth": "env",
+    "official": true,
+    "command": "uvx",
+    "args": [
+      "pagerduty-mcp"
+    ],
+    "env": [
+      {
+        "name": "PAGERDUTY_USER_API_KEY",
+        "label": "PagerDuty user API token",
+        "secret": true,
+        "required": true,
+        "help": "A user API token from your PagerDuty profile."
+      }
+    ],
+    "notes": "PagerDuty also hosts a remote server with OAuth (see the docs)."
+  },
+  {
+    "id": "newrelic",
+    "name": "New Relic",
+    "vendor": "New Relic",
+    "category": "Observability",
+    "description": "Official remote server: NRQL queries, entities, alerts and incidents.",
+    "docs_url": "https://docs.newrelic.com/docs/agentic-ai/mcp/setup/",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "header",
+    "official": true,
+    "url": "https://mcp.newrelic.com/mcp/",
+    "env": [
+      {
+        "name": "NEW_RELIC_API_KEY",
+        "label": "New Relic user API key",
+        "secret": true,
+        "required": true,
+        "help": "A user API key. New Relic recommends OAuth; some tools only work with OAuth.",
+        "as_env": false
+      }
+    ],
+    "headers": [
+      {
+        "name": "api-key",
+        "value_template": "${NEW_RELIC_API_KEY}"
+      }
+    ],
+    "notes": "OAuth gives the full tool set: configure it in the AI CLI if you need it."
+  },
+  {
+    "id": "elastic-agent-builder",
+    "name": "Elastic Agent Builder",
+    "vendor": "Elastic",
+    "category": "Data",
+    "description": "Official MCP endpoint of Elastic Agent Builder (Elastic 9.2+ and Serverless). It replaces the deprecated mcp-server-elasticsearch.",
+    "docs_url": "https://www.elastic.co/docs/solutions/search/agent-builder/mcp-server",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "header",
+    "official": true,
+    "url": "${KIBANA_URL}/api/agent_builder/mcp",
+    "env": [
+      {
+        "name": "KIBANA_URL",
+        "label": "Kibana URL",
+        "secret": false,
+        "required": true,
+        "help": "Including https://, for example https://my-deployment.kb.example.com",
+        "as_env": false
+      },
+      {
+        "name": "ELASTIC_API_KEY",
+        "label": "Elastic API key",
+        "secret": true,
+        "required": true,
+        "help": "An API key created for Agent Builder (see the API key docs).",
+        "as_env": false
+      }
+    ],
+    "headers": [
+      {
+        "name": "Authorization",
+        "value_template": "ApiKey ${ELASTIC_API_KEY}"
+      }
+    ],
+    "notes": "For a Kibana space use ${KIBANA_URL}/s/<space>/api/agent_builder/mcp as the Kibana URL base."
+  },
+  {
+    "id": "figma",
+    "name": "Figma (remote)",
+    "vendor": "Figma",
+    "category": "Design",
+    "description": "Official Figma remote server: design context, variables, Code Connect.",
+    "docs_url": "https://developers.figma.com/docs/figma-mcp-server/remote-server-installation/",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "oauth",
+    "official": true,
+    "url": "https://mcp.figma.com/mcp",
+    "oauth_only": true,
+    "notes": "OAuth: configure in the AI CLI (Jade cannot sign in for you)."
+  },
+  {
+    "id": "figma-desktop",
+    "name": "Figma (desktop app)",
+    "vendor": "Figma",
+    "category": "Design",
+    "description": "Figma's local server inside the Figma desktop app (Dev Mode). Enable it in the app first.",
+    "docs_url": "https://developers.figma.com/docs/figma-mcp-server/local-server-installation/",
+    "transport": "http",
+    "write_capable": false,
+    "auth": "none",
+    "official": true,
+    "url": "http://127.0.0.1:3845/mcp",
+    "notes": "Needs the Figma desktop app running with the Dev Mode MCP server enabled."
+  },
+  {
+    "id": "slack",
+    "name": "Slack",
+    "vendor": "Slack",
+    "category": "Communication",
+    "description": "Official Slack server: search channels, read and send messages.",
+    "docs_url": "https://docs.slack.dev/ai/mcp-server",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "oauth",
+    "official": true,
+    "url": "https://mcp.slack.com/mcp",
+    "oauth_only": true,
+    "notes": "Slack uses confidential OAuth with your own Slack app's client ID and secret; no token header is documented. OAuth: configure in the AI CLI (Jade cannot sign in for you)."
+  },
+  {
+    "id": "linear",
+    "name": "Linear",
+    "vendor": "Linear",
+    "category": "Project management",
+    "description": "Official Linear server: issues, projects, documents.",
+    "docs_url": "https://linear.app/docs/mcp",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "header",
+    "official": true,
+    "url": "https://mcp.linear.app/mcp",
+    "env": [
+      {
+        "name": "LINEAR_API_KEY",
+        "label": "Linear API key or bearer token",
+        "secret": true,
+        "required": true,
+        "help": "A Linear API key (Settings > Security & access).",
+        "as_env": false
+      }
+    ],
+    "headers": [
+      {
+        "name": "Authorization",
+        "value_template": "Bearer ${LINEAR_API_KEY}"
+      }
+    ],
+    "notes": "Linear documents bearer-token and API-key auth in its MCP FAQ; run Test connection to confirm the header form for your key."
+  },
+  {
+    "id": "linear-readonly",
+    "name": "Linear (read-only)",
+    "vendor": "Linear",
+    "category": "Project management",
+    "description": "Official Linear server restricted to read tools (the /readonly URL).",
+    "docs_url": "https://linear.app/docs/mcp",
+    "transport": "http",
+    "write_capable": false,
+    "auth": "header",
+    "official": true,
+    "url": "https://mcp.linear.app/mcp/readonly",
+    "env": [
+      {
+        "name": "LINEAR_API_KEY",
+        "label": "Linear API key or bearer token",
+        "secret": true,
+        "required": true,
+        "help": "A Linear API key (Settings > Security & access).",
+        "as_env": false
+      }
+    ],
+    "headers": [
+      {
+        "name": "Authorization",
+        "value_template": "Bearer ${LINEAR_API_KEY}"
+      }
+    ]
+  },
+  {
+    "id": "notion",
+    "name": "Notion (remote)",
+    "vendor": "Notion",
+    "category": "Knowledge",
+    "description": "Official hosted Notion server: pages, databases, search.",
+    "docs_url": "https://developers.notion.com/docs/get-started-with-mcp",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "oauth",
+    "official": true,
+    "url": "https://mcp.notion.com/mcp",
+    "oauth_only": true,
+    "notes": "OAuth: configure in the AI CLI (Jade cannot sign in for you)."
+  },
+  {
+    "id": "notion-local",
+    "name": "Notion (local, npx)",
+    "vendor": "Notion",
+    "category": "Knowledge",
+    "description": "Notion's open-source server run locally with an integration token.",
+    "docs_url": "https://github.com/makenotion/notion-mcp-server",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "env",
+    "official": true,
+    "command": "npx",
+    "args": [
+      "-y",
+      "@notionhq/notion-mcp-server"
+    ],
+    "env": [
+      {
+        "name": "NOTION_TOKEN",
+        "label": "Notion integration token",
+        "secret": true,
+        "required": true,
+        "help": "Create an integration at https://www.notion.so/profile/integrations and share pages with it."
+      }
+    ]
+  },
+  {
+    "id": "asana",
+    "name": "Asana",
+    "vendor": "Asana",
+    "category": "Project management",
+    "description": "Official Asana MCP server (V2).",
+    "docs_url": "https://developers.asana.com/docs/using-asanas-mcp-server",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "oauth",
+    "official": true,
+    "url": "https://mcp.asana.com/v2/mcp",
+    "oauth_only": true,
+    "notes": "OAuth: configure in the AI CLI (Jade cannot sign in for you)."
+  },
+  {
+    "id": "postgres",
+    "name": "PostgreSQL (Postgres MCP Pro)",
+    "vendor": "Crystal DBA (community)",
+    "category": "Database",
+    "description": "Community Postgres server with schema inspection, query plans and index tuning. Restricted (read-only) mode by default here.",
+    "docs_url": "https://github.com/crystaldba/postgres-mcp",
+    "transport": "stdio",
+    "write_capable": false,
+    "auth": "env",
+    "official": false,
+    "command": "uvx",
+    "args": [
+      "postgres-mcp",
+      "--access-mode=restricted"
+    ],
+    "env": [
+      {
+        "name": "DATABASE_URI",
+        "label": "Database URI",
+        "secret": true,
+        "required": true,
+        "help": "For example postgresql://user:password@localhost:5432/dbname (it contains the password)."
+      }
+    ],
+    "notes": "The old reference server @modelcontextprotocol/server-postgres is archived. Switch to --access-mode=unrestricted in your AI CLI only if the agent must write."
+  },
+  {
+    "id": "sqlite",
+    "name": "SQLite",
+    "vendor": "Model Context Protocol (archived reference)",
+    "category": "Database",
+    "description": "Reference SQLite server: query and edit a local database file.",
+    "docs_url": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/sqlite",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "none",
+    "official": true,
+    "command": "uvx",
+    "args": [
+      "mcp-server-sqlite",
+      "--db-path",
+      "${SQLITE_DB_PATH}"
+    ],
+    "env": [
+      {
+        "name": "SQLITE_DB_PATH",
+        "label": "Database file",
+        "secret": false,
+        "required": true,
+        "help": "Full path to the .db file.",
+        "as_env": false
+      }
+    ],
+    "notes": "Archived by the MCP project; it still runs but gets no updates.",
+    "status": "archived"
+  },
+  {
+    "id": "mongodb",
+    "name": "MongoDB",
+    "vendor": "MongoDB",
+    "category": "Database",
+    "description": "Official MongoDB server for databases and collections. Started with --readOnly.",
+    "docs_url": "https://github.com/mongodb-js/mongodb-mcp-server",
+    "transport": "stdio",
+    "write_capable": false,
+    "auth": "env",
+    "official": true,
+    "command": "npx",
+    "args": [
+      "-y",
+      "mongodb-mcp-server@latest",
+      "--readOnly"
+    ],
+    "env": [
+      {
+        "name": "MDB_MCP_CONNECTION_STRING",
+        "label": "Connection string",
+        "secret": true,
+        "required": true,
+        "help": "For example mongodb://localhost:27017/myDatabase (it may contain the password)."
+      }
+    ]
+  },
+  {
+    "id": "redis",
+    "name": "Redis",
+    "vendor": "Redis",
+    "category": "Database",
+    "description": "Official Redis server: strings, hashes, lists, sets, streams, JSON.",
+    "docs_url": "https://github.com/redis/mcp-redis",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "env",
+    "official": true,
+    "command": "uvx",
+    "args": [
+      "--from",
+      "git+https://github.com/redis/mcp-redis.git",
+      "redis-mcp-server",
+      "--url",
+      "${REDIS_URL}"
+    ],
+    "env": [
+      {
+        "name": "REDIS_URL",
+        "label": "Redis URL",
+        "secret": true,
+        "required": true,
+        "help": "For example redis://localhost:6379/0 (add the password in the URL if needed).",
+        "as_env": false
+      }
+    ]
+  },
+  {
+    "id": "supabase",
+    "name": "Supabase",
+    "vendor": "Supabase",
+    "category": "Database",
+    "description": "Supabase's hosted server: database, migrations, edge functions, docs. Scoped to one project and read-only here.",
+    "docs_url": "https://supabase.com/docs/guides/getting-started/mcp",
+    "transport": "http",
+    "write_capable": false,
+    "auth": "oauth",
+    "official": true,
+    "url": "https://mcp.supabase.com/mcp?project_ref=${SUPABASE_PROJECT_REF}&read_only=true",
+    "env": [
+      {
+        "name": "SUPABASE_PROJECT_REF",
+        "label": "Project ref",
+        "secret": false,
+        "required": true,
+        "help": "The project reference from your Supabase dashboard URL.",
+        "as_env": false
+      }
+    ],
+    "oauth_only": true,
+    "notes": "Remove read_only=true in your AI CLI to allow writes. Supabase advises against pointing MCP at production data. OAuth: configure in the AI CLI (Jade cannot sign in for you)."
+  },
+  {
+    "id": "filesystem",
+    "name": "Filesystem",
+    "vendor": "Model Context Protocol",
+    "category": "Files",
+    "description": "Reference filesystem server limited to one folder you choose.",
+    "docs_url": "https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "none",
+    "official": true,
+    "command": "npx",
+    "args": [
+      "-y",
+      "@modelcontextprotocol/server-filesystem",
+      "${FS_ALLOWED_DIR}"
+    ],
+    "env": [
+      {
+        "name": "FS_ALLOWED_DIR",
+        "label": "Allowed folder",
+        "secret": false,
+        "required": true,
+        "help": "Full path of the only folder the server may read and write.",
+        "as_env": false
+      }
+    ],
+    "notes": "Needs Node.js 24 or later."
+  },
+  {
+    "id": "filesystem-readonly",
+    "name": "Filesystem (read-only)",
+    "vendor": "Model Context Protocol",
+    "category": "Files",
+    "description": "Reference filesystem server with --read-only: it never exposes write tools.",
+    "docs_url": "https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem",
+    "transport": "stdio",
+    "write_capable": false,
+    "auth": "none",
+    "official": true,
+    "command": "npx",
+    "args": [
+      "-y",
+      "@modelcontextprotocol/server-filesystem",
+      "--read-only",
+      "${FS_ALLOWED_DIR}"
+    ],
+    "env": [
+      {
+        "name": "FS_ALLOWED_DIR",
+        "label": "Allowed folder",
+        "secret": false,
+        "required": true,
+        "help": "Full path of the only folder the server may read.",
+        "as_env": false
+      }
+    ],
+    "notes": "Needs Node.js 24 or later."
+  },
+  {
+    "id": "git",
+    "name": "Git",
+    "vendor": "Model Context Protocol",
+    "category": "Source control",
+    "description": "Reference Git server: status, diff, log, commit, branches for one repository.",
+    "docs_url": "https://github.com/modelcontextprotocol/servers/tree/main/src/git",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "none",
+    "official": true,
+    "command": "uvx",
+    "args": [
+      "mcp-server-git",
+      "--repository",
+      "${GIT_REPOSITORY}"
+    ],
+    "env": [
+      {
+        "name": "GIT_REPOSITORY",
+        "label": "Repository folder",
+        "secret": false,
+        "required": true,
+        "help": "Full path inside the Git repository the server may use.",
+        "as_env": false
+      }
+    ]
+  },
+  {
+    "id": "fetch",
+    "name": "Fetch",
+    "vendor": "Model Context Protocol",
+    "category": "Web",
+    "description": "Reference server that fetches a web page and returns it as markdown (private addresses are refused by default).",
+    "docs_url": "https://github.com/modelcontextprotocol/servers/tree/main/src/fetch",
+    "transport": "stdio",
+    "write_capable": false,
+    "auth": "none",
+    "official": true,
+    "command": "uvx",
+    "args": [
+      "mcp-server-fetch"
+    ]
+  },
+  {
+    "id": "memory",
+    "name": "Memory (knowledge graph)",
+    "vendor": "Model Context Protocol",
+    "category": "Knowledge",
+    "description": "Reference server that keeps a small knowledge graph between sessions.",
+    "docs_url": "https://github.com/modelcontextprotocol/servers/tree/main/src/memory",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "none",
+    "official": true,
+    "command": "npx",
+    "args": [
+      "-y",
+      "@modelcontextprotocol/server-memory"
+    ],
+    "env": [
+      {
+        "name": "MEMORY_FILE_PATH",
+        "label": "Memory file",
+        "secret": false,
+        "required": false,
+        "help": "Absolute path of the .jsonl file. Set it: the default lives inside the npx cache and can be deleted."
+      }
+    ]
+  },
+  {
+    "id": "sequential-thinking",
+    "name": "Sequential Thinking",
+    "vendor": "Model Context Protocol",
+    "category": "Reasoning",
+    "description": "Reference server for step-by-step problem solving.",
+    "docs_url": "https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking",
+    "transport": "stdio",
+    "write_capable": false,
+    "auth": "none",
+    "official": true,
+    "command": "npx",
+    "args": [
+      "-y",
+      "@modelcontextprotocol/server-sequential-thinking"
+    ]
+  },
+  {
+    "id": "time",
+    "name": "Time",
+    "vendor": "Model Context Protocol",
+    "category": "Utilities",
+    "description": "Reference server for the current time and timezone conversion.",
+    "docs_url": "https://github.com/modelcontextprotocol/servers/tree/main/src/time",
+    "transport": "stdio",
+    "write_capable": false,
+    "auth": "none",
+    "official": true,
+    "command": "uvx",
+    "args": [
+      "mcp-server-time"
+    ]
+  },
+  {
+    "id": "playwright",
+    "name": "Playwright",
+    "vendor": "Microsoft",
+    "category": "Browser",
+    "description": "Official Playwright server: drive a real browser from accessibility snapshots.",
+    "docs_url": "https://github.com/microsoft/playwright-mcp",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "none",
+    "official": true,
+    "command": "npx",
+    "args": [
+      "@playwright/mcp@latest"
+    ]
+  },
+  {
+    "id": "chrome-devtools",
+    "name": "Chrome DevTools",
+    "vendor": "Google Chrome team",
+    "category": "Browser",
+    "description": "Official Chrome DevTools server: inspect, debug and profile pages in Chrome.",
+    "docs_url": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "none",
+    "official": true,
+    "command": "npx",
+    "args": [
+      "-y",
+      "chrome-devtools-mcp@latest",
+      "--no-usage-statistics"
+    ],
+    "notes": "Needs Chrome. The old Puppeteer reference server is archived; use this or Playwright."
+  },
+  {
+    "id": "context7",
+    "name": "Context7 (library docs)",
+    "vendor": "Upstash",
+    "category": "Documentation",
+    "description": "Up-to-date library documentation and code examples. Works without a key at low rate limits.",
+    "docs_url": "https://github.com/upstash/context7",
+    "transport": "http",
+    "write_capable": false,
+    "auth": "none",
+    "official": true,
+    "url": "https://mcp.context7.com/mcp"
+  },
+  {
+    "id": "context7-key",
+    "name": "Context7 (with API key)",
+    "vendor": "Upstash",
+    "category": "Documentation",
+    "description": "Context7 with an API key for higher rate limits.",
+    "docs_url": "https://context7.com/docs/resources/all-clients",
+    "transport": "http",
+    "write_capable": false,
+    "auth": "header",
+    "official": true,
+    "url": "https://mcp.context7.com/mcp",
+    "env": [
+      {
+        "name": "CONTEXT7_API_KEY",
+        "label": "Context7 API key",
+        "secret": true,
+        "required": true,
+        "help": "Free key from context7.com.",
+        "as_env": false
+      }
+    ],
+    "headers": [
+      {
+        "name": "Authorization",
+        "value_template": "Bearer ${CONTEXT7_API_KEY}"
+      }
+    ]
+  },
+  {
+    "id": "ms-learn",
+    "name": "Microsoft Learn docs",
+    "vendor": "Microsoft",
+    "category": "Documentation",
+    "description": "Official Microsoft Learn documentation search.",
+    "docs_url": "https://learn.microsoft.com/en-us/training/support/mcp",
+    "transport": "http",
+    "write_capable": false,
+    "auth": "none",
+    "official": true,
+    "url": "https://learn.microsoft.com/api/mcp"
+  },
+  {
+    "id": "brave-search",
+    "name": "Brave Search",
+    "vendor": "Brave",
+    "category": "Web",
+    "description": "Official Brave Search server: web, local, image, video and news search.",
+    "docs_url": "https://github.com/brave/brave-search-mcp-server",
+    "transport": "stdio",
+    "write_capable": false,
+    "auth": "env",
+    "official": true,
+    "command": "npx",
+    "args": [
+      "-y",
+      "@brave/brave-search-mcp-server"
+    ],
+    "env": [
+      {
+        "name": "BRAVE_API_KEY",
+        "label": "Brave Search API key",
+        "secret": true,
+        "required": true,
+        "help": "From https://brave.com/search/api/"
+      }
+    ]
+  },
+  {
+    "id": "exa",
+    "name": "Exa search",
+    "vendor": "Exa",
+    "category": "Web",
+    "description": "Official Exa remote server for web search and page fetching.",
+    "docs_url": "https://github.com/exa-labs/exa-mcp-server",
+    "transport": "http",
+    "write_capable": false,
+    "auth": "none",
+    "official": true,
+    "url": "https://mcp.exa.ai/mcp",
+    "notes": "The README lists only the URL; if requests are rate-limited, check the docs for API-key options."
+  },
+  {
+    "id": "tavily",
+    "name": "Tavily",
+    "vendor": "Tavily",
+    "category": "Web",
+    "description": "Official Tavily server for search and extraction.",
+    "docs_url": "https://github.com/tavily-ai/tavily-mcp",
+    "transport": "stdio",
+    "write_capable": false,
+    "auth": "env",
+    "official": true,
+    "command": "npx",
+    "args": [
+      "-y",
+      "tavily-mcp@latest"
+    ],
+    "env": [
+      {
+        "name": "TAVILY_API_KEY",
+        "label": "Tavily API key",
+        "secret": true,
+        "required": true,
+        "help": "From https://app.tavily.com"
+      }
+    ]
+  },
+  {
+    "id": "firecrawl",
+    "name": "Firecrawl",
+    "vendor": "Firecrawl",
+    "category": "Web",
+    "description": "Official Firecrawl server: scrape, crawl and search the web.",
+    "docs_url": "https://github.com/mendableai/firecrawl-mcp-server",
+    "transport": "stdio",
+    "write_capable": false,
+    "auth": "env",
+    "official": true,
+    "command": "npx",
+    "args": [
+      "-y",
+      "firecrawl-mcp"
+    ],
+    "env": [
+      {
+        "name": "FIRECRAWL_API_KEY",
+        "label": "Firecrawl API key",
+        "secret": true,
+        "required": true,
+        "help": "From https://www.firecrawl.dev"
+      }
+    ]
+  },
+  {
+    "id": "stripe",
+    "name": "Stripe",
+    "vendor": "Stripe",
+    "category": "Payments",
+    "description": "Official Stripe server: customers, payments, subscriptions, docs search. Use a restricted key.",
+    "docs_url": "https://docs.stripe.com/mcp",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "header",
+    "official": true,
+    "url": "https://mcp.stripe.com",
+    "env": [
+      {
+        "name": "STRIPE_AGENT_API_KEY",
+        "label": "Stripe agent API key",
+        "secret": true,
+        "required": true,
+        "help": "An agent or restricted API key with only the permissions you want (use a test-mode key first).",
+        "as_env": false
+      }
+    ],
+    "headers": [
+      {
+        "name": "Authorization",
+        "value_template": "Bearer ${STRIPE_AGENT_API_KEY}"
+      }
+    ],
+    "notes": "Without a key the server uses OAuth: configure that in the AI CLI."
+  },
+  {
+    "id": "cloudflare",
+    "name": "Cloudflare",
+    "vendor": "Cloudflare",
+    "category": "Cloud",
+    "description": "Official Cloudflare API server (search and execute over the whole Cloudflare API).",
+    "docs_url": "https://developers.cloudflare.com/agents/model-context-protocol/mcp-servers-for-cloudflare/",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "header",
+    "official": true,
+    "url": "https://mcp.cloudflare.com/mcp",
+    "env": [
+      {
+        "name": "CLOUDFLARE_API_TOKEN",
+        "label": "Cloudflare API token",
+        "secret": true,
+        "required": true,
+        "help": "A user or account API token with only the permissions you need. Tokens with IP filtering are not supported.",
+        "as_env": false
+      }
+    ],
+    "headers": [
+      {
+        "name": "Authorization",
+        "value_template": "Bearer ${CLOUDFLARE_API_TOKEN}"
+      }
+    ],
+    "notes": "Without a token the server uses OAuth: configure that in the AI CLI."
+  },
+  {
+    "id": "aws-documentation",
+    "name": "AWS Documentation",
+    "vendor": "AWS Labs",
+    "category": "Cloud",
+    "description": "Official AWS Labs server to search and read AWS documentation.",
+    "docs_url": "https://github.com/awslabs/mcp/tree/main/src/aws-documentation-mcp-server",
+    "transport": "stdio",
+    "write_capable": false,
+    "auth": "none",
+    "official": true,
+    "command": "uvx",
+    "args": [
+      "awslabs.aws-documentation-mcp-server@latest"
+    ],
+    "env": [
+      {
+        "name": "FASTMCP_LOG_LEVEL",
+        "label": "Log level",
+        "secret": false,
+        "required": false,
+        "help": "ERROR keeps the output quiet.",
+        "default": "ERROR"
+      }
+    ]
+  },
+  {
+    "id": "aws-iac",
+    "name": "AWS IaC (CloudFormation, CDK)",
+    "vendor": "AWS Labs",
+    "category": "Cloud",
+    "description": "Official AWS Labs toolkit for CloudFormation docs, CDK guidance and template validation.",
+    "docs_url": "https://github.com/awslabs/mcp/tree/main/src/aws-iac-mcp-server",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "env",
+    "official": true,
+    "command": "uvx",
+    "args": [
+      "awslabs.aws-iac-mcp-server@latest"
+    ],
+    "env": [
+      {
+        "name": "AWS_PROFILE",
+        "label": "AWS profile",
+        "secret": false,
+        "required": false,
+        "help": "Name of a profile in ~/.aws/config."
+      },
+      {
+        "name": "AWS_REGION",
+        "label": "AWS region",
+        "secret": false,
+        "required": false,
+        "help": "For example us-east-1."
+      }
+    ],
+    "notes": "Uses your local AWS credentials; there are no keys to enter here."
+  },
+  {
+    "id": "aws-eks",
+    "name": "Amazon EKS",
+    "vendor": "AWS Labs",
+    "category": "Cloud",
+    "description": "Official AWS Labs server for EKS clusters and Kubernetes apps.",
+    "docs_url": "https://github.com/awslabs/mcp/tree/main/src/eks-mcp-server",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "env",
+    "official": true,
+    "command": "uvx",
+    "args": [
+      "awslabs.eks-mcp-server@latest"
+    ],
+    "env": [
+      {
+        "name": "AWS_PROFILE",
+        "label": "AWS profile",
+        "secret": false,
+        "required": false,
+        "help": "Name of a profile in ~/.aws/config."
+      },
+      {
+        "name": "AWS_REGION",
+        "label": "AWS region",
+        "secret": false,
+        "required": false,
+        "help": "For example us-east-1."
+      }
+    ],
+    "notes": "Uses your local AWS credentials. Write tools need --allow-write in the args (see the docs)."
+  },
+  {
+    "id": "aws-cloudwatch",
+    "name": "Amazon CloudWatch",
+    "vendor": "AWS Labs",
+    "category": "Cloud",
+    "description": "Official AWS Labs server for CloudWatch metrics, logs and alarms.",
+    "docs_url": "https://github.com/awslabs/mcp/tree/main/src/cloudwatch-mcp-server",
+    "transport": "stdio",
+    "write_capable": false,
+    "auth": "env",
+    "official": true,
+    "command": "uvx",
+    "args": [
+      "awslabs.cloudwatch-mcp-server@latest"
+    ],
+    "env": [
+      {
+        "name": "AWS_PROFILE",
+        "label": "AWS profile",
+        "secret": false,
+        "required": false,
+        "help": "Name of a profile in ~/.aws/config."
+      },
+      {
+        "name": "AWS_REGION",
+        "label": "AWS region",
+        "secret": false,
+        "required": false,
+        "help": "For example us-east-1."
+      }
+    ],
+    "notes": "Uses your local AWS credentials."
+  },
+  {
+    "id": "kubernetes",
+    "name": "Kubernetes",
+    "vendor": "Red Hat / containers (community)",
+    "category": "Cloud",
+    "description": "Kubernetes and OpenShift server that talks to the API directly, using your kubeconfig.",
+    "docs_url": "https://github.com/containers/kubernetes-mcp-server",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "none",
+    "official": false,
+    "command": "npx",
+    "args": [
+      "-y",
+      "kubernetes-mcp-server@latest"
+    ],
+    "notes": "Uses your current kubeconfig context. See the docs for the read-only flag."
+  },
+  {
+    "id": "docker",
+    "name": "Docker MCP Gateway",
+    "vendor": "Docker",
+    "category": "Cloud",
+    "description": "Docker's gateway that runs the MCP servers you enable in Docker Desktop's MCP Toolkit.",
+    "docs_url": "https://docs.docker.com/ai/mcp-catalog-and-toolkit/get-started/",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "none",
+    "official": true,
+    "command": "docker",
+    "args": [
+      "mcp",
+      "gateway",
+      "run"
+    ],
+    "notes": "Needs Docker Desktop with the MCP Toolkit."
+  },
+  {
+    "id": "terraform",
+    "name": "Terraform",
+    "vendor": "HashiCorp",
+    "category": "Cloud",
+    "description": "Official Terraform server: registry docs, providers, modules and HCP Terraform workspaces (Docker).",
+    "docs_url": "https://github.com/hashicorp/terraform-mcp-server",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "env",
+    "official": true,
+    "command": "docker",
+    "args": [
+      "run",
+      "-i",
+      "--rm",
+      "-e",
+      "TFE_TOKEN",
+      "-e",
+      "TFE_ADDRESS",
+      "hashicorp/terraform-mcp-server"
+    ],
+    "env": [
+      {
+        "name": "TFE_TOKEN",
+        "label": "HCP Terraform / TFE token",
+        "secret": true,
+        "required": false,
+        "help": "Optional: only for workspace and run tools."
+      },
+      {
+        "name": "TFE_ADDRESS",
+        "label": "TFE address",
+        "secret": false,
+        "required": false,
+        "help": "For example https://app.terraform.io",
+        "default": "https://app.terraform.io"
+      }
+    ]
+  },
+  {
+    "id": "vercel",
+    "name": "Vercel",
+    "vendor": "Vercel",
+    "category": "Cloud",
+    "description": "Official Vercel server: docs, projects, deployments, analytics.",
+    "docs_url": "https://vercel.com/docs/agent-resources/vercel-mcp",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "oauth",
+    "official": true,
+    "url": "https://mcp.vercel.com",
+    "oauth_only": true,
+    "notes": "OAuth: configure in the AI CLI (Jade cannot sign in for you)."
+  },
+  {
+    "id": "neon",
+    "name": "Neon",
+    "vendor": "Neon",
+    "category": "Database",
+    "description": "Official Neon server: projects, branches, SQL and migrations.",
+    "docs_url": "https://neon.com/docs/ai/neon-mcp-server",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "header",
+    "official": true,
+    "url": "https://mcp.neon.tech/mcp",
+    "env": [
+      {
+        "name": "NEON_API_KEY",
+        "label": "Neon API key",
+        "secret": true,
+        "required": true,
+        "help": "From the Neon console (Account settings > API keys).",
+        "as_env": false
+      }
+    ],
+    "headers": [
+      {
+        "name": "Authorization",
+        "value_template": "Bearer ${NEON_API_KEY}"
+      }
+    ],
+    "notes": "OAuth is the default in AI CLIs; this entry uses an API key."
+  },
+  {
+    "id": "firebase",
+    "name": "Firebase",
+    "vendor": "Google Firebase",
+    "category": "Cloud",
+    "description": "Official Firebase server inside firebase-tools: projects, Firestore, auth, functions.",
+    "docs_url": "https://firebase.google.com/docs/ai-assistance/mcp-server",
+    "transport": "stdio",
+    "write_capable": true,
+    "auth": "none",
+    "official": true,
+    "command": "npx",
+    "args": [
+      "-y",
+      "firebase-tools@latest",
+      "mcp"
+    ],
+    "notes": "Uses your firebase-tools login."
+  },
+  {
+    "id": "huggingface",
+    "name": "Hugging Face",
+    "vendor": "Hugging Face",
+    "category": "AI",
+    "description": "Official Hugging Face server: search models, datasets, Spaces and papers.",
+    "docs_url": "https://huggingface.co/docs/hub/en/hf-mcp-server",
+    "transport": "http",
+    "write_capable": false,
+    "auth": "none",
+    "official": true,
+    "url": "https://huggingface.co/mcp",
+    "notes": "Sign-in options are on the docs page; configure them in the AI CLI if you need your own account."
+  },
+  {
+    "id": "google-gmail",
+    "name": "Gmail",
+    "vendor": "Google",
+    "category": "Google Workspace",
+    "description": "Official Google Workspace remote server for Gmail.",
+    "docs_url": "https://developers.google.com/workspace/guides/configure-mcp-servers",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "oauth",
+    "official": true,
+    "url": "https://gmailmcp.googleapis.com/mcp/v1",
+    "oauth_only": true,
+    "notes": "Needs an OAuth client in your Google Cloud project (see the docs). OAuth: configure in the AI CLI (Jade cannot sign in for you)."
+  },
+  {
+    "id": "google-drive",
+    "name": "Google Drive",
+    "vendor": "Google",
+    "category": "Google Workspace",
+    "description": "Official Google Workspace remote server for Google Drive.",
+    "docs_url": "https://developers.google.com/workspace/guides/configure-mcp-servers",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "oauth",
+    "official": true,
+    "url": "https://drivemcp.googleapis.com/mcp/v1",
+    "oauth_only": true,
+    "notes": "Needs an OAuth client in your Google Cloud project (see the docs). OAuth: configure in the AI CLI (Jade cannot sign in for you)."
+  },
+  {
+    "id": "google-calendar",
+    "name": "Google Calendar",
+    "vendor": "Google",
+    "category": "Google Workspace",
+    "description": "Official Google Workspace remote server for Google Calendar.",
+    "docs_url": "https://developers.google.com/workspace/guides/configure-mcp-servers",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "oauth",
+    "official": true,
+    "url": "https://calendarmcp.googleapis.com/mcp/v1",
+    "oauth_only": true,
+    "notes": "Needs an OAuth client in your Google Cloud project (see the docs). OAuth: configure in the AI CLI (Jade cannot sign in for you)."
+  },
+  {
+    "id": "google-docs",
+    "name": "Google Docs",
+    "vendor": "Google",
+    "category": "Google Workspace",
+    "description": "Official Google Workspace remote server for Google Docs.",
+    "docs_url": "https://developers.google.com/workspace/guides/configure-mcp-servers",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "oauth",
+    "official": true,
+    "url": "https://docsmcp.googleapis.com/mcp/v1",
+    "oauth_only": true,
+    "notes": "Needs an OAuth client in your Google Cloud project (see the docs). OAuth: configure in the AI CLI (Jade cannot sign in for you)."
+  },
+  {
+    "id": "google-sheets",
+    "name": "Google Sheets",
+    "vendor": "Google",
+    "category": "Google Workspace",
+    "description": "Official Google Workspace remote server for Google Sheets.",
+    "docs_url": "https://developers.google.com/workspace/guides/configure-mcp-servers",
+    "transport": "http",
+    "write_capable": true,
+    "auth": "oauth",
+    "official": true,
+    "url": "https://sheetsmcp.googleapis.com/mcp/v1",
+    "oauth_only": true,
+    "notes": "Needs an OAuth client in your Google Cloud project (see the docs). OAuth: configure in the AI CLI (Jade cannot sign in for you)."
+  }
+]

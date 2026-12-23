@@ -116,7 +116,7 @@ class Agent:
         self.messages.append({"role": "user", "content": task})
         self._log("user", task)
         failures: dict[str, int] = {}
-        tools = toolmod.schemas(self.sess.readonly)
+        tools = toolmod.schemas(self.sess.readonly, self.sess)
         try:
             for _ in range(self.max_iterations):
                 if self.cancelled.is_set():

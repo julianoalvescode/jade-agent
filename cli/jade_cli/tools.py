@@ -40,6 +40,8 @@ class Session:
     verdict: list = field(default_factory=list)
     edits: list = field(default_factory=list)  # (path, old_content or None)
     checks: list = field(default_factory=list)  # command results for the gate
+    mcp: object = None  # mcp_tools.McpHub for the API provider
+    yolo: bool = False  # MCP calls skip approval only in yolo
 
     def ask(self, prompt: str) -> str:
         try:
@@ -294,12 +296,34 @@ TOOLS = {
 }
 
 
-def schemas(readonly: bool = False) -> list:
-    return [{"name": n, "description": d, "input_schema": s} for n, (_f, d, s) in TOOLS.items() if not readonly or n in READ_ONLY_TOOLS]
+def schemas(readonly: bool = False, sess: Session | None = None) -> list:
+    out = [{"name": n, "description": d, "input_schema": s} for n, (_f, d, s) in TOOLS.items() if not readonly or n in READ_ONLY_TOOLS]
+    if sess is not None and sess.mcp is not None:
+        out += sess.mcp.schemas(readonly)
+    return out
+
+
+def _mcp_call(sess: Session, name: str, args: dict) -> tuple[str, bool]:
+    """Every MCP call asks first. A write-capable server is asked every time (no "always") unless yolo."""
+    hub = sess.mcp
+    t = hub.tools[name]
+    write = hub.write_capable(name)
+    sess.console.write(sess.console.c("gray", "mcp ") + redact(f"{t['server']}.{t['tool']} {args_json(args)}")[:300])
+    if not sess.yolo and not sess.approve("mcp:" + t["server"], redact(f"call {t['tool']} on {t['server']} {args_json(args)}")[:400], external=write):
+        return "ERROR: user declined the MCP call", True
+    return hub.call(name, args)
 
 
 def execute(sess: Session, name: str, args: dict) -> tuple[str, bool]:
     """Run one tool. Returns (text, is_error). Never raises."""
+    if sess.mcp is not None and sess.mcp.owns(name):
+        if sess.readonly and sess.mcp.write_capable(name):
+            return f"unknown or disabled tool: {name}", True
+        try:
+            text, err = _mcp_call(sess, name, args if isinstance(args, dict) else {})
+            return redact(text), err
+        except Exception as e:
+            return redact(f"ERROR: {type(e).__name__}: {e}"), True
     if name not in TOOLS or (sess.readonly and name not in READ_ONLY_TOOLS):
         return f"unknown or disabled tool: {name}", True
     fn = TOOLS[name][0]
