@@ -54,7 +54,7 @@ test('the renderer never uses innerHTML or eval', () => {
 });
 
 test('sources are clean UTF-8 without BOM or mojibake', () => {
-  const files = ['src/main.js', 'src/preload.js', 'renderer/index.html', 'renderer/app.js', 'renderer/styles.css', 'renderer/markdown.js', 'scripts/prepare-assets.js', 'scripts/make-icons.js', 'scripts/smoke.js'];
+  const files = ['src/main.js', 'src/preload.js', 'renderer/index.html', 'renderer/app.js', 'renderer/styles.css', 'renderer/markdown.js', 'renderer/halftone.js', 'scripts/prepare-assets.js', 'scripts/make-icons.js', 'scripts/smoke.js'];
   for (const f of files) {
     const t = read(f);
     assert.ok(!t.startsWith('\ufeff'), f + ' has a BOM');

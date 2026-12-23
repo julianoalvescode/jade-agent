@@ -77,15 +77,15 @@ npm run dev            # run from source with DevTools
 npm run build:win      # dist\Jade Setup <version>.exe and dist\Jade <version>.exe
 ```
 
-`npm run build:mac` and `npm run build:linux` are configured but not verified. `scripts/prepare-assets.js` copies the bundled fonts (Barlow Condensed, Inter and JetBrains Mono from `@fontsource`, each with its SIL Open Font License file) and draws the icon from `site/jade-avatar.svg`. Electron and electron-builder are pinned exact in `package.json` with the lockfile committed; they are the only npm dependencies in the repository.
+`npm run build:mac` runs only on a Mac and gives `dist/Jade-<version>-arm64.dmg` (Apple Silicon) and `dist/Jade-<version>-x64.dmg` (Intel). The workflow `.github/workflows/desktop-build.yml` builds Windows and macOS on GitHub runners (on PRs that touch `desktop/` or `cli/`, on `desktop-v*` tags, or by hand) and keeps the files as run artifacts for 14 days. The macOS build is unsigned: on first open, right-click Jade.app and choose **Open**, or run `xattr -dr com.apple.quarantine /Applications/Jade.app`. On macOS the engine needs `python3` 3.10+ on the PATH (for example `brew install python`). `npm run build:linux` is configured but not verified. `scripts/prepare-assets.js` copies the bundled fonts (Barlow Condensed, Inter and JetBrains Mono from `@fontsource`, each with its SIL Open Font License file) and draws the icon from `site/jade-avatar.svg`. Electron and electron-builder are pinned exact in `package.json` with the lockfile committed; they are the only npm dependencies in the repository.
 
 **Evidence screenshots.** Any build accepts `--capture-dir=<folder> --tour --tour-root=<project> [--tour-backend=codex] [--tour-quit]`: it drives the real UI (uplinks, two prompts, settings, yolo confirm) and saves PNGs. It sends real prompts to the chosen AI.
 
 ### Release (manual)
 
 1. Bump `VERSION`, `desktop/package.json`, `skills-lock.json`, README and the site footer.
-2. `npm ci && npm test && npm run build:win` on Windows.
-3. Create a GitHub Release and upload `Jade Setup <version>.exe` and `Jade <version>.exe` with their SHA-256 hashes (`Get-FileHash`).
+2. `npm ci && npm test && npm run build:win` on Windows, or run the "Build Jade Desktop" workflow to get both Windows and macOS files.
+3. Create a GitHub Release and upload `Jade Setup <version>.exe`, `Jade <version>.exe` and the two `.dmg` files with their SHA-256 hashes.
 
 ### Signing later
 

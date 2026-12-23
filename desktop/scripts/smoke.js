@@ -27,7 +27,9 @@ child.stderr.on('data', (d) => { out += d; });
 const timer = setTimeout(() => { console.error('smoke: timeout'); child.kill(); }, 180000);
 child.on('exit', (code) => {
   clearTimeout(timer);
-  const want = ['1-uplinks', '3-chat-answer', '5-settings', '6-yolo-confirm'];
+  const want = ['0-empty', '1-uplinks', '3-chat-answer', '5-settings', '6-yolo-confirm'];
+  // SMOKE_KEEP=<folder> keeps a copy of the screenshots for review.
+  if (process.env.SMOKE_KEEP && fs.existsSync(shots)) fs.cpSync(shots, process.env.SMOKE_KEEP, { recursive: true });
   const have = fs.existsSync(shots) ? fs.readdirSync(shots).map((f) => f.replace(/\.png$/, '')) : [];
   const missing = want.filter((w) => !have.includes(w));
   const log = fs.existsSync(env.FAKE_LOG) ? fs.readFileSync(env.FAKE_LOG, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];

@@ -123,6 +123,7 @@
   function clearChat() {
     Array.from(chat.children).forEach((c) => { if (c.id !== 'empty') c.remove(); });
     $('empty').hidden = false;
+    if (window.jadeHalftone) window.jadeHalftone();
     state.answer = null;
     state.phase = null;
     renderStepper();
@@ -403,7 +404,7 @@
       confirmed = true;
     }
     if (!state.session) { state.access = access; renderTop(); return; }
-    try { await call('setAccess', { access, yoloConfirmed: confirmed }); state.access = access; renderTop(); if (access === 'yolo') addStatus('yolo is on: the AI runs tools without approvals or a sandbox.', 'err'); }
+    try { await call('setAccess', { access, yoloConfirmed: confirmed }); state.access = access; renderTop(); if (access === 'yolo') addStatus('yolo is on: the AI runs tools without approvals or a sandbox.', 'warn'); }
     catch (e) { toast(e.message); renderTop(); }
   }
   document.querySelectorAll('.access-btn').forEach((b) => {
@@ -524,6 +525,7 @@
   renderTop();
   renderHistory();
   call('status').then((st) => {
+    if (st.version) $('app-version').textContent = 'v' + st.version;
     if (st.engine === 'ready') afterReady();
     else if (st.engine === 'python-missing') showSetup('Python 3.10+ was not found.');
   }).catch(() => {});

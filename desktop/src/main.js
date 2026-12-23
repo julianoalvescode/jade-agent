@@ -119,7 +119,7 @@ function registerIpc() {
     return r.canceled ? [] : r.filePaths.slice(0, 20);
   });
   handle('jade:pickPython', async () => {
-    const r = await dialog.showOpenDialog(win, { title: 'Choose python.exe', properties: ['openFile'], filters: process.platform === 'win32' ? [{ name: 'Python', extensions: ['exe'] }] : [] });
+    const r = await dialog.showOpenDialog(win, { title: process.platform === 'win32' ? 'Choose python.exe' : 'Choose python3', properties: ['openFile'], filters: process.platform === 'win32' ? [{ name: 'Python', extensions: ['exe'] }] : [] });
     if (r.canceled) return null;
     const s = v.settings({ pythonPath: r.filePaths[0] });
     writeSettings(s);
@@ -208,6 +208,7 @@ async function tour() {
     await shot('1-uplinks');
     await js(`(() => { const b = document.querySelector('#uplinks .uplink[data-name="${TOUR_BACKEND}"]'); b && b.click(); document.getElementById('uplinks-ok').click(); })()`);
     await until("document.getElementById('backend-dot').classList.contains('on')", 60000);
+    await shot('0-empty');
     let done = 0;
     for (const p of TOUR_PROMPTS) {
       await js(`(() => { const i = document.getElementById('composer-input'); i.value = ${JSON.stringify(p)}; document.getElementById('composer').requestSubmit(); })()`);

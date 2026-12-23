@@ -11,7 +11,7 @@
     "dev": "node scripts/prepare-assets.js && electron . --dev",
     "start": "node scripts/prepare-assets.js && electron .",
     "prepare:assets": "node scripts/prepare-assets.js",
-    "test": "node --test test/",
+    "test": "node --test \"test/*.test.js\"",
     "smoke": "node scripts/prepare-assets.js && node scripts/smoke.js",
     "build:win": "node scripts/prepare-assets.js && electron-builder --win nsis portable --x64",
     "build:mac": "node scripts/prepare-assets.js && electron-builder --mac",
@@ -49,7 +49,8 @@
       "shortcutName": "Jade"
     },
     "portable": { "artifactName": "Jade ${version}.exe" },
-    "mac": { "category": "public.app-category.developer-tools", "icon": "build/icon.png", "target": ["dmg"] },
+    "mac": { "category": "public.app-category.developer-tools", "icon": "build/icon.png", "identity": null, "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }] },
+    "dmg": { "artifactName": "Jade-${version}-${arch}.dmg" },
     "linux": { "category": "Development", "icon": "build/icon.png", "target": ["AppImage"], "maintainer": "Jade" },
     "publish": null
   }

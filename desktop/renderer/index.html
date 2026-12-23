@@ -14,7 +14,7 @@
 
   <div class="app" id="app">
     <aside class="side" aria-label="Sidebar">
-      <div class="brand"><p class="wordmark" aria-label="Jade Agent" translate="no"><span>Jade</span><span>Agent</span></p></div>
+      <div class="brand"><p class="wordmark" aria-label="Jade Agent" translate="no"><span>Jade</span><span>Agent</span></p><p class="app-version" id="app-version" aria-label="Version"></p></div>
       <button class="btn btn-primary side-new" id="new-chat" type="button"><span aria-hidden="true">+</span> New chat</button>
       <div class="side-block">
         <p class="side-label" id="project-label">Project</p>
@@ -46,7 +46,10 @@
 
       <section class="chat" id="chat" aria-label="Conversation" aria-live="polite" aria-relevant="additions" tabindex="-1">
         <div class="empty" id="empty">
-          <img src="assets/jade-avatar.svg" alt="" width="120" height="160">
+          <div class="art wide" data-art="avatar-wide" data-cell="6" aria-hidden="true">
+            <canvas></canvas>
+            <img class="art-img" src="assets/jade-avatar.svg" alt="" width="600" height="800">
+          </div>
           <h1>Your AI, Jade&#x2019;s team</h1>
           <p>Pick a project folder and an AI, then ask. Jade runs the team lifecycle and proves every criterion.</p>
         </div>
@@ -123,6 +126,8 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="markdown.js"></script>
+<script src="assets/avatar-data.js"></script>
+<script src="halftone.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
