@@ -152,7 +152,7 @@ simulating approval.
 
 ## Jade CLI
 
-`jade` is a standalone terminal agent (Python stdlib only) that runs Jade's flows with your own API key: memory, OpenSpec, the critical team lifecycle and the quality gate, in a cyberpunk terminal UI.
+`jade` is a standalone terminal agent (Python stdlib only) that runs Jade's flows on top of your existing **Claude Code, Codex or Kiro login (no API key)**, or with an API key: memory, OpenSpec, the critical team lifecycle and the quality gate, in a cyberpunk terminal UI.
 
 ```bash
 scripts/jade doctor        # Windows: scripts\jade.cmd doctor
@@ -161,7 +161,9 @@ scripts/jade run "fix the label on the Position column"
 
 ![Jade CLI](docs/assets/cli-boot.png)
 
-Docs: [docs/cli.md](docs/cli.md) · [ADR](docs/adr/0001-jade-cli.md)
+![Jade CLI bridged to Codex](docs/assets/cli-bridge.png)
+
+Docs: [docs/cli.md](docs/cli.md) · [ADR 0001](docs/adr/0001-jade-cli.md) · [ADR 0002 (backends)](docs/adr/0002-bridge-backends.md)
 
 ## Install in your project
 

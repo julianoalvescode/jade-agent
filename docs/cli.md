@@ -17,7 +17,49 @@ PYTHONPATH=cli python -m jade_cli doctor
 
 Put `scripts/` on your `PATH` (or alias `jade`) to run it from any project. `JADE_PYTHON` picks the interpreter. The installer (`scripts/install.py`) is unchanged: the CLI is optional.
 
-## Keys and providers
+## Backends: use your Claude, Codex or Kiro login (no API key)
+
+`jade` drives the official CLIs you already logged in to, in their headless modes, and keeps its own UI, HUD, phases and flows on top. It never reads their tokens or credential files and never calls private endpoints.
+
+![bridged session](assets/cli-bridge.png)
+
+| Backend | Binary | Headless mode used | Log in with | Session reuse |
+| --- | --- | --- | --- | --- |
+| `claude` | `claude` | `claude -p --output-format stream-json --verbose --include-partial-messages` | `claude auth login` (or `claude`, then `/login`) | `--resume <id>` |
+| `codex` | `codex` | `codex exec --json` | `codex login` | `codex exec resume <id>` |
+| `kiro` | `kiro-cli` | `kiro-cli chat --no-interactive --output-format stream-json` | `kiro-cli login` | `--resume-id <id>` |
+| `gemini` | `gemini` | detected only, not driven yet | | |
+| `api` | none | API key (see below), spends API tokens | | |
+
+- Pick with `--backend claude|codex|kiro|api|auto`, `jade config set backend <name>`, or `/backend <name>` inside a session. The default is `auto`: a logged-in backend wins over an installed one that is not logged in, in the order Claude Code, Codex, Kiro, else `api`. The first interactive run with nothing saved shows a picker and saves your choice.
+- `jade doctor` lists each backend: installed, version, logged in (via the CLI's own status command, no prompt is sent) and the login command when needed.
+- The HUD shows `BACKEND: CODEX (plan)`, tokens when the backend reports them, `plan usage`, plus `≈$ api-equiv` (Claude) or credits (Kiro). Nothing is billed by Jade.
+- Custom binary: `jade config set backends.codex.path <file>`, or `JADE_CODEX_BIN`. Model: `backends.<name>.model` or `/model <id>`. Timeout per turn: `backends.<name>.timeout` (seconds, default 900).
+- `API_KEY` variables are removed from the child environment so your plan login is used, never API billing.
+
+**Access levels** (the backend runs tools itself, so Jade maps to its own permission flags):
+
+| Jade | Claude Code | Codex | Kiro |
+| --- | --- | --- | --- |
+| default | `--permission-mode plan` (read-only) | `-s read-only` | `--trust-tools=fs_read` |
+| `--auto` | `acceptEdits` | `-s workspace-write` | `--trust-tools=fs_read,fs_write` |
+| `--yolo` (red warning) | `bypassPermissions` | `--dangerously-bypass-approvals-and-sandbox` | `--trust-all-tools` |
+
+`jade team` and `/team` are always read-only. Without `--yolo` no dangerous flag is ever passed.
+
+**Which features need which backend**
+
+| Feature | `api` | bridge |
+| --- | --- | --- |
+| Colored diff and y/n approval of each edit | yes | no (the backend's permission mode decides) |
+| `--max-cost` budget | yes | only if the backend reports a cost (Claude); `--max-tokens` when tokens are reported |
+| Prompt caching, price table | yes | handled by the backend |
+| Phase tracker, team critique and verdict panels | via tools | via `JADE-PHASE` / `JADE-CRITIQUE` / `JADE-VERDICT` marker lines |
+| Memory start/finish, history, `gate` | yes | yes |
+| Multi-turn chat | yes | yes (session id) |
+| Backend skills (`~/.claude/skills`, `~/.agents/skills`) | loaded by Jade | seen by the backend itself |
+
+## Keys and providers (`api` backend)
 
 | Provider | Default | Key env vars |
 | --- | --- | --- |

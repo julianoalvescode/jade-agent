@@ -23,6 +23,14 @@ TEAM_TASK = (
 )
 
 
+TEAM_TASK_BRIDGE = (
+    "TEAM CRITIQUE ONLY. Do not edit files or run commands that change anything. Run lifecycle phases 0 to 4: read Context 360, "
+    "intake, functional refinement, technical refinement (read code), design critique. Print JADE-PHASE markers as you go, then one "
+    "JADE-CRITIQUE line with the five core questions answered with evidence, then one JADE-VERDICT line with one row per selected "
+    "role (state NOT RUN for roles that need a build). Task: "
+)
+
+
 # -- history -------------------------------------------------------------
 def history_dir() -> Path:
     return cfgmod.config_dir() / "history"

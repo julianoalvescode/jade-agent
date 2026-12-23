@@ -201,6 +201,11 @@ class Console:
                 self.c("magenta", "mem ") + self.c("green" if state.get("memory") == "on" else "gray", str(state.get("memory", "off"))),
             ]
         )
+        if state.get("backend"):
+            b = " ".join([self.c("magenta", "tok ") + self.c("white", f"{state.get('tokens_in', 0)} in {state.get('tokens_out', 0)} out"),
+                          self.c("magenta", "usage ") + self.c("amber", state.get("usage_text", "plan usage")),
+                          self.c("magenta", "mem ") + self.c("green" if state.get("memory") == "on" else "gray", str(state.get("memory", "off")))])
+            self.write(self.c("magenta", "BACKEND: ", bold=True) + self.c("cyan", state["backend"], bold=True))
         self.write(a)
         self.write(b)
         self.write(self.phase_tracker(state.get("phase")))

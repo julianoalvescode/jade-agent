@@ -7,11 +7,13 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from . import backends as backmod
 from . import config as cfgmod
 from . import flows
 from . import skills as skills_mod
 from . import tools as toolmod
 from .agent import Agent, Budget
+from .bridge import BridgeSession, compact_system
 from .memory_bridge import Memory
 from .providers import ProviderError, make_provider
 from .safety import redact
@@ -20,7 +22,7 @@ from .ui import PHASES, Console
 SLASH_HELP = [
     ("/help", "this list"), ("/model [id]", "show or change the model"), ("/phase [0-7]", "show or set the lifecycle phase"),
     ("/team <task>", "critique only, no edits"), ("/gate", "quality gate matrix of this session"), ("/memory [cmd]", "memory brief|search|list|stats"),
-    ("/cost", "tokens and estimated cost"), ("/diff", "git diff of the project"), ("/undo-last-edit", "revert the last approved edit"),
+    ("/backend [name]", "show or switch backend (claude|codex|kiro|api)"), ("/cost", "tokens and estimated cost"), ("/diff", "git diff of the project"), ("/undo-last-edit", "revert the last approved edit"),
     ("/clear", "forget the conversation (keeps memory)"), ("/exit", "end the session"),
 ]
 
@@ -34,6 +36,8 @@ def _common() -> argparse.ArgumentParser:
     p.add_argument("--max-tokens", dest="max_tokens", type=int, default=s, help="stop after this many tokens (in+out)")
     p.add_argument("--max-cost", dest="max_cost", type=float, default=s, help="stop at this estimated USD cost")
     p.add_argument("--auto", action="store_true", default=s, help="auto-approve file edits (commands and external actions still ask)")
+    p.add_argument("--backend", choices=backmod.CHOICES, default=s, help="claude|codex|kiro use your existing login (no API key); api uses an API key")
+    p.add_argument("--yolo", action="store_true", default=s, help="bridge backends: run tools WITHOUT approval or sandbox (dangerous)")
     p.add_argument("--plain", action="store_true", default=s, help="no colors or animation")
     p.add_argument("--no-anim", dest="no_anim", action="store_true", default=s)
     p.add_argument("--root", default=s, help="project root (default: git root or cwd)")
@@ -100,23 +104,82 @@ class Runtime:
         self.sess = toolmod.Session(self.root, self.cfg, console, self.memory, input_fn, auto=bool(getattr(args, "auto", False)), readonly=readonly)
         self.budget = Budget(getattr(args, "max_tokens", 0) or 0, getattr(args, "max_cost", 0.0) or 0.0)
         self.provider = provider
-        self.agent: Agent | None = None
+        self.agent = None
+        self.backend_name = "api" if provider else None  # an injected provider is always the API path
+        self.requested = getattr(args, "backend", None)
+        self.yolo = bool(getattr(args, "yolo", False))
+        self.input_fn = input_fn
+        self.bridge = None
         self.mem_status = "off"
         self.last_status = "done"
         self.last_text = ""
 
     def hud_state(self) -> dict:
         a = self.agent
-        return {"model": self.cfg["model"], "project": self.root.name, "branch": git_branch(self.root), "phase": self.sess.phase,
-                "tokens_in": a.usage.input_tokens if a else 0, "tokens_out": a.usage.output_tokens if a else 0,
-                "cost": a.cost if a else 0.0, "memory": self.mem_status}
+        st = {"model": self.cfg["model"], "project": self.root.name, "branch": git_branch(self.root), "phase": self.sess.phase,
+              "tokens_in": a.usage.input_tokens if a else 0, "tokens_out": a.usage.output_tokens if a else 0,
+              "cost": a.cost if a else 0.0, "memory": self.mem_status}
+        if isinstance(a, BridgeSession):
+            st["model"] = a.provider.model
+            st["backend"], st["usage_text"] = a.label(), a.usage_text()
+        elif self.bridge:
+            st["backend"], st["usage_text"] = self.bridge.label.upper() + " (starting)", "plan usage"
+        return st
+
+    def pick_backend(self, first_run_ok: bool) -> str:
+        """Config/flag, else auto-detect; on the first interactive run offer the neon picker and save the choice."""
+        want = self.requested or self.cfg.get("backend") or "auto"
+        if want == "auto":
+            infos = backmod.detect(self.cfg, self.root)
+            name = backmod.choose_default(infos)
+            if first_run_ok and not self.cfg.get("backend") and not self.requested and any(i.installed and i.name in backmod.BACKENDS for i in infos):
+                try:
+                    picked = backmod.picker(self.console, infos, self.input_fn)
+                except (EOFError, KeyboardInterrupt):
+                    picked = None
+                if picked:
+                    name = picked
+                    cfgmod.set_value("backend", picked)
+                    self.console.status("ok", f"backend saved: {picked} (change with /backend or `jade config set backend ...`)")
+            return name
+        return want
+
+    def use_backend(self, name: str, interactive: bool = False) -> bool:
+        """Select a bridge backend or the API path. Returns False when it cannot be used."""
+        if name == "api":
+            self.backend_name, self.bridge = "api", None
+            return True
+        if name == "gemini":
+            self.console.status("err", "gemini bridge is not supported yet (headless flags not verified). Use claude, codex, kiro or api.")
+            return False
+        if name not in backmod.BACKENDS:
+            self.console.status("err", f"unknown backend '{name}'")
+            return False
+        b = backmod.make(name, self.cfg, self.root, "yolo" if self.yolo else ("edit" if self.sess.auto else "read"))
+        if not b.locate():
+            self.console.status("err", f"{b.label} is not installed (or not found). Install it, or set backends.{name}.path, or use --backend api.")
+            return False
+        logged, detail = b.login_state()
+        if logged is False:
+            self.console.status("warn", f"{b.label}: not logged in. Log in with: {b.login_cmd}")
+        self.backend_name, self.bridge = name, b
+        return True
 
     def show_hud(self, _state=None) -> None:
         self.console.hud(self.hud_state())
 
-    def ensure_provider(self) -> bool:
+    def ensure_provider(self, interactive: bool = False) -> bool:
         if self.provider:
             return True
+        if self.backend_name is None:
+            self.backend_name = self.pick_backend(interactive)
+        if self.backend_name != "api":
+            if self.use_backend(self.backend_name, interactive):
+                return True
+            if self.requested:
+                return False
+            self.console.status("info", "falling back to the API provider")
+            self.backend_name = "api"
         prov = self.cfg["provider"]
         key, _src = cfgmod.resolve_key(prov)
         if not key:
@@ -139,6 +202,10 @@ class Runtime:
         return out
 
     def build_agent(self, brief: str) -> None:
+        self.brief = brief
+        if self.bridge:
+            self.agent = BridgeSession(self.bridge, self.sess, compact_system(self.root, brief), self.budget, hud=None, yolo=self.yolo)
+            return
         dyn = f"## Session\nProject: {self.root.name}\nBranch: {git_branch(self.root)}\n\n<active_memory>\n{redact(brief)[:3500]}\n</active_memory>"
         system = skills_mod.build_system(self.root, dyn)
         self.agent = Agent(self.provider, self.sess, system, self.budget, int(self.cfg.get("max_iterations", 25)), hud=self.show_hud)
@@ -177,7 +244,7 @@ def cmd_task(args, console, input_fn, provider, readonly: bool) -> int:
     rt.show_hud()
     code = 1
     try:
-        code = run_task(rt, (flows.TEAM_TASK if readonly else "") + task)
+        code = run_task(rt, ((flows.TEAM_TASK_BRIDGE if rt.bridge else flows.TEAM_TASK) if readonly else "") + task)
     except BaseException:
         rt.last_status = "error"
         raise
@@ -196,14 +263,37 @@ def slash(rt: Runtime, line: str) -> bool:
     if cmd == "/help":
         for name, desc in SLASH_HELP:
             con.write(con.c("cyan", f"{name:<18}") + desc)
+    elif cmd == "/backend":
+        infos = backmod.detect(rt.cfg, rt.root, check_login=False)
+        if not rest:
+            con.status("info", f"backend: {rt.backend_name}  |  available: " + ", ".join(f"{i.name}{'' if i.installed else '(missing)'}" for i in infos) + ", api")
+        else:
+            old = (rt.backend_name, rt.bridge, rt.agent)
+            if rt.use_backend(rest):
+                if rest == "api":
+                    if rt.provider is None and not rt.ensure_provider():
+                        rt.backend_name, rt.bridge, rt.agent = old
+                        return True
+                rt.build_agent(getattr(rt, "brief", ""))
+                con.status("ok", f"backend: {rest}. The conversation starts fresh on the new backend.")
+                rt.show_hud()
+            else:
+                rt.backend_name, rt.bridge, rt.agent = old
     elif cmd == "/model":
-        if rest:
+        if rt.bridge and rest:
+            rt.bridge.model = rest
+            if rt.agent:
+                rt.agent.provider.model = rest
+                rt.agent.reset()
+            con.status("info", "backend model " + rest + " (new session)")
+        elif rest:
             rt.cfg["model"] = rest
             if rt.provider:
                 rt.provider.model = rest
             if rt.agent:
                 rt.agent.price = cfgmod.price_for(rt.cfg, rest)
-        con.status("info", "model " + rt.cfg["model"])
+        if not (rt.bridge and rest):
+            con.status("info", "model " + (rt.agent.provider.model if rt.bridge and rt.agent else rt.cfg["model"]))
     elif cmd == "/phase":
         if rest.isdigit() and int(rest) < len(PHASES):
             rt.sess.phase = int(rest)
@@ -215,7 +305,7 @@ def slash(rt: Runtime, line: str) -> bool:
             old = rt.sess.readonly
             rt.sess.readonly = True
             try:
-                res = rt.agent.run(flows.TEAM_TASK + rest)
+                res = rt.agent.run((flows.TEAM_TASK_BRIDGE if rt.bridge else flows.TEAM_TASK) + rest)
                 rt.last_status = res.status
             finally:
                 rt.sess.readonly = old
@@ -227,9 +317,12 @@ def slash(rt: Runtime, line: str) -> bool:
     elif cmd == "/memory":
         sub, *r = (rest or "brief").split()
         con.write(rt.memory.command(sub, *r) if rt.memory.available else "memory not available")
+    elif cmd == "/cost" and isinstance(rt.agent, BridgeSession):
+        a = rt.agent
+        con.write(f"tokens in {a.usage.input_tokens} Â· out {a.usage.output_tokens} Â· {a.usage_text()} (reported by {a.backend.label}; billed to your plan, not by Jade)")
     elif cmd == "/cost":
         a = rt.agent
-        con.write(f"tokens in {a.usage.input_tokens if a else 0} · out {a.usage.output_tokens if a else 0} · cache read {a.usage.cache_read if a else 0} · ~${a.cost if a else 0:.4f} (estimate)")
+        con.write(f"tokens in {a.usage.input_tokens if a else 0} Â· out {a.usage.output_tokens if a else 0} Â· cache read {a.usage.cache_read if a else 0} Â· ~${a.cost if a else 0:.4f} (estimate)")
     elif cmd == "/diff":
         con.write(toolmod.t_git_diff(rt.sess))
     elif cmd == "/undo-last-edit":
@@ -237,6 +330,8 @@ def slash(rt: Runtime, line: str) -> bool:
     elif cmd == "/clear":
         if rt.agent:
             rt.agent.messages.clear()
+            if isinstance(rt.agent, BridgeSession):
+                rt.agent.reset()
         con.status("info", "conversation cleared")
     else:
         con.status("warn", "unknown command; /help")
@@ -245,7 +340,7 @@ def slash(rt: Runtime, line: str) -> bool:
 
 def cmd_interactive(args, console, input_fn, provider) -> int:
     rt = Runtime(args, console, input_fn, provider)
-    if not rt.ensure_provider():
+    if not rt.ensure_provider(interactive=True):
         return 2
     console.boot(__version__, skip=bool(getattr(args, "no_anim", False)))
     brief = rt.start_memory(f"{rt.root.name} session")
@@ -277,6 +372,23 @@ def cmd_interactive(args, console, input_fn, provider) -> int:
     return 0
 
 
+def backend_rows(cfg: dict, root: Path) -> list[dict]:
+    rows = []
+    for i in backmod.detect(cfg, root):
+        if not i.installed:
+            state, ev = ("N/A", "not installed") if i.name == "gemini" else ("N/A", f"not installed; login: {i.login_cmd}")
+        elif i.name == "gemini":
+            state, ev = "N/A", i.detail
+        elif i.logged_in:
+            state, ev = "PASS", f"{i.version}; logged in ({i.detail})" if i.detail else f"{i.version}; logged in"
+        elif i.logged_in is False:
+            state, ev = "BLOCKED", f"{i.version}; not logged in; run: {i.login_cmd}"
+        else:
+            state, ev = "NOT RUN", f"{i.version}; login not checkable ({i.detail})"
+        rows.append({"check": f"backend:{i.name}", "role": f"backend:{i.name}", "question": "", "verdict": state, "evidence": ev, "state": state})
+    return rows
+
+
 def cmd_doctor(args, console) -> int:
     root = find_root(getattr(args, "root", None))
     cfg = cfgmod.load()
@@ -284,6 +396,7 @@ def cmd_doctor(args, console) -> int:
         if getattr(args, k, None):
             cfg[k] = getattr(args, k)
     rows = flows.doctor_checks(root, cfg)
+    rows += backend_rows(cfg, root)
     console.table("JADE DOCTOR", ["check", "evidence", "state"], rows, "cyan", ("state",))
     return 1 if any(r["state"] == "FAIL" for r in rows) else 0
 

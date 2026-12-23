@@ -13,7 +13,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "cli"))
 
-from jade_cli import app, config, flows, safety, skills, tools, ui  # noqa: E402
+from jade_cli import app, backends, config, flows, safety, skills, tools, ui  # noqa: E402
 from jade_cli.agent import Agent, Budget  # noqa: E402
 from jade_cli.memory_bridge import Memory  # noqa: E402
 from jade_cli.providers import ProviderError, make_provider  # noqa: E402
@@ -97,6 +97,9 @@ class Base(unittest.TestCase):
         sleep = mock.patch.object(pbase, "_sleep", lambda s: None)
         sleep.start()
         self.addCleanup(sleep.stop)
+        det = mock.patch.object(backends, "detect", lambda cfg, root, check_login=True: [])  # never touch real CLIs
+        det.start()
+        self.addCleanup(det.stop)
         self.out = io.StringIO()
         self.con = ui.Console(out=self.out, plain=True)
 
@@ -491,7 +494,7 @@ class CommandTests(Base):
         for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "JADE_API_KEY"):
             os.environ.pop(k, None)
         with mock.patch.object(sys.stdin, "isatty", return_value=False):
-            code, out = self.run_cli("run", "--plain", "hello")
+            code, out = self.run_cli("run", "--plain", "--backend", "api", "hello")
         self.assertEqual(code, 2)
         self.assertIn("no API key", out)
 
