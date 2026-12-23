@@ -249,3 +249,13 @@ code { font-family: var(--font-mono); font-size: 0.875em; color: var(--text); ba
   .uplink .u-note { grid-column: 1 / -1; }
   .critique dl { grid-template-columns: 1fr; gap: 0 16px; }
 }
+
+/* Top bar fits on one line: the side-panel toggle sits right before the shell's Ctrl K and bell group.
+   Less important chips hide first when the chat column gets narrow (for example with the side panel open). */
+.top { flex-wrap: nowrap; container-type: inline-size; min-width: 0; overflow: hidden; }
+.top > * { flex-shrink: 0; }
+.top .meta { white-space: nowrap; }
+.top .sx-top-right { margin-left: 0; }
+@container (max-width: 1100px) { #usage-meta { display: none; } }
+@container (max-width: 880px) { #memory-meta, #model-meta { display: none; } }
+@container (max-width: 640px) { .top .sx-kbd { display: none; } }
