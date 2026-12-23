@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800" role="img" aria-labelledby="t">
+  <title id="t">Jade: a hooded silver synthetic figure with glowing red eyes</title>
+  <defs>
+    <linearGradient id="hood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f4f6f8"/>
+      <stop offset=".55" stop-color="#b9bfc7"/>
+      <stop offset="1" stop-color="#5d636c"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e3e7eb"/>
+      <stop offset=".6" stop-color="#a7adb5"/>
+      <stop offset="1" stop-color="#4a4f57"/>
+    </linearGradient>
+    <linearGradient id="shirt" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6f757e"/>
+      <stop offset=".5" stop-color="#a9afb7"/>
+      <stop offset="1" stop-color="#5a6068"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ff6a3d"/>
+      <stop offset=".45" stop-color="#ff2a14" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#ff2a14" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Shoulders and shirt -->
+  <path d="M40 800C52 650 150 575 300 575s248 75 260 225z" fill="url(#shirt)" stroke="#0b0c10" stroke-width="8"/>
+  <path d="M300 585 232 600l40 92z" fill="#f1f3f5" stroke="#0b0c10" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M300 585l68 15-40 92z" fill="#e1e4e8" stroke="#0b0c10" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M300 640v160" stroke="#0b0c10" stroke-width="5"/>
+  <path d="M385 600 250 800h36l125-185z" fill="#8a7a62" stroke="#0b0c10" stroke-width="5"/>
+
+  <!-- Hood -->
+  <path d="M300 48C140 48 82 190 92 338c8 116 50 196 118 252h180c68-56 110-136 118-252C518 190 460 48 300 48z" fill="url(#hood)" stroke="#0b0c10" stroke-width="9"/>
+  <path d="M300 54c-6 60 6 110 2 160" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+  <path d="M150 150c-40 70-46 170-20 260" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity=".8"/>
+  <path d="M470 180c22 80 18 170-12 240" fill="none" stroke="#2a2d33" stroke-width="10" stroke-linecap="round" opacity=".7"/>
+
+  <!-- Hood opening -->
+  <path d="M300 118c-104 0-148 102-138 206 8 92 54 162 138 186 84-24 130-94 138-186 10-104-34-206-138-206z" fill="#101116" stroke="#0b0c10" stroke-width="6"/>
+
+  <!-- Face -->
+  <path d="M300 170c-66 0-98 70-92 150 6 78 42 132 92 144 50-12 86-66 92-144 6-80-26-150-92-150z" fill="url(#face)" stroke="#0b0c10" stroke-width="6"/>
+  <path d="M212 300c4 70 32 120 70 150-26-44-34-96-30-150z" fill="#1a1c22" opacity=".85"/>
+  <path d="M300 176c-20 30-24 70-8 110" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+
+  <!-- Brow shadow -->
+  <path d="M224 278c26-10 52-10 70 0-22 4-46 6-70 0z" fill="#0b0c10"/>
+  <path d="M376 278c-26-10-52-10-70 0 22 4 46 6 70 0z" fill="#0b0c10"/>
+
+  <!-- Eyes -->
+  <ellipse cx="262" cy="300" rx="44" ry="26" fill="url(#glow)"/>
+  <ellipse cx="338" cy="300" rx="44" ry="26" fill="url(#glow)"/>
+  <path d="M236 296l50 2-6 13-44-4z" fill="#ff3a1e" stroke="#0b0c10" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M364 296l-50 2 6 13 44-4z" fill="#ff3a1e" stroke="#0b0c10" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M248 301h26" stroke="#ffd3c2" stroke-width="3" stroke-linecap="round"/>
+  <path d="M352 301h-26" stroke="#ffd3c2" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Nose and mouth -->
+  <path d="M300 318l-12 46 14 4" fill="none" stroke="#0b0c10" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M266 404c22 8 46 8 68 0-18 18-50 18-68 0z" fill="#1a1c22"/>
+  <path d="M276 400c16-6 32-6 48 0" fill="none" stroke="#0b0c10" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Panel seams -->
+  <path d="M236 232l30 18M364 232l-30 18" stroke="#3a3e46" stroke-width="3" stroke-linecap="round"/>
+  <path d="M300 430v28" stroke="#3a3e46" stroke-width="3" stroke-linecap="round"/>
+</svg>
