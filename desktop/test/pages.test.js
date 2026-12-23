@@ -54,3 +54,31 @@ test('the pages feature files are wired, safe and brand clean', () => {
   for (const t of [js, css]) assert.ok(!/kiro ?crew|\bcrew\b/i.test(t), 'no Kiro Crew strings');
   assert.ok(!/https?:\/\/(?!github\.com\/julianoalvescode\/jade-agent)/.test(js.replace(/\/\/.*$/gm, '')), 'only the repo link is hard-coded');
 });
+
+test('setAgents takes single or parallel with a max of 2 to 4', () => {
+  assert.deepEqual(v.setAgents({ mode: 'parallel', max: 4 }), { mode: 'parallel', max: 4 });
+  assert.deepEqual(v.setAgents({ mode: 'single' }), { mode: 'single', max: 3 });
+  for (const p of [{ mode: 'many', max: 3 }, { mode: 'parallel', max: 1 }, { mode: 'parallel', max: 5 }, { mode: 'parallel', max: '3' }, { mode: 'parallel', max: 2.5 }, {}, null, 'x']) bad(v.setAgents, p);
+});
+
+test('cancelAgent only takes an agent id like a1 or a12', () => {
+  assert.deepEqual(v.cancelAgent({ agentId: 'a1' }), { agent_id: 'a1' });
+  assert.deepEqual(v.cancelAgent({ agentId: 'a123' }), { agent_id: 'a123' });
+  for (const id of ['', 'a', 'a1234', 'b1', 'a1;rm', '../a1', 'A1', 5, undefined]) bad(v.cancelAgent, { agentId: id });
+  bad(v.cancelAgent, null);
+});
+
+test('startSession passes agents_mode and agents_max only when given', () => {
+  assert.deepEqual(v.startSession({ root: 'C:\\p', agentsMode: 'parallel', agentsMax: 2 }), { root: 'C:\\p', access: 'read', memory: true, agents_mode: 'parallel', agents_max: 2 });
+  assert.equal(v.startSession({ root: 'C:\\p', agentsMode: 'parallel' }).agents_max, 3);
+  assert.ok(!('agents_mode' in v.startSession({ root: 'C:\\p' })));
+  bad(v.startSession, { root: 'C:\\p', agentsMode: 'swarm' });
+  bad(v.startSession, { root: 'C:\\p', agentsMode: 'parallel', agentsMax: 9 });
+});
+
+test('uiSettings accepts the agents defaults and nothing else for them', () => {
+  assert.deepEqual(v.uiSettings({ agentsMode: 'parallel', agentsMax: 4 }), { agentsMode: 'parallel', agentsMax: 4 });
+  bad(v.uiSettings, { agentsMode: 'swarm' });
+  bad(v.uiSettings, { agentsMax: 1 });
+  bad(v.uiSettings, { agentsMax: '3' });
+});

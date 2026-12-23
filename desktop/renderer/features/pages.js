@@ -15,7 +15,7 @@
   const REPO = 'https://github.com/julianoalvescode/jade-agent';
   const PAGES = ['chat', 'memory', 'skills', 'settings'];
   const NICE = { claude: 'Claude Code', codex: 'Codex', kiro: 'Kiro', api: 'API key', auto: 'Ask me every time' };
-  const DEFAULT_PREFS = { fontSize: 'm', density: 'comfortable', reduceMotion: false, rememberChoice: false, defaultAccess: 'read' };
+  const DEFAULT_PREFS = { fontSize: 'm', density: 'comfortable', reduceMotion: false, rememberChoice: false, defaultAccess: 'read', agentsMode: 'single', agentsMax: 3 };
 
   let prefs = { ...DEFAULT_PREFS };
   let current = 'chat';
@@ -438,7 +438,7 @@
     const before = { ...prefs };
     prefs = { ...prefs, ...patch };
     applyPrefs();
-    try { prefs = { ...DEFAULT_PREFS, ...(await call('settingsSet', patch)) }; applyPrefs(); }
+    try { prefs = { ...DEFAULT_PREFS, ...(await call('settingsSet', patch)) }; applyPrefs(); if (J.agents && ('agentsMode' in patch || 'agentsMax' in patch)) J.agents.setDefault(prefs.agentsMode, prefs.agentsMax); }
     catch (e) { prefs = before; applyPrefs(); toast(e.message); }
   }
 
@@ -452,6 +452,10 @@
     p.appendChild(row('Remember my choice', 'Tick \u201cRemember this choice\u201d by default in the AI picker.', check('On', prefs.rememberChoice, (v) => savePrefs({ rememberChoice: v }))));
     p.appendChild(row('Default permission mode', 'Mode a new chat starts in. yolo is never a default; it always asks for confirmation.',
       seg('Default permission mode', [['read', 'plan', 'Read and plan only'], ['edit', 'auto', 'May edit files in the project']], prefs.defaultAccess, (v) => savePrefs({ defaultAccess: v }))));
+    p.appendChild(row('Agents', 'How a new chat starts. Single: one agent does everything. Parallel: Jade splits the task and runs sub-agents at the same time.',
+      seg('Agents', [['single', 'single', 'One agent'], ['parallel', 'parallel', 'Sub-agents at the same time']], prefs.agentsMode, (v) => savePrefs({ agentsMode: v }))));
+    p.appendChild(row('Parallel agents at most', 'The most sub-agents that run at once in parallel mode.',
+      seg('Maximum parallel agents', [['2', '2'], ['3', '3'], ['4', '4']], String(prefs.agentsMax), (v) => savePrefs({ agentsMax: Number(v) }))));
     p.appendChild(row('Language', 'The interface is in English.', el('p', 'set-static', 'English')));
   }
 
@@ -578,6 +582,7 @@
     call('settingsGet').then((s) => {
       prefs = { ...DEFAULT_PREFS, ...s };
       applyPrefs();
+      if (J.agents) J.agents.setDefault(prefs.agentsMode, prefs.agentsMax);
       const st = appState();
       if (prefs.defaultAccess === 'edit' && st.access === 'read' && !st.session) {
         const b = document.querySelector('.access-btn[data-access="edit"]');

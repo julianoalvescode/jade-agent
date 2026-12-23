@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="features/panel.css">
   <link rel="stylesheet" href="features/pages.css">
   <link rel="stylesheet" href="features/thinking.css">
+  <link rel="stylesheet" href="features/agents.css">
 </head>
 <body>
   <a class="skip" href="#composer-input">Skip to the message box</a>
@@ -47,6 +48,17 @@
           <button type="button" role="radio" class="access-btn" data-access="read" aria-checked="true" title="Read and plan only">plan</button>
           <button type="button" role="radio" class="access-btn" data-access="edit" aria-checked="false" title="May edit files in the project">auto</button>
           <button type="button" role="radio" class="access-btn access-yolo" data-access="yolo" aria-checked="false" title="No approvals and no sandbox">yolo</button>
+        </div>
+        <div class="agents-switch" id="agents-switch">
+          <div class="ag-seg" role="radiogroup" aria-label="Agents">
+            <button type="button" role="radio" class="ag-btn" data-agents-mode="single" aria-checked="true" title="One agent does everything">single</button>
+            <button type="button" role="radio" class="ag-btn" data-agents-mode="parallel" aria-checked="false" title="Jade splits the task and runs sub-agents at the same time (Alt+Shift+A)">parallel</button>
+          </div>
+          <div class="ag-seg ag-max" id="agents-max" role="radiogroup" aria-label="Maximum parallel agents" hidden>
+            <button type="button" role="radio" class="ag-btn" data-agents-max="2" aria-checked="false">2</button>
+            <button type="button" role="radio" class="ag-btn" data-agents-max="3" aria-checked="true">3</button>
+            <button type="button" role="radio" class="ag-btn" data-agents-max="4" aria-checked="false">4</button>
+          </div>
         </div>
         <span class="meta" id="usage-meta" title="Usage reported by the AI"><span class="meta-label">tok</span> <span id="usage-text">0 in &#xb7; 0 out</span></span>
         <span class="meta" id="memory-meta" title="Project memory"><span class="meta-label">mem</span> <span id="memory-state">off</span></span>
@@ -134,5 +146,6 @@
   <script src="features/panel.js"></script>
   <script src="features/pages.js"></script>
   <script src="features/thinking.js"></script>
+  <script src="features/agents.js"></script>
 </body>
 </html>

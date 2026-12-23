@@ -141,6 +141,8 @@ function registerIpc() {
   handle('jade:approve', async (p) => call('approve', v.approve(p)));
   handle('jade:cancel', async () => call('cancel', {}));
   handle('jade:setBackend', async (p) => call('set_backend', v.backend(p), 120000));
+  handle('jade:setAgents', async (p) => call('set_agents', v.setAgents(p)));
+  handle('jade:cancelAgent', async (p) => call('cancel_agent', v.cancelAgent(p)));
   handle('jade:setAccess', async (p) => call('set_access', v.access(p)));
   handle('jade:rememberBackend', async (p) => call('remember_backend', v.remember(p)));
   handle('jade:pickFolder', async () => {
@@ -290,6 +292,44 @@ async function tourPages(js, until, shot) {
   await js("window.jadeApp.closePage()");
 }
 
+// agents tour: the engine part is built separately, so this feeds the renderer engine-shaped events (like the chat tour above)
+async function tourAgents(js, until, shot, sleep) {
+  const ev = (o) => js('window.jadeApp.handleEvent(' + JSON.stringify(o) + ')');
+  await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+  await ev({ event: 'session', backend: TOUR_BACKEND, access: 'read', model: 'tour-model', memory: 'off', agents_mode: 'parallel', agents_max: 3 });
+  await until("document.querySelector('[data-agents-mode=\"parallel\"]').getAttribute('aria-checked') === 'true' && !document.getElementById('agents-max').hidden", 5000);
+  await shot('agents-switch');
+  await js("(() => { const a = window.jadeApp; a.addUser('Review the desktop app in three parts and fix what is small.', []); a.state.busy = true; a.renderTop(); })()");
+  await ev({ event: 'agents_plan', agents: [
+    { agent_id: 'a1', label: 'Renderer review', task: 'Read desktop/renderer and list UI problems. Read only.', write: false },
+    { agent_id: 'a2', label: 'Main process review', task: 'Read desktop/src and check the IPC validation.', write: false },
+    { agent_id: 'a3', label: 'Fix small issues', task: 'Fix the typos found in desktop/renderer/app.js.', write: true }] });
+  const dir = path.join(TOUR_ROOT || '.', '.jade-worktrees');
+  for (const [id, label] of [['a1', 'Renderer review'], ['a2', 'Main process review'], ['a3', 'Fix small issues']]) await ev({ event: 'agent_start', agent_id: id, label, workdir: path.join(dir, id) });
+  await ev({ event: 'agent_tool', agent_id: 'a1', name: 'read_file', detail: 'desktop/renderer/app.js' });
+  await ev({ event: 'agent_text', agent_id: 'a2', text: '## IPC check\n\nEvery handler validates its payload.\n\n- `send`: text length is capped\n- `approve`: id must be a positive integer\n' });
+  await ev({ event: 'agent_tool', agent_id: 'a2', name: 'grep', detail: "handle('jade:" });
+  await ev({ event: 'agent_tool', agent_id: 'a3', name: 'edit_file', detail: 'desktop/renderer/app.js' });
+  await ev({ event: 'approval_request', approval_id: 9998, agent_id: 'a3', prompt: 'Edit desktop/renderer/app.js? [y]es [n]o', choices: ['y', 'a', 'n'] });
+  await js("document.querySelectorAll('.ag-toggle')[1].click()");
+  await sleep(2600);
+  await js("(() => { const c = document.getElementById('chat'); const k = document.querySelector('.ag-card'); c.scrollTop = k.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop - 16; })()");
+  await shot('agents-running');
+  await ev({ event: 'agent_done', agent_id: 'a1', status: 'done', text: 'Found **two** small UI problems: a missing label and a tight gap.', detail: '', elapsed_ms: 14200, changed_files: [] });
+  await ev({ event: 'agent_done', agent_id: 'a2', status: 'done', text: '## IPC check\n\nEvery handler validates its payload.\n\n- `send`: text length is capped\n- `approve`: id must be a positive integer\n', detail: '', elapsed_ms: 21000, changed_files: [] });
+  await ev({ event: 'agent_done', agent_id: 'a3', status: 'error', text: 'Stopped: the edit was not approved.', detail: 'edit rejected', elapsed_ms: 9100, changed_files: ['desktop/renderer/app.js'] });
+  await ev({ event: 'agents_done', count: 3, ok: 2, failed: 1 });
+  await ev({ event: 'text_delta', text: 'Two of three sub-agents finished. The renderer has two small UI problems; the IPC handlers all validate input. The fix agent stopped because the edit was rejected.' });
+  await ev({ event: 'done', status: 'done', text: '', detail: '' });
+  await js("document.getElementById('panel-toggle').click()");
+  await js("document.getElementById('panel-tab-agents').click()");
+  await until("document.querySelectorAll('#panel .pa-item').length === 3", 5000);
+  await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+  await shot('agents-done');
+  await js("document.getElementById('panel-toggle').click()");
+  await ev({ event: 'session', backend: TOUR_BACKEND, access: 'read', model: 'tour-model', memory: 'off', agents_mode: 'single', agents_max: 3 });
+}
+
 async function tour() {
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -384,6 +424,7 @@ async function tour() {
     await js("Array.from(document.querySelectorAll('.msg-jade')).pop().querySelector('.msg-actions').style.opacity = '1'");
     await shot('chat-3-options');
     await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+    await tourAgents(js, until, shot, sleep);
     await tourPages(js, until, shot);
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
