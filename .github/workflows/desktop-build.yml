@@ -72,9 +72,10 @@ jobs:
             script: build:win
             files: |
               desktop/dist/*.exe
-          # macos-14 (Apple Silicon) builds both the arm64 and x64 dmg. macos-latest
-          # sometimes never got a runner and the job was cancelled after 15 minutes.
-          - os: macos-14
+          # One Apple Silicon runner builds both the arm64 and x64 dmg. macos-14 is not
+          # available to this repository ("configuration is not supported"). The PR jobs
+          # cancelled after 15 minutes never got a runner (no steps ran): queue time, not a hang.
+          - os: macos-latest
             name: macOS
             script: build:mac
             files: |

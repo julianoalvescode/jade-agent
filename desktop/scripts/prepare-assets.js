@@ -50,7 +50,7 @@ if (!fs.existsSync(path.join(BUILD, 'icon.ico')) || !fs.existsSync(path.join(BUI
   const electron = require('electron'); // path to the binary when required from Node
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE; // set by some parent tools; Electron would then start as plain Node
-  const r = spawnSync(electron, [path.join(__dirname, 'make-icons.js')], { stdio: 'inherit', env });
+  const r = spawnSync(electron, [path.join(__dirname, 'make-icons.js'), ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], { stdio: 'inherit', env });
   if (r.status !== 0) { console.error('icon generation failed'); process.exit(1); }
 }
 console.log('assets ready');
