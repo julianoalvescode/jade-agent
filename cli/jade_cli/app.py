@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from . import __version__
@@ -37,6 +39,8 @@ def _common() -> argparse.ArgumentParser:
     p.add_argument("--max-cost", dest="max_cost", type=float, default=s, help="stop at this estimated USD cost")
     p.add_argument("--auto", action="store_true", default=s, help="auto-approve file edits (commands and external actions still ask)")
     p.add_argument("--backend", choices=backmod.CHOICES, default=s, help="claude|codex|kiro use your existing login (no API key); api uses an API key")
+    p.add_argument("--no-picker", dest="no_picker", action="store_true", default=s, help="do not ask which AI to use at startup")
+    p.add_argument("--title", default=s, help="title for the memory handoff and history (default: the first task line)")
     p.add_argument("--yolo", action="store_true", default=s, help="bridge backends: run tools WITHOUT approval or sandbox (dangerous)")
     p.add_argument("--plain", action="store_true", default=s, help="no colors or animation")
     p.add_argument("--no-anim", dest="no_anim", action="store_true", default=s)
@@ -68,6 +72,24 @@ def build_parser() -> argparse.ArgumentParser:
     h = sub.add_parser("history", parents=[com], help="local transcripts (secrets redacted)")
     h.add_argument("index", nargs="?", type=int, default=None)
     return ap
+
+
+def is_tty() -> bool:
+    """True when both stdin and stdout are terminals. Patched in tests."""
+    try:
+        return bool(sys.stdin.isatty() and sys.stdout.isatty())
+    except (AttributeError, ValueError):
+        return False
+
+
+def session_title(task: str | None, explicit: str | None = None) -> str:
+    """--title, else the first non-empty task line, else a dated default. Never a later prompt."""
+    if explicit and explicit.strip():
+        return explicit.strip()[:120]
+    for ln in (task or "").splitlines():
+        if ln.strip():
+            return ln.strip()[:120]
+    return "Jade CLI session " + time.strftime("%Y-%m-%d")
 
 
 def find_root(arg: str | None) -> Path:
@@ -109,6 +131,8 @@ class Runtime:
         self.requested = getattr(args, "backend", None)
         self.yolo = bool(getattr(args, "yolo", False))
         self.input_fn = input_fn
+        self.no_picker = bool(getattr(args, "no_picker", False))
+        self.title = getattr(args, "title", None)
         self.bridge = None
         self.mem_status = "off"
         self.last_status = "done"
@@ -126,23 +150,44 @@ class Runtime:
             st["backend"], st["usage_text"] = self.bridge.label.upper() + " (starting)", "plan usage"
         return st
 
-    def pick_backend(self, first_run_ok: bool) -> str:
-        """Config/flag, else auto-detect; on the first interactive run offer the neon picker and save the choice."""
-        want = self.requested or self.cfg.get("backend") or "auto"
-        if want == "auto":
+    def save_backend(self, name: str) -> None:
+        cfgmod.set_value("backend", name)
+        self.cfg["backend"] = name
+        self.console.status("ok", f"backend saved: {name} (change it with /backend or `jade config set backend <name>`)")
+
+    def pick_backend(self, interactive: bool) -> str:
+        """--backend, JADE_BACKEND, then (interactive on a terminal) the UPLINKS picker, else config, else auto."""
+        con = self.console
+        env = os.environ.get("JADE_BACKEND", "").strip().lower()
+        if env and env not in backmod.CHOICES:
+            con.status("warn", f"JADE_BACKEND={env[:20]!r} is not one of {', '.join(backmod.CHOICES)}; ignored")
+            env = ""
+        explicit, src = (self.requested, "--backend") if self.requested else (env, "JADE_BACKEND")
+        saved = self.cfg.get("backend") if self.cfg.get("backend") in backmod.SLOTS else None
+        infos = None
+        if interactive:
+            if not con.plain:
+                con.write(con.c("magenta", "scanning uplinks", bold=True) + con.c("gray", " ..."))
             infos = backmod.detect(self.cfg, self.root)
-            name = backmod.choose_default(infos)
-            if first_run_ok and not self.cfg.get("backend") and not self.requested and any(i.installed and i.name in backmod.BACKENDS for i in infos):
-                try:
-                    picked = backmod.picker(self.console, infos, self.input_fn)
-                except (EOFError, KeyboardInterrupt):
-                    picked = None
-                if picked:
-                    name = picked
-                    cfgmod.set_value("backend", picked)
-                    self.console.status("ok", f"backend saved: {picked} (change with /backend or `jade config set backend ...`)")
+        if explicit:
+            name = backmod.choose_default(infos or backmod.detect(self.cfg, self.root)) if explicit == "auto" else explicit
+            src = src if explicit != "auto" else src + " auto"
+        elif interactive and not self.no_picker and is_tty():
+            res = backmod.pick(con, infos, self.input_fn, saved)
+            if res:
+                name, remember = res
+                if remember:
+                    self.save_backend(name)
+            else:
+                name = backmod.choose_default(infos)
             return name
-        return want
+        else:
+            name = saved or backmod.choose_default(infos or backmod.detect(self.cfg, self.root))
+            src = "config" if saved else "auto"
+        if infos:
+            con.write(con.c("gray", backmod.summary_line(infos)))
+        con.status("info", f"backend: {name} ({src})")
+        return name
 
     def use_backend(self, name: str, interactive: bool = False) -> bool:
         """Select a bridge backend or the API path. Returns False when it cannot be used."""
@@ -249,7 +294,7 @@ def cmd_task(args, console, input_fn, provider, readonly: bool) -> int:
         rt.last_status = "error"
         raise
     finally:
-        rt.finish(task)
+        rt.finish(session_title(task, rt.title))
     return code
 
 
@@ -264,21 +309,29 @@ def slash(rt: Runtime, line: str) -> bool:
         for name, desc in SLASH_HELP:
             con.write(con.c("cyan", f"{name:<18}") + desc)
     elif cmd == "/backend":
-        infos = backmod.detect(rt.cfg, rt.root, check_login=False)
         if not rest:
-            con.status("info", f"backend: {rt.backend_name}  |  available: " + ", ".join(f"{i.name}{'' if i.installed else '(missing)'}" for i in infos) + ", api")
+            infos = backmod.detect(rt.cfg, rt.root)
+            saved = rt.cfg.get("backend") if rt.cfg.get("backend") in backmod.SLOTS else None
+            res = backmod.pick(con, infos, rt.input_fn, saved)
+            if not res:
+                return True
+            rest, remember = res
+            if remember:
+                rt.save_backend(rest)
+            if rest == rt.backend_name and rt.agent:
+                con.status("info", f"already using {rest}")
+                return True
+        old = (rt.backend_name, rt.bridge, rt.agent)
+        if rt.use_backend(rest):
+            if rest == "api":
+                if rt.provider is None and not rt.ensure_provider():
+                    rt.backend_name, rt.bridge, rt.agent = old
+                    return True
+            rt.build_agent(getattr(rt, "brief", ""))
+            con.status("ok", f"backend: {rest}. The conversation starts fresh on the new backend.")
+            rt.show_hud()
         else:
-            old = (rt.backend_name, rt.bridge, rt.agent)
-            if rt.use_backend(rest):
-                if rest == "api":
-                    if rt.provider is None and not rt.ensure_provider():
-                        rt.backend_name, rt.bridge, rt.agent = old
-                        return True
-                rt.build_agent(getattr(rt, "brief", ""))
-                con.status("ok", f"backend: {rest}. The conversation starts fresh on the new backend.")
-                rt.show_hud()
-            else:
-                rt.backend_name, rt.bridge, rt.agent = old
+            rt.backend_name, rt.bridge, rt.agent = old
     elif cmd == "/model":
         if rt.bridge and rest:
             rt.bridge.model = rest
@@ -319,10 +372,10 @@ def slash(rt: Runtime, line: str) -> bool:
         con.write(rt.memory.command(sub, *r) if rt.memory.available else "memory not available")
     elif cmd == "/cost" and isinstance(rt.agent, BridgeSession):
         a = rt.agent
-        con.write(f"tokens in {a.usage.input_tokens} Â· out {a.usage.output_tokens} Â· {a.usage_text()} (reported by {a.backend.label}; billed to your plan, not by Jade)")
+        con.write(f"tokens in {a.usage.input_tokens} · out {a.usage.output_tokens} · {a.usage_text()} (reported by {a.backend.label}; billed to your plan, not by Jade)")
     elif cmd == "/cost":
         a = rt.agent
-        con.write(f"tokens in {a.usage.input_tokens if a else 0} Â· out {a.usage.output_tokens if a else 0} Â· cache read {a.usage.cache_read if a else 0} Â· ~${a.cost if a else 0:.4f} (estimate)")
+        con.write(f"tokens in {a.usage.input_tokens if a else 0} · out {a.usage.output_tokens if a else 0} · cache read {a.usage.cache_read if a else 0} · ~${a.cost if a else 0:.4f} (estimate)")
     elif cmd == "/diff":
         con.write(toolmod.t_git_diff(rt.sess))
     elif cmd == "/undo-last-edit":
@@ -340,13 +393,13 @@ def slash(rt: Runtime, line: str) -> bool:
 
 def cmd_interactive(args, console, input_fn, provider) -> int:
     rt = Runtime(args, console, input_fn, provider)
+    console.boot(__version__, skip=bool(getattr(args, "no_anim", False)))
     if not rt.ensure_provider(interactive=True):
         return 2
-    console.boot(__version__, skip=bool(getattr(args, "no_anim", False)))
     brief = rt.start_memory(f"{rt.root.name} session")
     rt.build_agent(brief)
     rt.show_hud()
-    title = f"interactive session in {rt.root.name}"
+    first_task = None
     try:
         while True:
             try:
@@ -359,7 +412,7 @@ def cmd_interactive(args, console, input_fn, provider) -> int:
                 if not slash(rt, line):
                     break
                 continue
-            title = line[:80]
+            first_task = first_task or line
             res = rt.agent.run(line)
             rt.last_status = res.status
             rt.show_hud()
@@ -368,14 +421,16 @@ def cmd_interactive(args, console, input_fn, provider) -> int:
         console.status("warn", "interrupted")
         rt.last_status = "interrupted"
     finally:
-        rt.finish(title)
+        rt.finish(session_title(first_task, rt.title))
     return 0
 
 
-def backend_rows(cfg: dict, root: Path) -> list[dict]:
+def backend_rows(cfg: dict, root: Path, infos=None) -> list[dict]:
     rows = []
-    for i in backmod.detect(cfg, root):
-        if not i.installed:
+    for i in infos or backmod.detect(cfg, root):
+        if i.name == "api":
+            state, ev = ("PASS", f"key present ({i.detail})") if i.logged_in else ("N/A", backmod.API_HINT)
+        elif not i.installed:
             state, ev = ("N/A", "not installed") if i.name == "gemini" else ("N/A", f"not installed; login: {i.login_cmd}")
         elif i.name == "gemini":
             state, ev = "N/A", i.detail
@@ -396,8 +451,10 @@ def cmd_doctor(args, console) -> int:
         if getattr(args, k, None):
             cfg[k] = getattr(args, k)
     rows = flows.doctor_checks(root, cfg)
-    rows += backend_rows(cfg, root)
+    infos = backmod.detect(cfg, root)
+    rows += backend_rows(cfg, root, infos)
     console.table("JADE DOCTOR", ["check", "evidence", "state"], rows, "cyan", ("state",))
+    backmod.render_panel(console, infos, backmod.default_pick(infos, cfg.get("backend")))
     return 1 if any(r["state"] == "FAIL" for r in rows) else 0
 
 

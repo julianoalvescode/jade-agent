@@ -11,13 +11,87 @@ data, queues) with a focus on quality, scalability, security, performance and
 UI/UX — with real context from Jira, Confluence, GitHub and Figma, spec-driven by
 OpenSpec, and evidence criterion by criterion.
 
-<sub>Version 2.2.0 · Claude Code · Codex · Cursor · Copilot · Windsurf · Gemini CLI · Cline</sub>
+<sub>Version 2.2.0 · Claude Code · Codex · Cursor · Copilot · Windsurf · Gemini CLI · Cline · Kiro</sub>
 
 **[Documentation site →](https://julianoalvescode.github.io/jade-agent/)**
 
 </div>
 
 ---
+
+## What is Jade
+
+Jade is one engineering playbook delivered two ways:
+
+1. **Skills** that make your AI client (Claude Code, Codex, Cursor, Copilot, Windsurf, Gemini CLI, Cline, Kiro) work like a senior full-stack engineer: investigate first, reuse what exists, follow OpenSpec, and finish with evidence.
+2. **The `jade` CLI**, a terminal app that runs the same flows with its own screen (HUD, phase tracker, team panels). It uses the AI you already log in to, or an API key.
+
+## Quick start
+
+| Which path is for me? | You need | Time |
+| --- | --- | --- |
+| **(a) Install the skills into my AI client** and keep using that client as usual | Python 3.10+, Git, one supported client | 2 min |
+| **(b) Use the `jade` CLI with the AI I already log in to** (Claude Code, Codex or Kiro), no API key | Python 3.10+, Git, that CLI logged in | 3 min |
+| **(c) Use the `jade` CLI with an API key** (Anthropic or OpenAI) | Python 3.10+, Git, `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | 3 min |
+
+Start with the clone (all paths):
+
+```bash
+git clone https://github.com/julianoalvescode/jade-agent.git
+cd jade-agent
+```
+
+**(a) Skills in your client.** Replace `claude-code` with `codex`, `cursor`, `github-copilot`, `windsurf`, `gemini-cli`, `cline` or `universal` (Kiro). Add `--core-only` to skip the community skills and the network.
+
+```powershell
+# Windows PowerShell
+python scripts\install.py claude-code --project C:\path\to\my-project
+```
+
+```bash
+# macOS / Linux / Git Bash / WSL
+bash scripts/install-skills.sh claude-code --project /path/to/my-project
+```
+
+Open the client in that project and ask: `Use the Jade agent. List the Jade skills you can see.` Every client, update, uninstall, OpenSpec, connectors and `jade.project.json`: [docs/install.md](docs/install.md).
+
+**(b) CLI with the AI you already use.** Log in to at least one: `claude auth login`, `codex login` or `kiro-cli login`.
+
+```powershell
+# Windows PowerShell
+.\scripts\jade.cmd doctor     # shows which AIs are online
+.\scripts\jade.cmd            # asks which one to use, then opens the session
+```
+
+```bash
+# macOS / Linux / Git Bash / WSL
+bash scripts/jade doctor
+bash scripts/jade
+```
+
+**(c) CLI with an API key.**
+
+```powershell
+$env:ANTHROPIC_API_KEY = "your-key"        # or OPENAI_API_KEY
+.\scripts\jade.cmd --backend api run "say hello and list the repo root" --max-cost 0.05
+```
+
+```bash
+export ANTHROPIC_API_KEY=your-key          # or OPENAI_API_KEY
+bash scripts/jade --backend api run "say hello and list the repo root" --max-cost 0.05
+```
+
+Everything about the CLI (PATH, picker, logins, permissions, costs, troubleshooting): [docs/cli.md](docs/cli.md).
+
+## Where to read next
+
+| I want to | Read |
+| --- | --- |
+| Install skills in a client, update, uninstall, set up connectors | [docs/install.md](docs/install.md) |
+| Use the `jade` CLI | [docs/cli.md](docs/cli.md) |
+| Connect Jira, Confluence, GitHub, Figma | [docs/connectors.md](docs/connectors.md) |
+| See the site | [julianoalvescode.github.io/jade-agent](https://julianoalvescode.github.io/jade-agent/) |
+| Understand the design | [ADR 0001](docs/adr/0001-jade-cli.md), [ADR 0002](docs/adr/0002-bridge-backends.md) |
 
 ## Why Jade
 
@@ -152,18 +226,13 @@ simulating approval.
 
 ## Jade CLI
 
-`jade` is a standalone terminal agent (Python stdlib only) that runs Jade's flows on top of your existing **Claude Code, Codex or Kiro login (no API key)**, or with an API key: memory, OpenSpec, the critical team lifecycle and the quality gate, in a cyberpunk terminal UI.
+`jade` is a standalone terminal agent (Python stdlib only) that runs Jade's flows on top of your existing **Claude Code, Codex or Kiro login (no API key)**, or with an API key: memory, OpenSpec, the critical team lifecycle and the quality gate, in a cyberpunk terminal UI. Every time you start it, it shows which AIs are connected and lets you choose:
 
-```bash
-scripts/jade doctor        # Windows: scripts\jade.cmd doctor
-scripts/jade run "fix the label on the Position column"
-```
-
-![Jade CLI](docs/assets/cli-boot.png)
+![Jade CLI uplink picker](docs/assets/cli-picker.png)
 
 ![Jade CLI bridged to Codex](docs/assets/cli-bridge.png)
 
-Docs: [docs/cli.md](docs/cli.md) · [ADR 0001](docs/adr/0001-jade-cli.md) · [ADR 0002 (backends)](docs/adr/0002-bridge-backends.md)
+Setup, logins, permissions and troubleshooting: [docs/cli.md](docs/cli.md) · [ADR 0001](docs/adr/0001-jade-cli.md) · [ADR 0002 (backends)](docs/adr/0002-bridge-backends.md)
 
 ## Install in your project
 
@@ -172,15 +241,17 @@ to fetch the manifest commits; Node/npm are not needed to install Jade (only to
 install the OpenSpec CLI).
 
 ```bash
-# full install (own skills + 21 community skills)
+# full install (19 own skills + 21 community skills)
 bash /path/jade-agent/scripts/install-skills.sh claude-code --project /path/my-project
 
-# only the eleven own skills, no network
+# only the 19 own skills, no network
 bash /path/jade-agent/scripts/install-skills.sh claude-code --project /path/my-project --core-only
 
 # update while preserving differing files (backup in .jade/backups/)
 bash /path/jade-agent/scripts/install-skills.sh claude-code --project /path/my-project --replace
 ```
+
+On Windows PowerShell call the installer directly: `python scripts\install.py claude-code --project C:\path\my-project`. Per-client folders, update, uninstall: [docs/install.md](docs/install.md).
 
 The installer does **not** change `CLAUDE.md`, `AGENTS.md`, `.mcp.json` or personal
 configuration: conflicts are reported before writing. It also accepts `codex`,

@@ -297,17 +297,17 @@ class AppTests(BridgeBase):
         os.environ["FAKE_KIND"] = "kiro"
         self.write_cfg()
         infos = [backends.Info("claude", "CLAUDE CODE", False), backends.Info("codex", "CODEX", False), backends.Info("kiro", "KIRO", True, "v", True)]
-        with mock.patch.object(backends, "detect", lambda cfg, root, check_login=True: infos):
-            code, out = self.run_cli("--plain", "--root", str(self.root), inputs=["1", "hi there", "/exit"])
+        with mock.patch.object(backends, "detect", lambda cfg, root, check_login=True: infos), mock.patch.object(app, "is_tty", lambda: True):
+            code, out = self.run_cli("--plain", "--root", str(self.root), inputs=["3", "y", "hi there", "/exit"])
         self.assertEqual(code, 0)
-        self.assertIn("CHOOSE BACKEND", out)
+        self.assertIn("UPLINKS", out)
         self.assertEqual(config.load()["backend"], "kiro")
         self.assertIn("BACKEND: KIRO", out)
 
     def test_slash_backend_switch_and_gemini_refused(self):
         os.environ["FAKE_KIND"] = "claude"
         self.write_cfg(backend="claude")
-        code, out = self.run_cli("--plain", "--root", str(self.root), inputs=["/backend", "/backend gemini", "/backend nope", "/cost", "/exit"])
+        code, out = self.run_cli("--plain", "--root", str(self.root), inputs=["/backend gemini", "/backend nope", "/cost", "/exit"])
         self.assertEqual(code, 0)
         self.assertIn("backend: claude", out)
         self.assertIn("gemini bridge is not supported", out)

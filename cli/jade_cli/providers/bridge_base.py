@@ -136,7 +136,10 @@ class Backend:
     def _cmd(p: str) -> list[str]:
         return [sys.executable, p] if p.lower().endswith(".py") else [p]
 
-    def _probe(self, args: list[str], timeout: int = 20) -> tuple[int, str]:
+    probe_timeout = 20.0
+
+    def _probe(self, args: list[str], timeout: float | None = None) -> tuple[int, str]:
+        timeout = timeout or self.probe_timeout
         cmd = self.locate()
         if not cmd:
             return 127, ""
@@ -144,11 +147,13 @@ class Backend:
             p = subprocess.run([*cmd, *args], capture_output=True, text=True, timeout=timeout, encoding="utf-8",
                                errors="replace", stdin=subprocess.DEVNULL, env=child_env(), cwd=str(self.root))
             return p.returncode, redact((p.stdout or "") + (p.stderr or ""))
-        except (OSError, subprocess.TimeoutExpired):
+        except subprocess.TimeoutExpired:
+            return 124, ""
+        except OSError:
             return 1, ""
 
     def version(self) -> str:
-        code, out = self._probe(["--version"], 15)
+        code, out = self._probe(["--version"])
         return out.strip().splitlines()[0][:60] if code == 0 and out.strip() else ""
 
     def login_state(self) -> tuple[bool | None, str]:  # pragma: no cover - overridden

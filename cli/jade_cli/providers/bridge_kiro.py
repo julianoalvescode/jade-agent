@@ -18,6 +18,8 @@ class KiroBackend(Backend):
         code, out = self._probe(["whoami"])
         if code == 127:
             return None, "not installed"
+        if code == 124:
+            return None, "check timed out"
         low = out.lower()
         if code == 0 and "logged in" in low:
             return True, "logged in"

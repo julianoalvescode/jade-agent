@@ -17,6 +17,8 @@ def out(obj):
     print(json.dumps(obj), flush=True)
 
 
+if os.environ.get("FAKE_SLOW") and ("--version" in argv or argv[:1] == ["whoami"] or argv[:2] in (["auth", "status"], ["login", "status"])):
+    time.sleep(float(os.environ["FAKE_SLOW"]))
 if "--version" in argv:
     print(f"fake-{kind} 1.0.0")
     sys.exit(0)

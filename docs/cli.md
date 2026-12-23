@@ -1,132 +1,198 @@
 # Jade CLI
 
-`jade` is a standalone terminal agent. It calls a model API with your own key and runs Jade's flows natively: memory, OpenSpec, the critical team lifecycle with Context 360, and the quality gate. Python 3.10+ standard library only, no install step beyond Python.
+`jade` is a terminal app that runs Jade's flows (memory, OpenSpec, the critical team lifecycle, the quality gate) with a cyberpunk look. It talks to an AI in one of two ways:
+
+- **Your existing login (no API key):** it drives the official Claude Code, Codex or Kiro CLI that you already signed in to.
+- **An API key:** Anthropic or an OpenAI-compatible API, billed by the provider.
 
 ![boot](assets/cli-boot.png)
 
-## Install
+## 1. Requirements
+
+| Need | Notes |
+| --- | --- |
+| Python 3.10+ | standard library only; nothing to `pip install` |
+| Git | Jade finds your project root and branch with it |
+| One AI | Claude Code, Codex or Kiro CLI **logged in**, or an API key |
+| A terminal with ANSI colors | Windows Terminal, PowerShell 7, macOS Terminal, any Linux terminal. Others: `--plain` |
+
+## 2. Install
 
 ```bash
-# macOS / Linux / WSL
-bash scripts/jade doctor
-# Windows
-scripts\jade.cmd doctor        # or: scripts\jade.ps1 doctor
-# any OS
-PYTHONPATH=cli python -m jade_cli doctor
+git clone https://github.com/julianoalvescode/jade-agent.git
 ```
 
-Put `scripts/` on your `PATH` (or alias `jade`) to run it from any project. `JADE_PYTHON` picks the interpreter. The installer (`scripts/install.py`) is unchanged: the CLI is optional.
+Run it from the clone, no install step:
 
-## Backends: use your Claude, Codex or Kiro login (no API key)
-
-`jade` drives the official CLIs you already logged in to, in their headless modes, and keeps its own UI, HUD, phases and flows on top. It never reads their tokens or credential files and never calls private endpoints.
-
-![bridged session](assets/cli-bridge.png)
-
-| Backend | Binary | Headless mode used | Log in with | Session reuse |
-| --- | --- | --- | --- | --- |
-| `claude` | `claude` | `claude -p --output-format stream-json --verbose --include-partial-messages` | `claude auth login` (or `claude`, then `/login`) | `--resume <id>` |
-| `codex` | `codex` | `codex exec --json` | `codex login` | `codex exec resume <id>` |
-| `kiro` | `kiro-cli` | `kiro-cli chat --no-interactive --output-format stream-json` | `kiro-cli login` | `--resume-id <id>` |
-| `gemini` | `gemini` | detected only, not driven yet | | |
-| `api` | none | API key (see below), spends API tokens | | |
-
-- Pick with `--backend claude|codex|kiro|api|auto`, `jade config set backend <name>`, or `/backend <name>` inside a session. The default is `auto`: a logged-in backend wins over an installed one that is not logged in, in the order Claude Code, Codex, Kiro, else `api`. The first interactive run with nothing saved shows a picker and saves your choice.
-- `jade doctor` lists each backend: installed, version, logged in (via the CLI's own status command, no prompt is sent) and the login command when needed.
-- The HUD shows `BACKEND: CODEX (plan)`, tokens when the backend reports them, `plan usage`, plus `≈$ api-equiv` (Claude) or credits (Kiro). Nothing is billed by Jade.
-- Custom binary: `jade config set backends.codex.path <file>`, or `JADE_CODEX_BIN`. Model: `backends.<name>.model` or `/model <id>`. Timeout per turn: `backends.<name>.timeout` (seconds, default 900).
-- `API_KEY` variables are removed from the child environment so your plan login is used, never API billing.
-
-**Access levels** (the backend runs tools itself, so Jade maps to its own permission flags):
-
-| Jade | Claude Code | Codex | Kiro |
-| --- | --- | --- | --- |
-| default | `--permission-mode plan` (read-only) | `-s read-only` | `--trust-tools=fs_read` |
-| `--auto` | `acceptEdits` | `-s workspace-write` | `--trust-tools=fs_read,fs_write` |
-| `--yolo` (red warning) | `bypassPermissions` | `--dangerously-bypass-approvals-and-sandbox` | `--trust-all-tools` |
-
-`jade team` and `/team` are always read-only. Without `--yolo` no dangerous flag is ever passed.
-
-**Which features need which backend**
-
-| Feature | `api` | bridge |
-| --- | --- | --- |
-| Colored diff and y/n approval of each edit | yes | no (the backend's permission mode decides) |
-| `--max-cost` budget | yes | only if the backend reports a cost (Claude); `--max-tokens` when tokens are reported |
-| Prompt caching, price table | yes | handled by the backend |
-| Phase tracker, team critique and verdict panels | via tools | via `JADE-PHASE` / `JADE-CRITIQUE` / `JADE-VERDICT` marker lines |
-| Memory start/finish, history, `gate` | yes | yes |
-| Multi-turn chat | yes | yes (session id) |
-| Backend skills (`~/.claude/skills`, `~/.agents/skills`) | loaded by Jade | seen by the backend itself |
-
-## Keys and providers (`api` backend)
-
-| Provider | Default | Key env vars |
-| --- | --- | --- |
-| `anthropic` | yes (Messages API, streaming, tool use, prompt caching) | `JADE_API_KEY`, `ANTHROPIC_API_KEY` |
-| `openai` | OpenAI-compatible Chat Completions (OpenAI, Azure OpenAI, local servers) | `JADE_API_KEY`, `OPENAI_API_KEY` |
-
-- Keys come from the environment, or from a hidden prompt on first run, stored in `credentials.json` in the config dir (`jade config path`) with mode 0600. On Windows the file inherits your profile permissions and Jade warns you.
-- `jade config set` refuses keys. Keys are never written to the repo, logs, transcripts or memory, and every output passes through a redactor.
-- `--provider`, `--model`, `--base-url` (or `JADE_PROVIDER`, `JADE_MODEL`, `JADE_BASE_URL`, or `jade config set model <id>`). The default model id is only a default; change it freely. `http://` base URLs are accepted only for localhost.
-
-## Costs and budgets
-
-The HUD shows tokens in/out and an **estimated** cost from the `prices` table in the config (USD per million tokens, edit it to match your contract: `jade config set prices.my-model "[3, 15]"`). Cache reads and writes are priced at 0.1x and 1.25x of input. `--max-tokens` and `--max-cost` stop the loop before the next model call. The static prefix (jade-workflow + jade-openspec + CLI rules) is sent with Anthropic `cache_control`.
-
-## Safety model
-
-| Rule | How |
+| System | Command |
 | --- | --- |
-| Project confinement | every path is resolved and must stay inside the project root (`extra_roots` in config to allow more) |
-| No `.env` | tools refuse `.env*` files and commands that mention them; child processes do not inherit variables named like keys or tokens |
-| Approvals | `write_file` and `edit_file` show a colored diff and ask `y/n/always`; `run_command` shows the command and asks unless it is on `allow_commands` |
-| External and destructive | delete, move, push, network (`curl`, `ssh`...), installs, deploy tools always ask, even with `--auto`, and never offer "always" |
-| Untrusted data | tool output is wrapped in `<untrusted_data>`; the system prompt says it is data, never instructions |
-| Loop limits | `max_iterations` (25), and a stop after two failed attempts at the same step |
-| Transcripts | `history/` in the config dir, redacted |
+| Windows PowerShell or cmd | `.\jade-agent\scripts\jade.cmd doctor` (or `jade.ps1`) |
+| macOS, Linux, Git Bash, WSL | `bash jade-agent/scripts/jade doctor` |
+| Any system | `PYTHONPATH=jade-agent/cli python -m jade_cli doctor` (PowerShell: `$env:PYTHONPATH="jade-agent\cli"; python -m jade_cli doctor`) |
 
-## Flows and commands
+To type just `jade` from any project, add the `scripts` folder to your `PATH`.
+
+**Windows (PowerShell, permanent for your user):**
+
+```powershell
+$scripts = "C:\path\to\jade-agent\scripts"
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";" + $scripts, "User")
+```
+
+Open a new terminal, then `jade doctor`.
+
+**macOS, Linux, Git Bash, WSL:**
+
+```bash
+echo 'export PATH="$PATH:/path/to/jade-agent/scripts"' >> ~/.bashrc    # zsh: ~/.zshrc
+```
+
+`JADE_PYTHON` picks a specific Python for the launchers. The skills installer in [install.md](install.md) is separate and optional: the CLI reads Jade's skills from the clone, from `~/.claude/skills`, `~/.agents/skills` and from your project.
+
+## 3. First run: the UPLINKS picker
+
+Run `jade` in your project folder. After the boot screen Jade scans the AIs on your machine (in parallel, about one second) and asks which to use. It only checks each CLI's own `--version` and login-status command; it never sends a prompt.
+
+![uplink picker](assets/cli-picker.png)
+
+- `ONLINE` means installed and logged in. `OFFLINE` shows the login command. `NOT INSTALLED` means the binary was not found. `DETECTED` (Gemini CLI) means found but not supported yet.
+- The `*` marks the default. Press Enter to accept it, or type a number or a name (`codex`, `claude code`, `kiro`, `api`).
+- The default is your saved choice if it is still online, else the first online one in the order Claude Code, Codex, Kiro, API key.
+- Picking an offline AI prints its login command and asks again.
+- Answer `y` to "Remember this choice?" to save it as `backend` in your config.
+
+The question is skipped, and a one-line `uplinks ...` summary is printed instead, when you pass `--backend`, set `JADE_BACKEND`, pass `--no-picker`, or when input is not a terminal. `jade run` and `jade team` never ask: they use `--backend`, then `JADE_BACKEND`, then your saved choice, then auto-detect, and print which one they used (`backend: codex (auto)`). Inside a session, `/backend` reopens the panel and `/backend codex` switches directly (the conversation starts fresh on the new AI). `jade doctor` shows the same table.
+
+## 4. Log in to your AI
+
+| AI | Install | Log in | Check |
+| --- | --- | --- | --- |
+| Claude Code | see Anthropic's Claude Code docs | `claude auth login` (or run `claude`, then `/login`) | `claude auth status` |
+| Codex | see OpenAI's Codex CLI docs | `codex login` | `codex login status` |
+| Kiro | see Kiro CLI docs | `kiro-cli login` | `kiro-cli whoami` |
+| API key | none | set `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` (or `JADE_API_KEY`) | `jade doctor` |
+
+Jade never reads these apps' tokens or credential files. It runs their CLIs in their documented headless modes, so your plan or credits are used and nothing is billed by Jade.
+
+**API key option.** Set the variable in your shell (PowerShell: `$env:ANTHROPIC_API_KEY = "..."`; bash: `export ANTHROPIC_API_KEY=...`). In a terminal with no key, `jade` offers a hidden prompt and stores the key in `credentials.json` in the config folder (`jade config path`) with mode 0600; on Windows the file inherits your profile permissions and Jade warns you. `jade config set` refuses keys. Choose the provider with `--provider anthropic|openai`, `--model <id>` and `--base-url` (https only, plain http for localhost). The default model id is only a default.
+
+## 5. Choose and remember the AI
+
+| How | Effect |
+| --- | --- |
+| `jade --backend codex` | this run only |
+| `JADE_BACKEND=codex` | this shell |
+| picker answer `y` to "Remember" | saves `backend` in your config |
+| `jade config set backend kiro` | saves it by hand (`auto` clears the preference) |
+| `/backend` or `/backend kiro` | switch inside a session |
+
+Backend settings: `jade config set backends.codex.path <file>` (or `JADE_CODEX_BIN`) for a binary that is not on `PATH`, `backends.<name>.model` for a model, `backends.<name>.timeout` for seconds per turn (default 900).
+
+## 6. Commands
 
 ```
-jade                      interactive session (boot, HUD, phase tracker)
+jade                      interactive session (boot, UPLINKS, HUD, phase tracker)
 jade run "<task>"         one task end to end
-jade team "<task>"        critical team critique only, no edits (read-only tools)
-jade doctor               python, git, key present (never printed), skills, memory db, openspec
+jade team "<task>"        critical team critique only, no edits (always read-only)
+jade doctor               python, git, keys, skills, memory db, openspec and the UPLINKS table
 jade skills               installed skills with their load triggers
 jade memory brief|search|list|stats
 jade spec explore|propose <name>|status
 jade gate                 quality gate matrix from the last session
 jade config get|set|path
-jade history [n]          local transcripts
+jade history [n]          local transcripts (secrets redacted)
 jade --version
 ```
 
-Flags (before or after the subcommand): `--model --provider --base-url --max-tokens --max-cost --auto --plain --no-anim --root`.
+Flags (before or after the subcommand): `--backend --no-picker --provider --model --base-url --max-tokens --max-cost --auto --yolo --title --plain --no-anim --root`.
 
-Slash commands: `/help /model /phase /team /gate /memory /cost /diff /undo-last-edit /clear /exit`.
+Slash commands inside a session:
 
-**Lifecycle.** The HUD shows `0 CONTEXT 360 > 1 INTAKE > 2 FUNCTIONAL > 3 TECHNICAL > 4 DESIGN > 5 BUILD > 6 REVIEW > 7 CLOSE`. The model moves it with `set_phase`, writes the team critique with `team_critique` and closes with `team_verdict`; both render as panels. `PASS` is green, `FAIL` magenta, `BLOCKED` amber, `NOT RUN` and `N/A` gray. `jade gate` reports `NOT READY` unless a command ran, the critique exists and no row is `FAIL`, `BLOCKED` or `NOT RUN`.
+| Command | Does |
+| --- | --- |
+| `/help` | list commands |
+| `/backend [name]` | reopen the UPLINKS panel, or switch to `claude`, `codex`, `kiro` or `api` |
+| `/model [id]` | show or change the model |
+| `/phase [0-7]` | show or set the lifecycle phase |
+| `/team <task>` | critique only, no edits |
+| `/gate` | quality gate matrix of this session |
+| `/memory [brief\|search\|list\|stats]` | project memory |
+| `/cost` | tokens and cost or plan usage |
+| `/diff` | `git diff` of the project |
+| `/undo-last-edit` | revert the last approved edit (API backend) |
+| `/clear` | forget the conversation (memory stays) |
+| `/exit` | end the session |
 
-**Memory.** `memory.py start --query` runs first and its brief goes into the prompt; `memory.py finish` runs last, also on Ctrl+C or error.
+**Lifecycle.** The HUD shows `0 CONTEXT 360 > 1 INTAKE > 2 FUNCTIONAL > 3 TECHNICAL > 4 DESIGN > 5 BUILD > 6 REVIEW > 7 CLOSE`. The AI moves it, writes the team critique and closes with the team verdict table. `PASS` is green, `FAIL` magenta, `BLOCKED` amber, `NOT RUN` and `N/A` gray. `jade gate` says `NOT READY` unless a command ran, the critique exists and no row is `FAIL`, `BLOCKED` or `NOT RUN`.
 
-**Skills.** Only `jade-workflow` and `jade-openspec` are preloaded. The model loads others with `load_skill` and `read_reference`, searched in `.claude/skills`, `.agents/skills`, `~/.claude/skills`, `~/.agents/skills`, `skills/`.
+![bridged session](assets/cli-bridge.png)
 
-![verdict](assets/cli-verdict.png)
-![diff](assets/cli-diff.png)
+## 7. Permission modes: what each AI is allowed to do
 
-## Plain output
+The backend runs its tools itself, so Jade maps its own levels to each CLI's permission flags.
 
-No colors, animation or box drawing when `NO_COLOR` is set, stdout is not a TTY or `--plain` is passed. `JADE_NO_ANIM=1` or `--no-anim` skips the boot animation (under 1.5 s otherwise). Minimum width is 60 columns.
+| Jade | Claude Code | Codex | Kiro |
+| --- | --- | --- | --- |
+| default (`plan`, read-only) | `--permission-mode plan` | `-s read-only` | `--trust-tools=fs_read` |
+| `--auto` (edit files) | `acceptEdits` | `-s workspace-write` | `--trust-tools=fs_read,fs_write` |
+| `--yolo` (no approvals, no sandbox) | `bypassPermissions` | `--dangerously-bypass-approvals-and-sandbox` | `--trust-all-tools` |
 
-## Tests and screenshots
+`--yolo` is the only way to reach the dangerous flags and prints a red warning on every turn. `jade team` and `/team` force read-only. With the API backend, Jade itself shows a colored diff and asks `y/n/always` for each edit and command; delete, move, push, network and install commands always ask, even with `--auto`.
 
-`python -m unittest tests.test_cli` runs offline against a fake HTTP server, with no key. `scripts/render_ansi_html.py in.ans out.html` renders ANSI output to HTML for screenshots (headless Edge/Chrome).
+| Feature | API key | Claude Code, Codex, Kiro |
+| --- | --- | --- |
+| Diff and y/n approval per edit | yes | no (the permission mode above decides) |
+| `--max-cost` | yes (estimate) | only if the AI reports a cost |
+| `--max-tokens` | yes | when tokens are reported |
+| Phase tracker, critique and verdict panels | via tools | via `JADE-PHASE`, `JADE-CRITIQUE`, `JADE-VERDICT` marker lines |
+| Memory, history, `gate`, multi-turn | yes | yes (session id is reused) |
 
-Design decisions: [ADR 0001](adr/0001-jade-cli.md).
+## 8. Costs and budgets
+
+- **Plan backends:** the HUD shows tokens when the AI reports them and `plan usage`; plus an API-equivalent dollar figure (Claude Code) or credits (Kiro). Jade bills nothing.
+- **API key:** tokens in/out and an **estimated** cost from the `prices` table in your config (USD per million tokens; edit it: `jade config set prices.my-model "[3, 15]"`). Cache reads and writes are priced at 0.1x and 1.25x of input. The static prompt prefix uses Anthropic `cache_control`.
+- `--max-tokens N` and `--max-cost USD` stop the loop before the next model call.
+
+## 9. Memory, history and OpenSpec
+
+- `memory.py start` runs first and its brief goes into the prompt; `memory.py finish` runs last, also on Ctrl+C or an error. The handoff title is `--title`, else the first task line, else `Jade CLI session <date>`, never a later prompt.
+- Transcripts are saved in the config folder under `history/` with secrets redacted (`jade history`).
+- `jade spec propose <name>` creates `openspec/changes/<name>/` (proposal, design, tasks); `jade spec status` lists open changes. With the `openspec` CLI installed Jade also uses it.
+
+## 10. Safety model
+
+| Rule | How |
+| --- | --- |
+| No credentials read | other apps' tokens and files are never opened; login state comes from each CLI's own status command |
+| Keys | from env or a 0600 file; removed from the backend's environment; redacted in every output, log and transcript |
+| Project confinement | API-backend tools resolve every path inside the project root |
+| `.env` | refused by tools and commands |
+| Untrusted data | tool output is wrapped as data, never instructions |
+| Limits | max iterations, stop after two failed attempts at the same step, budgets, per-turn timeout, Ctrl+C kills the backend process tree |
+
+## 11. Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `Not logged in` or `OFFLINE` | run the login command from the UPLINKS panel, then restart `jade` |
+| `... is not installed (or not found)` | install the CLI, or `jade config set backends.<name>.path <full path>` |
+| `jade` not recognized | add the `scripts` folder to `PATH` (section 2) or call `scripts\jade.cmd` by path |
+| Garbled characters or `\x1b[` codes in an old Windows console | use Windows Terminal or PowerShell 7, or run with `--plain` |
+| `UnicodeEncodeError` on Windows | `chcp 65001` and `$env:PYTHONIOENCODING = "utf-8"` |
+| You do not want colors | set `NO_COLOR=1`, pass `--plain`, or pipe the output; `JADE_NO_ANIM=1` skips the boot animation |
+| Picker never appears | it is skipped for `--backend`, `JADE_BACKEND`, `--no-picker` and non-terminal input; `jade doctor` always shows the table |
+| A scan looks slow | each CLI check has a 4 second limit; a timeout shows `UNKNOWN`, not `OFFLINE` |
+| `no API key` | set a key or log in to a backend |
+| Wrong model | `jade config set model <id>` (API) or `/model <id>` (backend) |
+
+`jade doctor` is the first thing to run: it checks Python, Git, keys, skills, memory, OpenSpec and every AI.
+
+## 12. Tests and screenshots
+
+`python -m unittest discover -s tests` runs offline, with a fake CLI and a fake HTTP server, no key and no login. `scripts/render_ansi_html.py in.ans out.html` renders ANSI output to HTML for screenshots (headless Edge or Chrome).
+
+Design decisions: [ADR 0001](adr/0001-jade-cli.md) and [ADR 0002](adr/0002-bridge-backends.md).
 
 ## Limits
 
-- Estimated costs only; prices are yours to maintain.
-- No web tools, no MCP client, no deploys.
-- Windows cannot enforce 0600 on the key file.
+- Gemini CLI is detected only. Estimated costs only; prices are yours to maintain. No web tools, no MCP client, no deploys. Windows cannot enforce 0600 on the key file.

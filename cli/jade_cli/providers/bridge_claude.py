@@ -11,7 +11,7 @@ MODES = {"read": "plan", "edit": "acceptEdits", "yolo": "bypassPermissions"}
 class ClaudeBackend(Backend):
     name = "claude"
     label = "CLAUDE CODE"
-    login_cmd = "claude auth login   (or run `claude` and type /login)"
+    login_cmd = "claude auth login"
     bin_names = ("claude",)
     known_paths = ("~/.local/bin/claude.exe", "~/.local/bin/claude")
 
@@ -19,6 +19,8 @@ class ClaudeBackend(Backend):
         code, out = self._probe(["auth", "status"])
         if code == 127:
             return None, "not installed"
+        if code == 124:
+            return None, "check timed out"
         try:
             data = json.loads(out[out.index("{"): out.rindex("}") + 1])
             return bool(data.get("loggedIn")), str(data.get("authMethod", ""))

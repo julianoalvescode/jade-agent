@@ -14,6 +14,7 @@ The `api` provider needs an API key and spends API tokens. The owner already pay
 - Prompts go through stdin (Claude, Codex) so they never appear on a command line. `*_API_KEY` variables are removed from the child environment so the plan login is used, never API billing.
 - Backend output passes through Jade's redactor. Ctrl+C and a per-turn timeout kill the whole process tree.
 - Lifecycle in a bridged session cannot use Jade's tools, so the model prints marker lines (`JADE-PHASE`, `JADE-CRITIQUE`, `JADE-VERDICT`) that Jade renders as the phase tracker and panels.
+- Every interactive start on a terminal scans all backends in parallel (4 s limit each; a timeout is `UNKNOWN`, never `OFFLINE`) and shows the UPLINKS panel; `--backend`, `JADE_BACKEND`, `--no-picker` and non-terminal input skip the question, and `run`/`team` never ask.
 - Default backend `auto`: a logged-in backend wins over an installed one that is not logged in; order Claude Code, Codex, Kiro; else `api`.
 
 ## Alternatives

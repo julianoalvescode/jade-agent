@@ -17,6 +17,8 @@ class CodexBackend(Backend):
         code, out = self._probe(["login", "status"])
         if code == 127:
             return None, "not installed"
+        if code == 124:
+            return None, "check timed out"
         low = out.lower()
         if "logged in" in low and "not logged" not in low:
             return True, out.strip().splitlines()[0][:60]
