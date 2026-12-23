@@ -38,6 +38,8 @@ with open(os.environ["FAKE_LOG"], "a", encoding="utf-8") as f:
 
 resumed = ("--resume" in argv) or ("resume" in argv) or ("--resume-id" in argv)
 text = "JADE ONLINE" if not resumed else "SECOND TURN"
+if os.environ.get("FAKE_SPAWN") and "sub-agent of Jade" not in stdin and "Sub-agent results" not in stdin:
+    text = "JADE-SPAWN: " + os.environ["FAKE_SPAWN"]
 if mode == "secret":
     text = "key sk-ant-" + "A1b2C3d4E5f6G7h8I9j0 leaked"
 

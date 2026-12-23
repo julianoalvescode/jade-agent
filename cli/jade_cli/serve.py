@@ -1,13 +1,14 @@
 """`jade serve --jsonl`: the engine for Jade Desktop. JSON lines on stdin (requests) and stdout (events).
 
 Requests (one JSON object per line, `id` is echoed in the `reply`):
-  start_session {root, backend, access, model, title, memory}   send {text, team}   approve {approval_id, answer}
-  cancel   set_backend {backend}   set_access {access}   remember_backend {backend}
+  start_session {root, backend, access, model, title, memory, agents_mode, agents_max}   send {text, team}   approve {approval_id, answer}
+  cancel   cancel_agent {agent_id}   set_agents {mode, max}   set_backend {backend}   set_access {access}   remember_backend {backend}
   uplinks {root}   doctor {root}   history {session_id?}   changes {file?}   ls {depth?}   context   shutdown
   rename_session {session_id, title}   delete_session {session_id}   pin_session {session_id, pinned}   (serve_shell.py)
   memory_list   memory_search   skills_list   skill_read   (desktop pages: serve_pages.py)
 Events: reply, uplinks, session, phase, text_delta, tool_call, diff, approval_request, usage, critique, verdict,
-        status, error, doctor, history, done.
+        status, error, doctor, history, done, agents_plan, agent_start, agent_text, agent_tool, agent_done, agents_done
+        (sub-agents, parallel mode only; see agents.py).
 Nothing but protocol lines is ever written to stdout.
 """
 from __future__ import annotations
@@ -23,6 +24,7 @@ from types import SimpleNamespace
 
 from . import __version__
 from . import backends as backmod
+from . import agents as agentmod
 from . import config as cfgmod
 from . import flows
 from . import serve_panel
@@ -110,6 +112,8 @@ class Server(ShellRequests, PagesMixin):
         self.worker: threading.Thread | None = None
         self.running = False
         self.pending: dict[int, queue.Queue] = {}
+        self.pending_agent: dict[int, str] = {}
+        self.par = None  # the running agentmod.Parallel, for cancel_agent
         self.ids = itertools.count(1)
         self.stop = False
 
@@ -127,21 +131,31 @@ class Server(ShellRequests, PagesMixin):
         self.emit({"event": "error", "reply_to": rid, "message": message})
 
     # -- approvals ------------------------------------------------------
-    def ask(self, prompt: str = "") -> str:
-        """Session input function: blocks until the app answers (or cancels)."""
+    def ask(self, prompt: str = "", agent_id: str | None = None) -> str:
+        """Session input function: blocks until the app answers (or cancels). A sub-agent adds its agent_id."""
         aid = next(self.ids)
         q: queue.Queue = queue.Queue()
         self.pending[aid] = q
+        if agent_id:
+            self.pending_agent[aid] = agent_id
         choices = ["y", "n", "a"] if "[a]lways" in prompt else (["y", "n"] if "[y]es" in prompt else None)
-        self.emit({"event": "approval_request", "approval_id": aid, "prompt": prompt.strip(" >"), "choices": choices})
+        self.emit({"event": "approval_request", "approval_id": aid, "prompt": prompt.strip(" >"), "choices": choices,
+                   **({"agent_id": agent_id} if agent_id else {})})
         try:
             return str(q.get())
         finally:
             self.pending.pop(aid, None)
+            self.pending_agent.pop(aid, None)
 
-    def deny_all(self) -> None:
-        for q in list(self.pending.values()):
-            q.put("n")
+    def deny_all(self, agent_id: str | None = None) -> None:
+        for aid, q in list(self.pending.items()):
+            if agent_id is None or self.pending_agent.get(aid) == agent_id:
+                q.put("n")
+
+    def _session_event(self, rt, access: str) -> None:
+        self.emit({"event": "session", "backend": rt.backend_name, "access": access, "root": str(rt.root), "project": rt.root.name,
+                   "model": rt.agent.provider.model if rt.agent else "", "memory": rt.mem_status,
+                   "agents_mode": rt.agents_mode, "agents_max": rt.agents_max})
 
     # -- loop -----------------------------------------------------------
     def run(self) -> int:
@@ -251,6 +265,7 @@ class Server(ShellRequests, PagesMixin):
         for k in ("model", "title"):
             if req.get(k) is not None and not isinstance(req[k], str):
                 raise ValueError(f"{k} must be a string")
+        amode, amax = agentmod.validate_settings(req.get("agents_mode", "single"), req.get("agents_max", agentmod.DEFAULT_MAX))
         root = self._root(req)
         self.close_session("replaced")
         args = SimpleNamespace(root=str(root), backend=backend, model=req.get("model") or None, auto=access == "edit", yolo=access == "yolo",
@@ -261,11 +276,11 @@ class Server(ShellRequests, PagesMixin):
             raise ValueError("no usable backend (see the status events)")
         if access == "yolo" and not rt.bridge:
             raise ValueError("yolo is only for claude, codex and kiro backends")
+        rt.agents_mode, rt.agents_max = amode, amax
         self.rt = rt
         brief = rt.start_memory(req.get("title") or f"{root.name} session") if req.get("memory", True) else ""
         rt.build_agent(brief)
-        self.emit({"event": "session", "backend": rt.backend_name, "access": access, "root": str(root), "project": root.name,
-                   "model": rt.agent.provider.model if rt.agent else "", "memory": rt.mem_status})
+        self._session_event(rt, access)
         rt.show_hud()
         self.reply(rid)
 
@@ -294,7 +309,7 @@ class Server(ShellRequests, PagesMixin):
         def work():
             final = {"event": "done", "status": "error", "text": "", "detail": ""}
             try:
-                res = rt.agent.run(prefix + text)
+                res = agentmod.run_turn(rt, prefix + text, self.emit, self.ask, self._set_par)
                 rt.last_status = res.status
                 final = {"event": "done", "status": res.status, "text": res.text, "detail": res.detail}
             except Exception as e:
@@ -312,6 +327,29 @@ class Server(ShellRequests, PagesMixin):
         self.worker.start()
         self.reply(rid)
 
+    def _set_par(self, par) -> None:
+        self.par = par
+
+    def do_set_agents(self, rid, req):
+        rt = self._need_session()
+        if self._busy():
+            raise ValueError("a task is running")
+        rt.agents_mode, rt.agents_max = agentmod.validate_settings(req.get("mode"), req.get("max", rt.agents_max))
+        agentmod.apply_mode(rt)
+        self._session_event(rt, "yolo" if rt.yolo else ("edit" if rt.sess.auto else "read"))
+        self.reply(rid)
+
+    def do_cancel_agent(self, rid, req):
+        aid = req.get("agent_id")
+        if not isinstance(aid, str) or not agentmod.ID_RE.match(aid):
+            raise ValueError("agent_id must look like a1")
+        par = self.par
+        if par is None:
+            raise ValueError("no sub-agents are running")
+        par.cancel_one(aid)
+        self.deny_all(aid)
+        self.reply(rid)
+
     def do_approve(self, rid, req):
         aid, answer = req.get("approval_id"), req.get("answer")
         if not isinstance(aid, int) or not isinstance(answer, str) or len(answer) > 2000:
@@ -325,6 +363,8 @@ class Server(ShellRequests, PagesMixin):
     def do_cancel(self, rid, req):
         if self.rt and self.rt.agent:
             self.rt.agent.cancel()
+        if self.par is not None:
+            self.par.cancel_all()
         self.deny_all()
         self.reply(rid)
 
@@ -341,8 +381,7 @@ class Server(ShellRequests, PagesMixin):
         rt.sess.auto = access == "edit"
         if rt.bridge:
             rt.bridge.access = access
-        self.emit({"event": "session", "backend": rt.backend_name, "access": access, "root": str(rt.root), "project": rt.root.name,
-                   "model": rt.agent.provider.model, "memory": rt.mem_status})
+        self._session_event(rt, access)
         self.reply(rid)
 
     def do_set_backend(self, rid, req):
@@ -360,8 +399,7 @@ class Server(ShellRequests, PagesMixin):
             rt.backend_name, rt.bridge, rt.agent = old
             raise ValueError("no API key")
         rt.build_agent(getattr(rt, "brief", ""))
-        self.emit({"event": "session", "backend": rt.backend_name, "access": "yolo" if rt.yolo else ("edit" if rt.sess.auto else "read"),
-                   "root": str(rt.root), "project": rt.root.name, "model": rt.agent.provider.model, "memory": rt.mem_status})
+        self._session_event(rt, "yolo" if rt.yolo else ("edit" if rt.sess.auto else "read"))
         rt.show_hud()
         self.reply(rid)
 
@@ -393,6 +431,8 @@ class Server(ShellRequests, PagesMixin):
         if self._busy():
             if rt.agent:
                 rt.agent.cancel()
+            if self.par is not None:
+                self.par.cancel_all()
             self.deny_all()
             self.worker.join(timeout=8)
             self.running = False

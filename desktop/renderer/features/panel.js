@@ -136,7 +136,7 @@
     }
     const appState = () => (typeof hub.getState === 'function' ? hub.getState() : {});
 
-    const TABS = [['changes', 'Changes'], ['team', 'Team'], ['context', 'Context'], ['files', 'Files']];
+    const TABS = [['changes', 'Changes'], ['team', 'Team'], ['context', 'Context'], ['files', 'Files'], ['agents', 'Agents']];
     const S = {
       open: store.get('jade.panel.open') === '1', width: clampWidth(store.get('jade.panel.w') || DEF_W, win.innerWidth), tab: 'changes',
       diffs: {}, git: null, changesErr: '', selected: null, detail: null, phase: null, critique: [], verdict: [],
@@ -520,18 +520,59 @@
       if (S.tree.truncated) body.appendChild(el('p', 'panel-note', 'Only the first 500 entries are shown.'));
     }
 
+    function renderAgents() {
+      const list = typeof hub.agents === 'object' && hub.agents ? hub.agents.list().slice().reverse() : [];
+      if (!list.length) { body.appendChild(empty('No agents yet', 'Switch to parallel agents in the top bar. When Jade splits a task, each sub-agent is listed here.')); return; }
+      const running = list.filter((a) => a.status === 'running').length;
+      const top = row();
+      top.appendChild(el('span', 'panel-sum', `${list.length} agent${list.length === 1 ? '' : 's'}`));
+      top.appendChild(el('span', 'panel-spacer'));
+      if (running) top.appendChild(button('Stop all', () => call('cancel').catch((e) => toastMsg(e.message))));
+      body.appendChild(top);
+      const ul = el('ul', 'panel-list');
+      list.forEach((a) => {
+        const li = el('li', 'pa-item');
+        li.dataset.status = a.status;
+        const h = row();
+        h.appendChild(el('span', 'pa-name', a.label));
+        h.appendChild(el('span', 'ag-chip pa-chip', ({ running: 'RUNNING', done: 'DONE', failed: 'FAILED', stopped: 'STOPPED' })[a.status]));
+        h.appendChild(el('span', 'panel-spacer'));
+        h.appendChild(el('span', 'pa-time', hub.agents.fmtElapsed(hub.agents.elapsed(a))));
+        li.appendChild(h);
+        if (a.task) li.appendChild(el('p', 'pa-task', a.task));
+        const dl = el('dl', 'facts panel-facts');
+        const fact = (k, v) => { dl.appendChild(el('dt', '', k)); dl.appendChild(el('dd', '', v)); };
+        fact('Folder', a.workdir || (a.write ? 'worktree not started' : 'project (read only)'));
+        fact('Access', a.write ? 'writes files' : 'read only');
+        li.appendChild(dl);
+        if (a.files.length) {
+          const fl = el('ul', 'pa-files');
+          fl.setAttribute('aria-label', 'Changed files of ' + a.label);
+          a.files.forEach((f) => fl.appendChild(el('li', 'file-name', f)));
+          li.appendChild(fl);
+        }
+        if (a.detail) li.appendChild(el('p', 'pa-detail', a.detail));
+        if (a.status === 'running') li.appendChild(button('Stop', () => call('cancelAgent', { agentId: a.id }).catch((e) => toastMsg(e.message))));
+        ul.appendChild(li);
+      });
+      body.appendChild(ul);
+    }
+
     function renderBadges() {
       const n = files().length;
       const b = tabBtns.changes.querySelector('.panel-badge');
       b.textContent = n ? String(n) : '';
       const t = tabBtns.team.querySelector('.panel-badge');
       t.textContent = S.phase === null ? '' : String(S.phase);
+      const ag = hub.agents ? hub.agents.list() : [];
+      const live = ag.filter((a) => a.status === 'running').length;
+      tabBtns.agents.querySelector('.panel-badge').textContent = ag.length ? String(live || ag.length) : '';
     }
     function render() {
       renderBadges();
       if (!S.open) return;
       body.textContent = '';
-      ({ changes: renderChanges, team: renderTeam, context: renderContext, files: renderFiles })[S.tab]();
+      ({ changes: renderChanges, team: renderTeam, context: renderContext, files: renderFiles, agents: renderAgents })[S.tab]();
     }
 
     // -- engine events -------------------------------------------------------------------
@@ -555,6 +596,8 @@
       render();
       if (S.open) refreshTab();
     });
+    hub.on('agents:change', () => { if (S.tab === 'agents') softRender(); else renderBadges(); });
+    hub.on('agents:tick', () => { if (S.open && S.tab === 'agents') softRender(); });
     hub.on('state', () => { if (S.open && (S.tab === 'context' || S.tab === 'files')) softRender(); });
 
     selectTab('changes', false);

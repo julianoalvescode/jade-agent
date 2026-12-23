@@ -234,6 +234,7 @@
       case 'tool_call': addTool(ev.name, ev.detail); break;
       case 'diff': addDiff(ev); break;
       case 'approval_request': addApproval(ev); break;
+      case 'agents_plan': closeAnswer(); JadeChat.settle('done'); if (hooks.agents) append(hooks.agents.card()); break;
       case 'critique': JadeChat.settle('done'); addCritique(ev); break;
       case 'verdict': JadeChat.settle('done'); addVerdict(ev); break;
       case 'phase': state.phase = ev.phase; renderStepper(); break;
@@ -351,7 +352,7 @@
     const access = backend === 'api' && state.access === 'yolo' ? 'read' : state.access;
     clearChat();
     try {
-      await call('startSession', { root: state.root, backend, access, yoloConfirmed: access === 'yolo' });
+      await call('startSession', { root: state.root, backend, access, yoloConfirmed: access === 'yolo', ...(hooks.agents ? hooks.agents.startArgs() : {}) });
       state.backend = backend;
       return true;
     } catch (e) { console.warn('startSession failed:', e.message); toast(e.message); addStatus(e.message, 'err'); return false; }

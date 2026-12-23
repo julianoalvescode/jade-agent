@@ -51,13 +51,13 @@ test('CSP is strict and nothing loads from the network', () => {
 });
 
 test('the renderer never uses innerHTML or eval', () => {
-  for (const [name, src] of [['app.js', APP], ['markdown.js', MD], ['features/chat.js', CHAT], ['features/shell.js', SHELL], ['features/panel.js', PANEL], ['features/pages.js', read('renderer/features/pages.js')], ['features/thinking.js', read('renderer/features/thinking.js')]]) {
+  for (const [name, src] of [['app.js', APP], ['markdown.js', MD], ['features/chat.js', CHAT], ['features/shell.js', SHELL], ['features/panel.js', PANEL], ['features/pages.js', read('renderer/features/pages.js')], ['features/thinking.js', read('renderer/features/thinking.js')], ['features/agents.js', read('renderer/features/agents.js')]]) {
     assert.ok(!/\.innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/.test(src), name);
   }
 });
 
 test('sources are clean UTF-8 without BOM or mojibake', () => {
-  const files = ['src/main.js', 'src/preload.js', 'renderer/index.html', 'renderer/app.js', 'renderer/styles.css', 'renderer/markdown.js', 'renderer/features/chat.js', 'renderer/features/chat.css', 'renderer/features/shell.js', 'renderer/features/shell.css', 'renderer/features/panel.js', 'renderer/features/panel.css', 'renderer/features/pages.js', 'renderer/features/pages.css', 'renderer/features/thinking.js', 'renderer/features/thinking.css', 'renderer/halftone.js', 'scripts/prepare-assets.js', 'scripts/make-icons.js', 'scripts/smoke.js'];
+  const files = ['src/main.js', 'src/preload.js', 'renderer/index.html', 'renderer/app.js', 'renderer/styles.css', 'renderer/markdown.js', 'renderer/features/chat.js', 'renderer/features/chat.css', 'renderer/features/shell.js', 'renderer/features/shell.css', 'renderer/features/panel.js', 'renderer/features/panel.css', 'renderer/features/pages.js', 'renderer/features/pages.css', 'renderer/features/thinking.js', 'renderer/features/thinking.css', 'renderer/features/agents.js', 'renderer/features/agents.css', 'renderer/halftone.js', 'scripts/prepare-assets.js', 'scripts/make-icons.js', 'scripts/smoke.js'];
   for (const f of files) {
     const t = read(f);
     assert.ok(!t.startsWith('\ufeff'), f + ' has a BOM');

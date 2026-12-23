@@ -369,6 +369,8 @@
     c.setAttribute('role', 'group');
     c.setAttribute('aria-label', 'Approval needed');
     c.appendChild(el('p', 'card-title', 'Approval needed'));
+    const who = ev.agent_id && root.jadeApp && root.jadeApp.agents ? root.jadeApp.agents.labelOf(ev.agent_id) : '';
+    if (ev.agent_id) c.appendChild(el('p', 'approval-agent', 'Agent: ' + (who || ev.agent_id)));
     c.appendChild(el('p', 'approval-text', String(ev.prompt || '').replace(/\s+\[y\]es.*$/, '')));
     const row = el('div', 'row');
     const choices = orderChoices(ev.choices || ['y', 'n']);

@@ -2,6 +2,7 @@
 // Every payload that comes from the renderer is validated here before it reaches the engine or the OS.
 const BACKENDS = ['claude', 'codex', 'kiro', 'api'];
 const ACCESS = ['read', 'edit', 'yolo'];
+const AGENT_MODES = ['single', 'parallel'];
 const MAX_TEXT = 200000;
 
 class ValidationError extends Error {}
@@ -29,6 +30,12 @@ function oneOf(v, list, name, optional = false) {
   return v;
 }
 
+// Parallel agents: how many sub-agents may run at once (2..4).
+function agentsMax(v) {
+  if (!Number.isInteger(v) || v < 2 || v > 4) bad('agentsMax must be 2, 3 or 4');
+  return v;
+}
+
 function startSession(p) {
   if (!isObj(p)) bad('payload must be an object');
   const access = oneOf(p.access ?? 'read', ACCESS, 'access');
@@ -38,6 +45,8 @@ function startSession(p) {
   if (backend) out.backend = backend;
   const model = str(p.model, 'model', { max: 100, optional: true });
   if (model) out.model = model;
+  const am = oneOf(p.agentsMode ?? undefined, AGENT_MODES, 'agentsMode', true);
+  if (am) { out.agents_mode = am; out.agents_max = agentsMax(p.agentsMax ?? 3); }
   const title = str(p.title, 'title', { max: 200, optional: true });
   if (title) out.title = title;
   return out;
@@ -71,6 +80,18 @@ function access(p) {
   const a = oneOf(p.access, ACCESS, 'access');
   if (a === 'yolo' && p.yoloConfirmed !== true) bad('yolo needs an explicit confirmation');
   return { access: a };
+}
+
+function setAgents(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  return { mode: oneOf(p.mode, AGENT_MODES, 'mode'), max: agentsMax(p.max ?? 3) };
+}
+
+function cancelAgent(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const id = str(p.agentId, 'agentId', { min: 2, max: 4 });
+  if (!/^a[0-9]{1,3}$/.test(id)) bad('agentId has a bad format');
+  return { agent_id: id };
 }
 
 function rootOnly(p) {
@@ -170,6 +191,8 @@ const UI_SETTINGS = {
   density: (v) => oneOf(v, ['compact', 'comfortable'], 'density'),
   reduceMotion: (v) => { if (typeof v !== 'boolean') bad('reduceMotion must be true or false'); return v; },
   rememberChoice: (v) => { if (typeof v !== 'boolean') bad('rememberChoice must be true or false'); return v; },
+  agentsMode: (v) => oneOf(v, AGENT_MODES, 'agentsMode'),
+  agentsMax: (v) => agentsMax(v),
   defaultAccess: (v) => oneOf(v, ['read', 'edit'], 'defaultAccess'), // yolo is never a default: it always needs the confirm modal
 };
 
@@ -208,4 +231,4 @@ function uiSettings(p) {
   return out;
 }
 
-module.exports = { ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, UI_SETTINGS, BACKENDS, ACCESS };
+module.exports = { ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS };
