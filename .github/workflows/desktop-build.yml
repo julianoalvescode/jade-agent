@@ -83,6 +83,8 @@ jobs:
           - os: ubuntu-latest
             name: Linux
             script: build:linux
+            # prepare-assets draws the icon with Electron, which needs a display: use a virtual one
+            prefix: xvfb-run -a
             files: |
               desktop/dist/*.AppImage
               desktop/dist/*.deb
@@ -105,7 +107,7 @@ jobs:
         shell: bash
         run: |
           # One retry: dmg creation (hdiutil) and the Linux fpm download fail now and then.
-          npm run ${{ matrix.script }} || { echo "::warning::build failed, retrying once"; rm -rf dist; npm run ${{ matrix.script }}; }
+          ${{ matrix.prefix }} npm run ${{ matrix.script }} || { echo "::warning::build failed, retrying once"; rm -rf dist; ${{ matrix.prefix }} npm run ${{ matrix.script }}; }
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
