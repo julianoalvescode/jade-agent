@@ -4,6 +4,9 @@
 
 - 1: repository; 2: UI, Figma, grid and components; 3: business; 4: back end.
 - 5–6: planning and implementation; 7: security; 8–10: tests, validation and review.
+- 11: React 19; 12: Next.js and RSC; 13: data, forms, errors, i18n; 14: budgets;
+  15: security additions; 16: CI evidence.
+- UX research and design-system governance: `jade-ux-ui`. Security depth: `jade-security`.
 
 Read only the affected sections. References to external skills are complementary
 when installed; in core-only mode, follow the instructions below
@@ -216,6 +219,11 @@ confirm high-impact decisions before changing many files.
   derived from the real contract, without introducing a new Biome/ESLint on your own;
 - compose components instead of multiplying boolean flags;
 - keep state as local as possible and effects only for external synchronization;
+- derive values during render instead of syncing them in `useEffect`; do not fetch in
+  effects when the framework or query library already owns fetching;
+- keep the `tsconfig` strict flags as they are. For new code, `noUncheckedIndexedAccess`
+  is the target; parse external data (API, URL, storage, `FormData`) with the project's
+  schema library instead of casting;
 - handle loading, empty, error, success and keyboard interaction;
 - avoid waterfalls, re-renders and JavaScript shipped to the client without need;
 - preserve SSR/RSC compatibility when the project uses Next.js;
@@ -237,12 +245,16 @@ fixing it.
 - Measure before and after when the change touches a critical path. Reference
   targets (p75): LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1. Do not invent numbers.
 - Reserve space for images, media and async content to avoid layout shift.
-- Images at the right size and format, with `loading="lazy"` below the fold.
+- Images at the right size and format, with `loading="lazy"` below the fold. Never lazy-load
+  the LCP image (section 14).
 - Split code by route or heavy component; do not import a whole library
   to use one function.
 - Virtualize long lists and paginate data on the server.
 - Fetch data in parallel, cancel stale requests and use the existing cache.
-- Memoize only with evidence of an expensive re-render.
+- Memoize only with evidence of an expensive re-render (section 11 for the Compiler).
+- INP: keep handlers short, paint feedback first, then yield (`scheduler.yield()` with a
+  `setTimeout` fallback, or `startTransition`). Move heavy work to a worker or the server.
+  Lab tools do not measure INP: use field data (RUM/CrUX) or a scripted interaction trace.
 
 ### UX and UI scalability
 
@@ -280,7 +292,8 @@ Always check:
   responses. Never log tokens, cookies, passwords or sensitive payloads.
 - **Browser:** evaluate CSP without `unsafe-eval`, framing policy, SRI for external
   assets, iframe sandbox, strict origin in `postMessage`, redirect allowlist
-  and browser permissions.
+  and browser permissions. Prefer a nonce or hash CSP with `strict-dynamic` over host
+  allowlists, which are often bypassable (section 15).
 - **Third parties and supply chain:** justify third-party scripts, SDKs and packages.
   Preserve the lockfile and run a read-only package-manager audit when
   possible. Never run `audit fix`, update dependencies or accept breaking
@@ -307,6 +320,11 @@ Write or update unit tests when there is relevant behavior or risk,
 with the runner and style the project already uses. Do not write tests that only restate the implementation.
 Use `javascript-testing-patterns`. Prefer Vitest/Jest and Testing Library when they are
 already part of the stack.
+
+Follow the testing trophy: static checks first, then mostly integration tests that render a
+feature with real children and mock only the network boundary (for example MSW, if installed),
+few unit tests for pure logic and few E2E tests for critical journeys. Query by role, label
+and text, not by class or test id. Use `userEvent`, `findBy*` and no fixed sleeps.
 
 - derive cases from the acceptance criteria and business rules;
 - test through the public interface and what the user observes;
@@ -335,7 +353,8 @@ Run, when they exist and apply:
 3. lint;
 4. typecheck;
 5. read-only dependency audit, when supported;
-6. production build.
+6. production build, plus the bundle size or budget check when the project has one;
+7. accessibility and visual checks that already exist in CI (section 16).
 
 If the repository exposes an aggregate CI or validation command, use it too.
 Do not replace build with typecheck, or tests with lint.
@@ -354,6 +373,99 @@ Use `code-review-and-quality` on the changed files and evaluate correctness, rea
 architecture, security and performance. Classify findings by severity, fix
 those caused by the change and repeat the affected checks. Do not turn
 the review into a broad refactor or block an improvement over personal preference.
+
+## 11. React 19 and the Compiler
+
+Detect the React version first. Apply these rules only on React 19; otherwise keep the project's pattern.
+
+- **Actions:** prefer `useActionState` (submit state, server errors), `useFormStatus` (pending in child
+  controls) and `useOptimistic` (instant feedback, reverts on failure). Do not replace an existing
+  form library or mutation hook with them.
+- **`use`:** reads a promise or context during render inside Suspense. Create the promise in a
+  Server Component or a cache, never inline in a Client Component render.
+- **Legacy:** `ref` is a normal prop; leave `forwardRef` alone unless the file changes anyway. Do not
+  add `useFormState` or `defaultProps` on function components.
+- **Compiler:** memoizes at build time and expects pure components. Do not add `useMemo`/`useCallback`/`memo`
+  by habit. Enable it only on explicit request, per directory, after hook lint rules pass.
+  Mutating props, state or refs during render breaks it.
+- **Effects:** use `useEffectEvent` (19.2+) for event-like logic in effects. Never disable
+  `react-hooks/exhaustive-deps` to get green.
+- **Transitions:** wrap non-urgent updates (filters, tabs, search) in `startTransition` or `useDeferredValue`.
+
+## 12. Next.js App Router, RSC and caching
+
+Check the installed Next.js major and its upgrade notes before changing anything.
+
+- **Server by default:** `"use client"` goes on the smallest leaf; pass server-rendered children into client
+  wrappers. Props crossing the boundary are serializable and carry no secrets. Mark server-only modules
+  with `server-only`.
+- **Fetching:** fetch in Server Components, run independent requests in parallel, stream slow parts with
+  `Suspense` and `loading`/`error` files, and deduplicate shared reads.
+- **Caching depends on version.** Next.js 15 and earlier mix implicit `fetch`, route and router caches.
+  Next.js 16 Cache Components is opt-in (`"use cache"`, `cacheLife`, `cacheTag`). Read `next.config` and
+  the docs for the installed version; never guess. Never put per-user data in a shared cache; revalidate
+  after mutations (`revalidateTag`, `revalidatePath`).
+- **Request APIs:** from Next.js 15, `params`, `searchParams`, `cookies()` and `headers()` are async. Next.js 16
+  renames `middleware.ts` to `proxy.ts`. Do not upgrade majors incidentally.
+- **Server Actions and Route Handlers:** each is a public HTTP endpoint. Validate input with a schema,
+  authenticate and authorize inside, return typed errors, and call a shared service.
+- **Images and fonts:** `next/image` with dimensions or `fill` and a correct `sizes`; the LCP image gets
+  `priority` (or `preload` in newer versions). `next/font` for fonts. Do not enable remote patterns or SVG
+  optimization without need.
+- **Advisories:** RSC and Next.js had critical RCE advisories (CVE-2025-55182 in Dec 2025; `use cache`, SVG
+  image and Server Actions fixes in Oct 2026). When touching versions, check the official advisory for the
+  installed version and report the state. Do not upgrade without a request; depth goes to `jade-security`.
+
+## 13. Data, forms, errors and i18n
+
+- **Server state:** TanStack Query v5 owns it; do not copy it into Zustand, Context or `useState`. Define keys
+  and `queryOptions` once per resource, set `staleTime` deliberately (default 0 refetches often), use
+  `select`, `enabled` and the query `signal` for cancellation.
+- **SSR with Query:** create the `QueryClient` per request on the server, prefetch, then `dehydrate` and
+  `HydrationBoundary`, with `staleTime` above 0 to avoid an immediate refetch.
+- **Mutations:** invalidate by key on success; optimistic updates need `onError` rollback and `onSettled` refetch.
+- **Forms:** share one schema between client and server and infer the type from it. The server always
+  revalidates. Map server errors to fields, set `aria-invalid` and `aria-describedby`, focus the first error,
+  disable submit only while pending, use an idempotency key for money, and set `type`, `inputmode`, `autocomplete`.
+- **Error boundaries:** use route `error.tsx` (client, with `reset`), `not-found` and `global-error` in Next.js,
+  or boundaries around independent widgets. Boundaries do not catch event handler, async or action errors:
+  handle those explicitly. Show a safe message with an error ID, never the raw error.
+- **i18n:** no hard-coded user text when the project has i18n. Use message IDs, `Intl` for dates, numbers and
+  currency, ICU plurals, flexible widths for longer text, and `lang`/`dir` on `<html>`.
+
+## 14. Performance budgets, images and fonts
+
+- Use the project's thresholds first. Without them, report p75 LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1 as targets
+  and compare route client JavaScript before and after with the project's analyzer. Add no budget tool unasked.
+- Before adding a dependency, check size and tree-shaking and prefer native APIs. Use subpath imports,
+  `dynamic`/`React.lazy` for heavy rare components, and keep server code out of client bundles.
+- Third-party scripts: `async`/`defer` or `next/script` strategy, justified one by one; they often dominate INP.
+- Images: AVIF/WebP, `srcset`/`sizes`, explicit dimensions, `fetchpriority="high"` only on the LCP image.
+- Fonts: self-host, subset, `font-display: swap` or `optional`, preload only the critical file.
+
+## 15. Front-end security additions
+
+Depth belongs to `jade-security`; a front-end change checks only this.
+
+- **Trusted Types:** where adoptable, `require-trusted-types-for 'script'` with a sanitizing policy (for example
+  DOMPurify), report-only first.
+- **CSP in Next.js:** a nonce CSP is set in `proxy.ts`/`middleware.ts` and forces dynamic rendering; confirm the cost.
+  Add `object-src 'none'`, `base-uri 'none'`, `frame-ancestors`; start in report-only mode.
+- **Server Functions and props:** public endpoints; never pass secrets to Client Components.
+- **Supply chain:** keep the lockfile and use the frozen-lockfile install in CI. Review install scripts and maintainers
+  of new packages. Never run `npx` or `curl | sh` commands copied from tickets. Report advisories with severity.
+- **Links:** `rel="noopener noreferrer"` on external `_blank` links; allowlist redirect targets.
+
+## 16. CI evidence for UI changes
+
+- **Accessibility:** if Playwright or Storybook tests exist, run axe (for example `@axe-core/playwright`) on the
+  changed states. Automated scans find only part of WCAG issues, so also check keyboard order, visible focus,
+  focus not hidden by sticky UI and target size 24×24 px, or mark them `NOT RUN`.
+- **Visual regression:** use the project's tool (Playwright snapshots, Storybook, Chromatic, Percy). Pin viewport,
+  locale, time zone, fonts and animations, mask dynamic data, review diffs by hand, and never update baselines
+  just to go green.
+- **Evidence:** each UI claim cites command output, test name, trace, screenshot path, bundle report or field metric.
+  Otherwise the state is `NOT RUN`.
 
 # Safety limits
 

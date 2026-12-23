@@ -37,6 +37,19 @@ Never infer PASS from the absence of errors. A build does not replace a function
 | Operations | Structured logs without sensitive data, generic errors to the client and a rollback plan |
 | CI and delivery | Run on the correct commit, required checks/reviews, conflicts and real state |
 | Documentation | Changed decision or behavior reflected when authorized |
+| Context 360 | Sources read with ref or version, end-to-end trace with file:line, blind spots listed with access asked or a reason; "back end supports it" only with the back end read at the deployed ref |
+| Team critique | `jade-team` critique block written before editing (functional and technical refinement verdicts, business rules at risk, open questions with owner) and the five core questions answered with evidence |
+| Team review | `jade-team` findings by role with severity and evidence; no open `BLOCKER`; skipped roles justified; team verdict table in the delivery |
+| UX review | `jade-ux-ui` findings with severity, `file:line` and a screenshot per state; keyboard walk in a browser; labels match the U.S. text and each U.S.-vs-Figma difference is in the deviation log |
+| Web Vitals and bundle | Field data or interaction trace for INP/LCP/CLS and route bundle before and after, against the project budget; lab data is not field p75 |
+| Threat model | `jade-security` threat-model-lite table (threat, boundary, control, evidence, status); no open high or critical row |
+| Supply chain | Read-only audit output, manifest and lockfile diff inventory, triage by KEV/EPSS/CVSS and reachability; `NOT RUN` when the tool is missing |
+| Observability | Per new path: log line with trace id, span and RED metric from a test or local run; bounded labels; a sentinel secret absent from logs, spans and labels |
+| Pipeline and deploy status | Run or deploy read live in this turn: id, head SHA, job conclusions, environment and running version; never from memory |
+| Runtime and rollout | Dockerfile, manifest or IaC plan reviewed (non-root, pinned images, probes, no unjustified destroy), rollout with abort criteria and a rollback path |
+| Reliability | `jade-sre` change risk review with verdict and revert path; resilience shown by test output (timeout, dependency failure, recovery) |
+| Readiness and root cause | `jade-agile` verdict per criterion with the ticket field, Figma node or page read; bug class backed by requirement excerpt, prototype reference and observed behavior |
+| Architecture decision | `jade-architecture` triage line (ADR needed or "no ADR needed: reason"); cross-team consumers named with compatibility strategy; debt entry with owner and review date |
 | Memory | `jade-memory` `status` JSON: `started` true and, after `finish`, `handoff_since_start` true; the `written` entries listed in the delivery. Missing session → `NOT RUN` with the reason |
 
 Start with inspection and focused tests; widen according to risk and the repo's real gates. Do not change dependencies/lockfiles/configuration just to get green. Distinguish introduced failure, demonstrated pre-existing failure and unknown origin.

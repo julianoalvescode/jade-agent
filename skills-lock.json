@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "bundleVersion": "2.0.0",
+  "bundleVersion": "2.1.0",
   "resolvedAt": "2026-10-07",
   "installer": "python-standard-library+git",
   "localSkills": [
@@ -14,6 +14,14 @@
     "jade-test-scenarios",
     "jade-memory",
     "jade-token-economy",
+    "jade-team",
+    "jade-architecture",
+    "jade-ux-ui",
+    "jade-security",
+    "jade-observability",
+    "jade-devops",
+    "jade-sre",
+    "jade-agile",
     "frontend-quality-gate"
   ],
   "sources": [
