@@ -123,6 +123,7 @@
   function clearChat() {
     Array.from(chat.children).forEach((c) => { if (c.id !== 'empty') c.remove(); });
     $('empty').hidden = false;
+    if (window.jadeHalftone) window.jadeHalftone();
     state.answer = null;
     state.phase = null;
     renderStepper();

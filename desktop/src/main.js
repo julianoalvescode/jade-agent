@@ -208,6 +208,7 @@ async function tour() {
     await shot('1-uplinks');
     await js(`(() => { const b = document.querySelector('#uplinks .uplink[data-name="${TOUR_BACKEND}"]'); b && b.click(); document.getElementById('uplinks-ok').click(); })()`);
     await until("document.getElementById('backend-dot').classList.contains('on')", 60000);
+    await shot('0-empty');
     let done = 0;
     for (const p of TOUR_PROMPTS) {
       await js(`(() => { const i = document.getElementById('composer-input'); i.value = ${JSON.stringify(p)}; document.getElementById('composer').requestSubmit(); })()`);

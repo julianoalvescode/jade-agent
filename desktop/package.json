@@ -11,7 +11,7 @@
     "dev": "node scripts/prepare-assets.js && electron . --dev",
     "start": "node scripts/prepare-assets.js && electron .",
     "prepare:assets": "node scripts/prepare-assets.js",
-    "test": "node --test test/",
+    "test": "node --test \"test/*.test.js\"",
     "smoke": "node scripts/prepare-assets.js && node scripts/smoke.js",
     "build:win": "node scripts/prepare-assets.js && electron-builder --win nsis portable --x64",
     "build:mac": "node scripts/prepare-assets.js && electron-builder --mac",
