@@ -8,6 +8,7 @@ const { Engine, findPython } = require('./lib/engine');
 const v = require('./lib/validate');
 const { allowExternal, isOwnPage } = require('./lib/urlallow');
 const { redact, scrub } = require('./lib/redact');
+const verify = require('./verify');
 
 const DEV = process.argv.includes('--dev');
 const SHOT_DIR = (process.argv.find((a) => a.startsWith('--capture-dir=')) || '').slice('--capture-dir='.length) || null;
@@ -23,6 +24,7 @@ let win = null;
 let engine = null;
 let python = null;
 let engineError = null;
+let verifyPanes = null;
 const pickedFiles = new Set();
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -94,6 +96,7 @@ function handle(channel, fn) {
 }
 
 function registerIpc() {
+  verifyPanes = verify.register({ handle, getWin: () => win, send, readSettings, pickedFiles, userData: () => app.getPath('userData') });
   handle('jade:status', async () => ({
     engine: engine && engine.ready ? 'ready' : (engineError === 'python-missing' ? 'python-missing' : (engine ? 'starting' : 'stopped')),
     python: python ? python.version : null, pythonCmd: python ? [python.cmd, ...python.args].join(' ') : null, version: app.getVersion(), home: app.getPath('home'),
@@ -223,7 +226,9 @@ function harden() {
     const ok = details.url.startsWith('file:') || details.url.startsWith('devtools:') || details.url.startsWith('data:image/');
     cb({ cancel: !ok });
   });
+  verify.getPreviewSession(); // the preview pane has its own session and its own (local-only) rules in verify.js
   app.on('web-contents-created', (_e, contents) => {
+    if (verify.isPreviewSession(contents.session)) return;
     contents.setWindowOpenHandler(({ url }) => {
       const safe = allowExternal(url);
       if (safe) shell.openExternal(safe);
@@ -248,7 +253,7 @@ function createWindow() {
   win.once('ready-to-show', () => win.show());
   if (SHOT_DIR) win.webContents.on('console-message', (e) => console.log('[renderer]', e.level, e.message));
   win.loadFile(RENDERER);
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => { if (verifyPanes) verifyPanes.destroy(); win = null; });
 }
 
 // -- evidence tour (only with --capture-dir and --tour): drives the real UI and saves screenshots -------------------
@@ -516,6 +521,7 @@ async function tour() {
     await tourAgents(js, until, shot, sleep);
     await tourReview(js, until, shot, sleep);
     await tourPages(js, until, shot);
+    await require('./verify-tour').tourVerify({ panes: verifyPanes, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');

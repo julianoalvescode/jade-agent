@@ -166,7 +166,8 @@
     panel.appendChild(head);
     panel.appendChild(body);
     const tabBtns = {};
-    TABS.forEach(([id, label]) => {
+    const extraTabs = {}; // tabs added by other feature files through hub.registerPanelTab
+    const addTabButton = ([id, label]) => {
       const b = el('button', 'panel-tab');
       b.type = 'button';
       b.id = 'panel-tab-' + id;
@@ -183,7 +184,19 @@
       });
       tabBtns[id] = b;
       tabs.appendChild(b);
-    });
+    };
+    TABS.forEach(addTabButton);
+    /** Another feature file adds a tab: render(body) runs on every paint, hide() when the tab or the panel goes away. */
+    hub.registerPanelTab = (id, label, renderFn, hideFn) => {
+      if (extraTabs[id]) return;
+      extraTabs[id] = { render: renderFn, hide: hideFn || (() => {}) };
+      TABS.push([id, label]);
+      addTabButton([id, label]);
+      tabBtns[id].setAttribute('aria-selected', 'false');
+      tabBtns[id].tabIndex = -1;
+    };
+    hub.panelTab = () => (S.open ? S.tab : null);
+    hub.selectPanelTab = (id) => { setOpen(true, false); selectTab(id, false); };
 
     function applyWidth() {
       S.width = clampWidth(S.width, win.innerWidth);
@@ -193,6 +206,7 @@
       handle.setAttribute('aria-valuenow', String(S.width));
     }
     function setOpen(open, focus) {
+      if (!open) hideExtra();
       S.open = !!open;
       panel.hidden = !S.open;
       app.classList.toggle('has-panel', S.open);
@@ -201,7 +215,9 @@
       if (S.open) { applyWidth(); refreshTab(); if (focus) tabBtns[S.tab].focus(); } else if (focus && toggleBtn) toggleBtn.focus();
     }
     function toggle() { setOpen(!S.open, true); }
+    const hideExtra = () => { if (extraTabs[S.tab]) extraTabs[S.tab].hide(); };
     function selectTab(id, focus) {
+      if (id !== S.tab) hideExtra();
       S.tab = id;
       S.detail = null;
       S.selected = null;
@@ -212,6 +228,7 @@
       });
       body.setAttribute('aria-labelledby', 'panel-tab-' + id);
       if (focus) tabBtns[id].focus();
+      if (tabBtns[id].scrollIntoView) tabBtns[id].scrollIntoView({ block: 'nearest', inline: 'nearest' });
       refreshTab();
     }
     function refreshTab() {
@@ -577,7 +594,8 @@
       renderBadges();
       if (!S.open) return;
       body.textContent = '';
-      ({ changes: renderChanges, team: renderTeam, context: renderContext, files: renderFiles, agents: renderAgents })[S.tab]();
+      const own = { changes: renderChanges, team: renderTeam, context: renderContext, files: renderFiles, agents: renderAgents }[S.tab];
+      if (own) own(); else if (extraTabs[S.tab]) extraTabs[S.tab].render(body);
     }
 
     // -- engine events -------------------------------------------------------------------

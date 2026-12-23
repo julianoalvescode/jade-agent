@@ -1,0 +1,64 @@
+/* Jade Desktop: Preview and Terminal tabs. Same tokens as styles.css; 8-point grid (4 px only in chips). */
+.panel-tabs { overflow-x: auto; scrollbar-width: none; }
+.panel-tabs::-webkit-scrollbar { display: none; }
+.panel-tab { flex: none; }
+
+.vf-pane { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.vf-bar { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; }
+.vf-bar2 { flex-wrap: wrap; }
+.vf-icon { flex: none; width: 32px; height: 32px; padding: 0; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); font-size: 16px; line-height: 1; }
+.vf-icon:hover:not(:disabled) { background: var(--blue-2); border-color: var(--blue-2); }
+.vf-icon:disabled { opacity: 0.4; cursor: default; }
+.vf-url, .vf-cmdin { flex: 1; min-width: 0; min-height: 32px; padding: 0 12px; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); font: 13px var(--font-mono); }
+.vf-url:focus-visible, .vf-cmdin:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.vf-state { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 12px var(--font-mono); }
+.vf-msg { margin: 0; padding: 8px 12px; background: var(--bubble); border-left: 3px solid var(--link); border-radius: var(--radius); color: #fff; font-size: 13px; }
+.btn-sm[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+
+/* The native preview view is placed exactly over .vf-stage; this is what shows before a page is open. */
+.vf-stage { position: relative; flex: 1 1 240px; min-height: 240px; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.vf-hint { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: var(--muted); font-size: 13px; }
+.vf-hint p { margin: 0; max-width: 40ch; }
+
+.vf-loghead { display: flex; align-items: center; gap: 8px; }
+.vf-logtitle { font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--link); }
+.vf-logcount { color: var(--muted); font: 12px var(--font-mono); }
+.vf-log { flex: none; height: 120px; margin: 0; padding: 8px; overflow-y: auto; list-style: none; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); font: 12px/1.5 var(--font-mono); }
+.vf-logrow { display: flex; gap: 8px; }
+.vf-lvl { flex: none; width: 48px; color: var(--muted); }
+.vf-logtext { min-width: 0; overflow-wrap: anywhere; }
+.lv-warn .vf-lvl, .lv-warn .vf-logtext { color: #ffd97d; }
+.lv-error .vf-lvl, .lv-error .vf-logtext { color: #ff9aa8; }
+
+/* Terminal */
+.vf-chip { display: inline-block; padding: 0 8px; border-radius: 12px; font: 500 12px/20px var(--font-mono); }
+.c-idle { background: var(--bubble); color: var(--muted); }
+.c-run { background: var(--blue); color: #fff; }
+.c-ok { background: #0f3d2a; color: #8df0b6; }
+.c-bad { background: #4a1630; color: #ffb3c1; }
+.vf-out { flex: 1 1 240px; min-height: 240px; margin: 0; padding: 8px 12px; overflow: auto; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); font: 12px/1.5 var(--font-mono); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.vf-line { min-height: 1.5em; }
+.vf-cmd { color: var(--link); font-weight: 600; }
+.vf-end { margin-bottom: 8px; color: var(--muted); }
+.vf-end.ok { color: #8df0b6; }
+.vf-end.bad { color: #ffb3c1; }
+.vf-prompt { display: flex; align-items: center; gap: 8px; margin: 0; }
+.vf-dollar { color: var(--link); font: 600 14px var(--font-mono); }
+.btn-danger.btn-sm { min-height: 32px; padding: 0 12px; font-size: 13px; }
+
+/* ANSI colors, mapped to Jade colors that keep 4.5:1 on the field background */
+.an-0 { color: var(--muted); } .an-1 { color: #ff8fa0; } .an-2 { color: #7fe0a8; } .an-3 { color: #ffd97d; }
+.an-4 { color: var(--link); } .an-5 { color: #e2a8ff; } .an-6 { color: #7fdfee; } .an-7 { color: var(--text); }
+.an-8 { color: #9a9ac0; } .an-9 { color: #ffb3c1; } .an-10 { color: #9df0bf; } .an-11 { color: #ffe6a3; }
+.an-12 { color: #b9b9ff; } .an-13 { color: #efc4ff; } .an-14 { color: #a6ecf6; } .an-15 { color: #fff; }
+.an-b { font-weight: 700; } .an-d { opacity: 0.7; } .an-u { text-decoration: underline; }
+
+/* Offer to open a dev server found in the chat or the terminal */
+.vf-offer { display: flex; align-items: center; gap: 8px; margin: 0 24px 8px; padding: 8px 8px 8px 16px; background: var(--bubble); border: 1px solid var(--line); border-radius: var(--radius); font: 13px var(--font-mono); }
+.vf-offer-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #7fe0a8; }
+.vf-offer-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vf-offer-x { flex: none; width: 32px; height: 32px; background: transparent; border: 0; border-radius: var(--radius); color: var(--muted); font-size: 18px; }
+.vf-offer-x:hover { color: #fff; background: rgba(157, 157, 255, 0.1); }
+
+@media (prefers-reduced-motion: reduce) { .vf-icon, .btn { transition: none; } }
