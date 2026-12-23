@@ -269,7 +269,7 @@ class Runtime:
         done = f"status {status}; phase {self.sess.phase}; edits {len(self.sess.edits)}; verdict rows {len(self.sess.verdict)}"
         if a:
             try:
-                flows.save_session(self.sess, a, title, status)
+                flows.save_session(self.sess, a, title, status, getattr(self, "tags", None))
             except OSError as e:
                 self.console.status("warn", f"could not save history: {e}")
         if self.memory.available and self.memory.started:

@@ -8,6 +8,8 @@ const { Engine, findPython } = require('./lib/engine');
 const v = require('./lib/validate');
 const { allowExternal, isOwnPage } = require('./lib/urlallow');
 const { redact, scrub } = require('./lib/redact');
+const { createScheduler } = require('./lib/scheduler');
+const { randomUUID } = require('node:crypto');
 
 const DEV = process.argv.includes('--dev');
 const SHOT_DIR = (process.argv.find((a) => a.startsWith('--capture-dir=')) || '').slice('--capture-dir='.length) || null;
@@ -23,6 +25,7 @@ let win = null;
 let engine = null;
 let python = null;
 let engineError = null;
+let scheduler = null;
 const pickedFiles = new Set();
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -40,6 +43,24 @@ function writeSettings(patch) {
 
 // UI preferences only (the renderer may read and write these keys, nothing else in the file)
 const uiSettings = () => { const all = readSettings(); return Object.fromEntries(Object.keys(v.UI_SETTINGS).filter((k) => k in all).map((k) => [k, all[k]])); };
+
+// -- scheduled tasks: stored in the settings file, run by their own headless engine while the app is open ------------
+const readSchedules = () => (Array.isArray(readSettings().schedules) ? readSettings().schedules : []);
+function startScheduler() {
+  scheduler = createScheduler({
+    read: readSchedules,
+    write: (schedules) => writeSettings({ schedules }),
+    exists: (folder) => fs.existsSync(folder) && fs.statSync(folder).isDirectory(),
+    makeEngine: () => {
+      if (!python) throw new Error('Python 3.10+ was not found.');
+      return new Engine({ enginePath: enginePath(), python, cwd: app.getPath('home') });
+    },
+    changed: (s) => send('jade:event', { event: 'schedule_update', schedule: s }),
+    // the renderer turns this into a bell entry and, while the window is not focused, the system notification (jade:notify)
+    notify: (n) => send('jade:event', { event: 'schedule_run', schedule_id: n.id, status: n.status, title: n.title, body: n.body }),
+  });
+  if (!SHOT_DIR) scheduler.start(); // the evidence tour must not start real runs on a timer
+}
 
 // -- engine ------------------------------------------------------------------
 function enginePath() {
@@ -143,6 +164,32 @@ function registerIpc() {
   handle('jade:setBackend', async (p) => call('set_backend', v.backend(p), 120000));
   handle('jade:setAgents', async (p) => call('set_agents', v.setAgents(p)));
   handle('jade:cancelAgent', async (p) => call('cancel_agent', v.cancelAgent(p)));
+  handle('jade:compare', async (p) => call('compare', v.compare(p), 30000));
+  handle('jade:setAutoReview', async (p) => call('set_auto_review', v.autoReview(p)));
+  handle('jade:schedulesList', async () => scheduler.list());
+  handle('jade:scheduleSave', async (p) => {
+    const s = v.schedule(p);
+    if (!fs.existsSync(s.root) || !fs.statSync(s.root).isDirectory()) throw new Error('That folder does not exist.');
+    const list = readSchedules();
+    const at = list.findIndex((x) => x.id === s.id);
+    // saving starts the schedule from now: an edited time never fires for a slot that has already passed
+    if (s.id) {
+      if (at < 0) throw new Error('That schedule no longer exists.');
+      list[at] = { ...s, createdAt: Date.now(), lastRun: list[at].lastRun };
+    } else {
+      if (list.length >= v.MAX_SCHEDULES) throw new Error(`You can keep up to ${v.MAX_SCHEDULES} schedules.`);
+      list.push({ ...s, id: randomUUID(), createdAt: Date.now() });
+    }
+    writeSettings({ schedules: list });
+    return scheduler.list();
+  });
+  handle('jade:scheduleDelete', async (p) => {
+    const { id } = v.scheduleId(p);
+    if (scheduler.isRunning(id)) throw new Error('This schedule is running. Wait for it to finish.');
+    writeSettings({ schedules: readSchedules().filter((x) => x.id !== id) });
+    return scheduler.list();
+  });
+  handle('jade:scheduleRunNow', async (p) => { scheduler.runNow(v.scheduleId(p).id); return scheduler.list(); });
   handle('jade:setAccess', async (p) => call('set_access', v.access(p)));
   handle('jade:rememberBackend', async (p) => call('remember_backend', v.remember(p)));
   handle('jade:pickFolder', async () => {
@@ -330,6 +377,83 @@ async function tourAgents(js, until, shot, sleep) {
   await ev({ event: 'session', backend: TOUR_BACKEND, access: 'read', model: 'tour-model', memory: 'off', agents_mode: 'single', agents_max: 3 });
 }
 
+// automation tour: compare (engine-shaped events), schedules (real IPC and one real run on the fake backend), auto-review
+async function tourAuto(js, until, shot, sleep) {
+  const ev = (o) => js('window.jadeApp.handleEvent(' + JSON.stringify(o) + ')');
+  const clear = () => js("Array.from(document.getElementById('chat').children).forEach((c) => { if (c.id !== 'empty') c.remove(); })");
+  const bottom = () => js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+  await clear();
+  await ev({ event: 'session', backend: TOUR_BACKEND, access: 'edit', model: 'tour-model', memory: 'off', agents_mode: 'single', agents_max: 3 });
+  // 1. Compare: the dialog, then a finished compare card
+  await js("(() => { const i = document.getElementById('composer-input'); i.value = 'Add a --version flag to the CLI and a test for it.'; document.getElementById('compare-btn').click(); })()");
+  await until("document.querySelector('.cmp-dlg').open", 5000);
+  await js("(() => { const boxes = document.querySelectorAll('.cmp-dlg .cmp-row input[type=checkbox]'); for (let i = 0; i < Math.min(3, boxes.length); i += 1) { if (!boxes[i].disabled) { boxes[i].checked = true; boxes[i].dispatchEvent(new Event('change')); } } const m = document.querySelectorAll('.cmp-dlg .cmp-model'); if (m[0]) { m[0].value = 'opus'; m[0].dispatchEvent(new Event('input')); } })()");
+  await shot('auto-compare-dialog');
+  await js("document.querySelector('.cmp-dlg').close('cancel'); document.getElementById('composer-input').value = ''");
+  await js("(() => { const a = window.jadeApp; a.addUser('Add a --version flag to the CLI and a test for it.', []); a.state.busy = true; a.renderTop(); })()");
+  const dir = path.join(TOUR_ROOT || '.', '.jade-worktrees');
+  await ev({ event: 'agents_plan', compare: true, agents: [
+    { agent_id: 'a1', label: 'Claude Code opus', task: 'Add a --version flag', write: true, backend: 'claude', model: 'opus' },
+    { agent_id: 'a2', label: 'Codex', task: 'Add a --version flag', write: true, backend: 'codex', model: '' },
+    { agent_id: 'a3', label: 'Kiro', task: 'Add a --version flag', write: true, backend: 'kiro', model: '' }] });
+  for (const id of ['a1', 'a2', 'a3']) await ev({ event: 'agent_start', agent_id: id, label: id, workdir: path.join(dir, id) });
+  await ev({ event: 'agent_done', agent_id: 'a1', status: 'done', text: 'Added `--version` to `cli/main.py` and a test in `tests/test_version.py`.\n\n- prints the package version\n- exit code 0', detail: '', elapsed_ms: 48200, changed_files: ['cli/main.py', 'tests/test_version.py', 'README.md'] });
+  await ev({ event: 'agent_done', agent_id: 'a2', status: 'done', text: 'Added the flag and one test. All tests pass.', detail: '', elapsed_ms: 31400, changed_files: ['cli/main.py', 'tests/test_version.py'] });
+  await ev({ event: 'agent_done', agent_id: 'a3', status: 'error', text: '', detail: 'KIRO not found; install it and run: kiro-cli login', elapsed_ms: 1200, changed_files: [] });
+  await ev({ event: 'agents_done', count: 3, ok: 2, failed: 1 });
+  const diffA = ['diff --git a/cli/main.py b/cli/main.py', '--- a/cli/main.py', '+++ b/cli/main.py', '@@ -4,6 +4,10 @@ def main(argv):', '     parser = argparse.ArgumentParser()', "+    parser.add_argument('--version', action='version', version=__version__)", '     args = parser.parse_args(argv)', '-    return run(args)', '+    return run(args) or 0'];
+  const diffB = ['diff --git a/cli/main.py b/cli/main.py', '--- a/cli/main.py', '+++ b/cli/main.py', '@@ -4,6 +4,8 @@ def main(argv):', "+    parser.add_argument('--version', action='store_true')", '     args = parser.parse_args(argv)', '+    if args.version:', "+        print(__version__)"];
+  await ev({ event: 'compare_done', agents: [
+    { agent_id: 'a1', label: 'Claude Code opus', backend: 'claude', model: 'opus', status: 'done', elapsed_ms: 48200, changed_files: ['cli/main.py', 'tests/test_version.py', 'README.md'], diffstat: { files: 3, additions: 42, deletions: 6 }, diff: diffA, detail: '' },
+    { agent_id: 'a2', label: 'Codex', backend: 'codex', model: '', status: 'done', elapsed_ms: 31400, changed_files: ['cli/main.py', 'tests/test_version.py'], diffstat: { files: 2, additions: 18, deletions: 2 }, diff: diffB, detail: '' },
+    { agent_id: 'a3', label: 'Kiro', backend: 'kiro', model: '', status: 'error', elapsed_ms: 1200, changed_files: [], diffstat: { files: 0, additions: 0, deletions: 0 }, diff: [], detail: 'KIRO not found; install it and run: kiro-cli login' }] });
+  await ev({ event: 'done', status: 'done', text: 'Compared 3 runs: 2 finished.', detail: '' });
+  await js("(() => { const c = document.getElementById('chat'); const k = document.querySelector('.cmp-card'); c.scrollTop = k.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop - 16; })()");
+  await shot('auto-compare');
+
+  // 2. Schedules: saved through the real IPC, one run for real on the fake backend
+  if (TOUR_ROOT) {
+    const save = (o) => js(`window.jade.scheduleSave(${JSON.stringify(o)}).then((r) => r.ok ? r.value : Promise.reject(r.error))`);
+    const common = { root: TOUR_ROOT, backend: TOUR_BACKEND, access: 'read' };
+    await save({ ...common, title: 'Weekday standup digest', prompt: 'Summarise what changed in this repo since yesterday. Reply with exactly: JADE ONLINE', mode: 'days', days: [1, 2, 3, 4, 5], time: '09:00' });
+    await save({ ...common, title: 'Dependency check', prompt: 'List outdated dependencies and say which are risky.', mode: 'hours', everyHours: 6 });
+    const list = await save({ ...common, title: 'Friday docs review', prompt: 'Check the docs for stale commands.', mode: 'days', days: [5], time: '16:30', enabled: false });
+    const first = list.find((s) => s.title === 'Weekday standup digest');
+    await js(`window.jade.scheduleRunNow({ id: ${JSON.stringify(first.id)} })`);
+    const ran = await until(`window.jade.schedulesList().then((r) => r.value.some((s) => s.lastRun && s.lastRun.status === 'done'))`, 120000);
+    if (!ran) console.error('[tour] failed: the scheduled run did not finish');
+    const hist = path.join(process.env.JADE_CONFIG_DIR || '', 'history');
+    const tagged = fs.existsSync(hist) && fs.readdirSync(hist).some((f) => { try { return (JSON.parse(fs.readFileSync(path.join(hist, f), 'utf8')).tags || []).includes('scheduled'); } catch { return false; } });
+    if (!tagged) console.error('[tour] failed: no history file is tagged scheduled');
+  }
+  await js("window.jadeApp.openPage('schedules')");
+  await until("document.querySelectorAll('.sch-card').length >= 1", 10000);
+  await shot('auto-schedules');
+  await js("document.querySelector('.page-toolbar .btn-primary').click()");
+  await until("document.querySelector('.sch-dlg').open", 5000);
+  await js("(() => { const t = document.querySelector('.sch-dlg input[type=text]'); t.value = 'Morning review'; const p = document.querySelector('.sch-dlg textarea'); p.value = 'Review the open changes and list risks.'; })()");
+  await shot('auto-schedules-form');
+  await js("document.querySelector('.sch-dlg').close('cancel')");
+  await js("window.jadeApp.closePage()");
+
+  // 3. Auto-review: the setting, then approval cards with the reviewer's note
+  await js("window.jadeApp.auto.setAutoReview(true)");
+  await js("window.jadeApp.openPage('settings', { tab: 'security' })");
+  await until("document.querySelector('.tab-panel .set-row')", 5000);
+  await shot('auto-review-setting');
+  await js("window.jadeApp.closePage()");
+  await clear();
+  await js("(() => { const a = window.jadeApp; a.addUser('Run the tests, then install left-pad.', []); a.state.busy = true; a.renderTop(); })()");
+  await ev({ event: 'approval_request', approval_id: 9101, prompt: 'Run npm test in the project? [y]es [n]o', choices: ['y', 'n'] });
+  await ev({ event: 'auto_review', approval_id: 9101, decision: 'APPROVE', reason: 'Runs the project\u2019s own test script. Local and read only.' });
+  await ev({ event: 'approval_request', approval_id: 9102, prompt: 'Run npm install left-pad? [y]es [n]o', choices: ['y', 'n'] });
+  await ev({ event: 'auto_review', approval_id: 9102, decision: 'ASK', reason: 'It installs packages.' });
+  await bottom();
+  await shot('auto-review');
+  await ev({ event: 'done', status: 'done', text: '', detail: '' });
+  await js("window.jadeApp.auto.setAutoReview(false)");
+}
+
 async function tour() {
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -426,6 +550,7 @@ async function tour() {
     await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
     await tourAgents(js, until, shot, sleep);
     await tourPages(js, until, shot);
+    await tourAuto(js, until, shot, sleep);
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');
@@ -442,6 +567,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(DEV ? Menu.getApplicationMenu() : null);
   harden();
   registerIpc();
+  startScheduler();
   createWindow();
   if (SHOT_DIR && TOUR_ROOT) writeSettings({ lastRoot: TOUR_ROOT });
   const ok = await startEngine();
@@ -450,6 +576,7 @@ app.whenReady().then(async () => {
 
 let quitting = false;
 app.on('before-quit', async (e) => {
+  if (scheduler) scheduler.stop();
   if (quitting || !engine) return;
   e.preventDefault();
   quitting = true;

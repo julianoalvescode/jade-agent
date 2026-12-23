@@ -216,6 +216,7 @@
     }
     const main = btn('sx-main');
     main.appendChild(el('span', 'h-title', h.title || 'Untitled'));
+    if ((h.tags || []).includes('scheduled')) main.appendChild(el('span', 'st st-idle sx-tag', 'scheduled'));
     main.appendChild(el('span', 'h-meta', [fmtTime(h.time), h.project, h.status].filter(Boolean).join(' \u00b7 ')));
     if (sx.current === h.id) main.setAttribute('aria-current', 'true');
     main.addEventListener('click', () => { sx.current = h.id; act().openSession(h.id).then(renderSessions).catch((e) => toast(e.message)); });
@@ -429,9 +430,13 @@
       list.push({ label: 'Agents: ' + mode, group: 'Agents', hint: hooks.agents && hooks.agents.mode() === mode ? 'current' : '', run: () => a.setAgents(mode) });
     });
     list.push({ label: 'Open Settings', group: 'App', hint: '', run: () => a.openSettings() });
-    [['memory', 'Memory'], ['skills', 'Skills'], ['chat', 'Chat']].forEach(([page, nice]) => {
+    [['memory', 'Memory'], ['skills', 'Skills'], ['schedules', 'Schedules'], ['chat', 'Chat']].forEach(([page, nice]) => {
       list.push({ label: 'Open ' + nice, group: 'App', hint: '', run: () => { if (hooks.openPage) hooks.openPage(page); } });
     });
+    if (hooks.auto) {
+      list.push({ label: 'Compare on\u2026 (run the message on 2 or 3 AIs)', group: 'Chat', hint: '', run: () => hooks.auto.openCompare() });
+      list.push({ label: 'Auto-review safe steps: ' + (hooks.auto.autoReview() ? 'turn off' : 'turn on'), group: 'Mode', hint: hooks.auto.autoReview() ? 'on' : 'off', run: () => hooks.auto.setAutoReview(!hooks.auto.autoReview()) });
+    }
     list.push({ label: 'Toggle sidebar', group: 'View', hint: MOD + '+B', run: toggleSidebar });
     list.push({ label: 'Toggle right panel', group: 'View', hint: '', run: () => hooks.emit('panel:toggle') });
     list.push({ label: 'Show notifications', group: 'View', hint: '', run: () => openPop() });

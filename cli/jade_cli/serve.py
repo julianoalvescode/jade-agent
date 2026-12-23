@@ -6,9 +6,10 @@ Requests (one JSON object per line, `id` is echoed in the `reply`):
   uplinks {root}   doctor {root}   history {session_id?}   changes {file?}   ls {depth?}   context   shutdown
   rename_session {session_id, title}   delete_session {session_id}   pin_session {session_id, pinned}   (serve_shell.py)
   memory_list   memory_search   skills_list   skill_read   (desktop pages: serve_pages.py)
+  compare {text, targets}   set_auto_review {enabled}   (serve_auto.py)   start_session also takes tags: ["scheduled"]
 Events: reply, uplinks, session, phase, text_delta, tool_call, diff, approval_request, usage, critique, verdict,
         status, error, doctor, history, done, agents_plan, agent_start, agent_text, agent_tool, agent_done, agents_done
-        (sub-agents, parallel mode only; see agents.py).
+        (sub-agents, parallel mode only; see agents.py), compare_done, auto_review (serve_auto.py).
 Nothing but protocol lines is ever written to stdout.
 """
 from __future__ import annotations
@@ -32,6 +33,7 @@ from . import tools as toolmod
 from .safety import redact
 from .serve_shell import ShellRequests, pinned_ids
 from .serve_pages import PagesMixin
+from .serve_auto import AutoMixin
 from .ui import PHASES
 
 ACCESS = ("read", "edit", "yolo")
@@ -102,7 +104,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ShellRequests, PagesMixin):
+class Server(ShellRequests, PagesMixin, AutoMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider
@@ -141,6 +143,8 @@ class Server(ShellRequests, PagesMixin):
         choices = ["y", "n", "a"] if "[a]lways" in prompt else (["y", "n"] if "[y]es" in prompt else None)
         self.emit({"event": "approval_request", "approval_id": aid, "prompt": prompt.strip(" >"), "choices": choices,
                    **({"agent_id": agent_id} if agent_id else {})})
+        if self.auto_review and choices:
+            self.start_auto_review(aid, prompt.strip(" >"), q)
         try:
             return str(q.get())
         finally:
@@ -247,7 +251,8 @@ class Server(ShellRequests, PagesMixin):
                 except (OSError, ValueError):
                     continue
                 out.append({"id": p.stem, "title": d.get("title", ""), "status": d.get("status", ""), "project": d.get("project", ""),
-                            "cost": d.get("cost_estimate_usd", 0), "time": d.get("time", ""), "pinned": p.stem in pins})
+                            "cost": d.get("cost_estimate_usd", 0), "time": d.get("time", ""), "pinned": p.stem in pins,
+                            "tags": d.get("tags", [])})
             self.emit({"event": "history", "sessions": out})
         self.reply(rid)
 
@@ -277,6 +282,10 @@ class Server(ShellRequests, PagesMixin):
         if access == "yolo" and not rt.bridge:
             raise ValueError("yolo is only for claude, codex and kiro backends")
         rt.agents_mode, rt.agents_max = amode, amax
+        tags = req.get("tags", [])
+        if not isinstance(tags, list) or any(t not in ("scheduled",) for t in tags):
+            raise ValueError("tags may only contain scheduled")
+        rt.tags = list(dict.fromkeys(tags))
         self.rt = rt
         brief = rt.start_memory(req.get("title") or f"{root.name} session") if req.get("memory", True) else ""
         rt.build_agent(brief)
