@@ -14,6 +14,16 @@ const cfg = path.join(tmp, 'cfg');
 const shots = path.join(tmp, 'shots');
 const project = path.join(tmp, 'project');
 fs.mkdirSync(cfg); fs.mkdirSync(project);
+// A tiny git project with a few edits, so the side panel's Changes tab has something to show.
+try {
+  const git = (...a) => require('node:child_process').execFileSync('git', ['-c', 'user.name=jade', '-c', 'user.email=jade@example.invalid', ...a], { cwd: project, stdio: 'ignore' });
+  fs.mkdirSync(path.join(project, 'src'));
+  fs.writeFileSync(path.join(project, 'README.md'), '# Demo\nOne line.\n');
+  fs.writeFileSync(path.join(project, 'src', 'app.js'), 'const a = 1;\nconst b = 2;\n');
+  git('init', '-q'); git('add', '.'); git('commit', '-q', '-m', 'init');
+  fs.writeFileSync(path.join(project, 'src', 'app.js'), 'const a = 1;\nconst b = 3;\nconst c = 4;\n');
+  fs.writeFileSync(path.join(project, 'notes.txt'), 'new file\n');
+} catch { /* git is optional: the tour then shows the empty state */ }
 const FAKE = path.join(REPO, 'tests', 'fake_backend.py');
 fs.writeFileSync(path.join(cfg, 'config.json'), JSON.stringify({ backends: { claude: { path: FAKE }, codex: { path: FAKE }, kiro: { path: FAKE } } }));
 
@@ -27,7 +37,7 @@ child.stderr.on('data', (d) => { out += d; });
 const timer = setTimeout(() => { console.error('smoke: timeout'); child.kill(); }, 180000);
 child.on('exit', (code) => {
   clearTimeout(timer);
-  const want = ['0-empty', '1-uplinks', '3-chat-answer', 'chat-1-tools-queue', 'chat-2-diff-approval', 'chat-3-options', '5-settings', '6-yolo-confirm'];
+  const want = ['0-empty', '1-uplinks', '3-chat-answer', 'chat-1-tools-queue', 'chat-2-diff-approval', 'chat-3-options', '5-settings', '6-yolo-confirm', 'panel-team', 'panel-changes', 'panel-diff', 'panel-context', 'panel-files'];
   // SMOKE_KEEP=<folder> keeps a copy of the screenshots for review.
   if (process.env.SMOKE_KEEP && fs.existsSync(shots)) fs.cpSync(shots, process.env.SMOKE_KEEP, { recursive: true });
   const have = fs.existsSync(shots) ? fs.readdirSync(shots).map((f) => f.replace(/\.png$/, '')) : [];

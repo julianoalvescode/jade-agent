@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="features/chat.css">
   <link rel="stylesheet" href="features/shell.css">
+  <link rel="stylesheet" href="features/panel.css">
 </head>
 <body>
   <a class="skip" href="#composer-input">Skip to the message box</a>
@@ -42,6 +43,7 @@
         </div>
         <span class="meta" id="usage-meta" title="Usage reported by the AI"><span class="meta-label">tok</span> <span id="usage-text">0 in &#xb7; 0 out</span></span>
         <span class="meta" id="memory-meta" title="Project memory"><span class="meta-label">mem</span> <span id="memory-state">off</span></span>
+        <button class="icon-btn panel-toggle" id="panel-toggle" type="button" aria-controls="panel" aria-pressed="false" aria-expanded="false" title="Side panel (Ctrl+J)"><span class="panel-glyph" aria-hidden="true"></span><span class="sr-only">Toggle side panel</span></button>
       </header>
 
       <ol class="stepper" id="stepper" aria-label="Team lifecycle"></ol>
@@ -70,6 +72,8 @@
         </div>
       </form>
     </main>
+
+    <aside class="panel" id="panel" aria-label="Side panel" hidden></aside>
   </div>
 
   <dialog class="modal" id="uplinks-modal" aria-labelledby="uplinks-title">
@@ -133,5 +137,6 @@
   <script src="features/chat.js"></script>
   <script src="app.js"></script>
   <script src="features/shell.js"></script>
+  <script src="features/panel.js"></script>
 </body>
 </html>

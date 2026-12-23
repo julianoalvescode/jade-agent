@@ -118,6 +118,22 @@ function registerIpc() {
     note.show();
     return true;
   });
+  handle('jade:changes', async (p) => call('changes', v.changes(p), 20000));
+  handle('jade:ls', async (p) => call('ls', v.ls(p), 20000));
+  handle('jade:context', async () => call('context', {}, 10000));
+  handle('jade:showFolder', async (p) => {
+    // local path only: the saved project folder, or a file inside it. Nothing else is ever opened.
+    const rel = v.showFolder(p).file;
+    const root = readSettings().lastRoot;
+    if (!root || !fs.existsSync(root) || !fs.statSync(root).isDirectory()) throw new Error('There is no project folder.');
+    if (!rel) { const err = await shell.openPath(root); if (err) throw new Error(err); return true; }
+    const target = path.resolve(root, rel);
+    const inside = path.relative(path.resolve(root), target);
+    if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) throw new Error('That file is outside the project.');
+    if (!fs.existsSync(target)) throw new Error('That file no longer exists.');
+    shell.showItemInFolder(target);
+    return true;
+  });
   handle('jade:send', async (p) => call('send', v.send(p), 30000));
   handle('jade:approve', async (p) => call('approve', v.approve(p)));
   handle('jade:cancel', async () => call('cancel', {}));
@@ -262,6 +278,32 @@ async function tour() {
       done += 1;
       await shot(done === 1 ? '3-chat-answer' : '4-phases-verdict');
     }
+    // side panel: one shot per tab, then a file diff, then close it so the later shots are unchanged
+    await js("document.getElementById('panel-toggle').click()");
+    // the fake backend prints no team markers, so feed the panel a few engine-shaped events for the Team shot
+    send('jade:event', { event: 'phase', phase: 5, name: 'BUILD' });
+    send('jade:event', { event: 'critique', items: [{ question: 'Does the rule make sense?', answer: 'Yes, it matches the U.S.' }, { question: 'How do we prove it?', answer: 'Unit test plus one E2E.' }] });
+    send('jade:event', { event: 'verdict', rows: [
+      { role: 'Front end', question: 'Is the UI done?', verdict: 'PASS', evidence: 'npm test', state: 'PASS' },
+      { role: 'Back end', question: 'Contract ok?', verdict: 'FAIL', evidence: 'missing field', state: 'FAIL' },
+      { role: 'Security', question: 'Input validated?', verdict: 'BLOCKED', evidence: 'needs review', state: 'BLOCKED' },
+      { role: 'SRE', question: 'Runbook?', verdict: 'N/A', evidence: '', state: 'NOT RUN' }] });
+    await js("document.getElementById('panel-tab-team').click()");
+    await sleep(300);
+    await shot('panel-team');
+    await js("document.getElementById('panel-tab-changes').click()");
+    await until("document.querySelectorAll('#panel .file-row').length > 0", 15000);
+    await shot('panel-changes');
+    await js("document.querySelector('#panel .file-row').click()");
+    await until("document.querySelectorAll('#panel .panel-diff span').length > 1", 15000);
+    await shot('panel-diff');
+    await js("document.getElementById('panel-tab-context').click()");
+    await shot('panel-context');
+    await js("document.getElementById('panel-tab-files').click()");
+    await until("document.querySelectorAll('#panel .tree-row').length > 0", 15000);
+    await js("(() => { const b = document.querySelector('#panel .tree-btn[aria-expanded]'); if (b) b.click(); })()");
+    await shot('panel-files');
+    await js("document.getElementById('panel-toggle').click()");
     // shell: sessions list with groups, pin and the row menu; command palette; notification center
     seedSessions();
     await js('window.jadeApp.actions.loadHistory()');

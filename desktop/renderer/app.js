@@ -25,6 +25,14 @@
     hooks.emit = (name, data) => { (listeners[name] || []).forEach((fn) => { try { fn(data); } catch (e) { console.warn('hook failed:', name, e.message); } }); };
   }
   hooks.state = state;
+  // -- hook for feature modules (renderer/features/*.js). Additive: other areas may already have defined jadeApp. --
+  const hub = window.jadeApp = window.jadeApp || {};
+  if (!hub.on) {
+    const subs = {};
+    hub.on = (name, fn) => { (subs[name] = subs[name] || []).push(fn); };
+    hub.emit = (name, data) => { (subs[name] || []).forEach((fn) => { try { fn(data); } catch (e) { console.warn('jadeApp listener failed:', name); } }); };
+  }
+  hub.getState = () => ({ root: state.root, backend: state.backend, access: state.access, session: state.session, busy: state.busy, attachments: state.attachments.slice() });
 
   // -- small helpers ---------------------------------------------------------
   function toast(text) {
@@ -45,6 +53,7 @@
   function copyText(text, btn) {
     call('copy', { text }).then(() => { if (btn) { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1600); } }).catch((e) => toast(e.message));
   }
+  hub.toast = toast;
   function wireLinks(root) {
     root.querySelectorAll('a[data-href]').forEach((a) => a.addEventListener('click', (ev) => {
       ev.preventDefault();
@@ -87,6 +96,7 @@
     $('send').title = state.busy ? 'Queue this message; Jade gets it when the run ends' : 'Send';
     $('stop').hidden = !state.busy;
     const queued = JadeChat.queueSize();
+    hub.emit('state');
     $('composer-hint').textContent = state.busy ? (queued ? `Jade is working…  queued` : 'Jade is working… type to steer, it is queued.') : (state.root ? '' : 'Choose a project folder first.');
   }
 
@@ -142,6 +152,7 @@
     JadeChat.resetTools();
     renderTop();
     renderStepper();
+    hub.emit('chat:clear');
   }
   function addUser(text, files, plain) {
     closeAnswer();
@@ -401,6 +412,7 @@
   function renderAttachments() {
     const box = $('attachments');
     box.textContent = '';
+    hub.emit('state');
     state.attachments.forEach((p, i) => {
       const a = el('span', 'att', p);
       const x = el('button', '', '×');

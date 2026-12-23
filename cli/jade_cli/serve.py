@@ -3,7 +3,7 @@
 Requests (one JSON object per line, `id` is echoed in the `reply`):
   start_session {root, backend, access, model, title, memory}   send {text, team}   approve {approval_id, answer}
   cancel   set_backend {backend}   set_access {access}   remember_backend {backend}
-  uplinks {root}   doctor {root}   history {session_id?}   shutdown
+  uplinks {root}   doctor {root}   history {session_id?}   changes {file?}   ls {depth?}   context   shutdown
   rename_session {session_id, title}   delete_session {session_id}   pin_session {session_id, pinned}   (serve_shell.py)
 Events: reply, uplinks, session, phase, text_delta, tool_call, diff, approval_request, usage, critique, verdict,
         status, error, doctor, history, done.
@@ -24,6 +24,7 @@ from . import __version__
 from . import backends as backmod
 from . import config as cfgmod
 from . import flows
+from . import serve_panel
 from . import tools as toolmod
 from .safety import redact
 from .serve_shell import ShellRequests, pinned_ids
@@ -368,6 +369,15 @@ class Server(ShellRequests):
             raise ValueError("backend must be claude, codex, kiro, api or auto")
         cfgmod.set_value("backend", name)
         self.reply(rid)
+
+    def do_changes(self, rid, req):
+        serve_panel.handle(self, rid, req, "changes")
+
+    def do_ls(self, rid, req):
+        serve_panel.handle(self, rid, req, "ls")
+
+    def do_context(self, rid, req):
+        serve_panel.handle(self, rid, req, "context")
 
     def do_shutdown(self, rid, req):
         self.reply(rid)
