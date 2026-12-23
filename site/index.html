@@ -3,309 +3,338 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Jade — Senior full-stack engineer agent</title>
-  <meta name="description" content="Jade is a senior full-stack engineer agent for Claude Code and other AI coding tools. Quality, scalability, security, performance and UI/UX, always spec-driven with OpenSpec.">
-  <meta property="og:title" content="Jade — Senior full-stack engineer agent">
-  <meta property="og:description" content="Hand Jade a ticket, a Figma screen or a full-stack feature. She plans it in OpenSpec, builds it and proves it.">
+  <title>Jade — The agent that thinks like a team</title>
+  <meta name="description" content="Jade 2.1 is a whole critical team in one agent: senior engineer, product, UX, security, SRE and QA review every task. Plans in OpenSpec, proves every criterion.">
+  <meta property="og:title" content="Jade — The agent that thinks like a team">
+  <meta property="og:description" content="Senior engineer, product, UX, security, SRE and QA review on every task. Plans in OpenSpec and proves every criterion.">
   <meta property="og:type" content="website">
-  <meta name="theme-color" content="#141318">
+  <meta name="theme-color" content="#0b0b1f">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="styles.css">
   <script>document.documentElement.classList.replace('no-js', 'js');</script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
-  <header class="site-header" data-header>
+  <div class="announce">
+    <p>Jade 2.1 is now a whole critical team</p>
+    <a class="announce-btn" href="https://github.com/julianoalvescode/jade-agent">See what’s new</a>
+  </div>
+
+  <header class="site-header">
     <nav class="container nav" aria-label="Main">
-      <a class="brand" href="#top" aria-label="Jade home" translate="no">
-        <svg class="brand-mark" viewBox="2 4 28 23" width="28" height="23" aria-hidden="true"><g fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M15 14.6 10.2 8.2 4.4 9.1l.9 5.1z"/><path d="M17 14.6l4.8-6.4 5.8.9-.9 5.1z"/><path d="M15 16.4l-7.2.9 5.3 6.6z"/><path d="M17 16.4l7.2.9-5.3 6.6z"/></g><rect x="15.4" y="11.2" width="1.2" height="11.6" rx="0.6" fill="currentColor"/><g fill="none" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"><path d="M15.7 11.4c-.4-2.2-1.4-3.6-2.9-4.5"/><path d="M16.3 11.4c.4-1.9 1.2-3.1 2.3-3.9"/></g><path d="M19.4 5.2l1.1 1.1-1.1 1.1-1.1-1.1z" fill="currentColor"/></svg>
-        Jade
-      </a>
+      <ul class="nav-links nav-left" id="nav-links" data-nav-links>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#roles">Roles</a></li>
+        <li><a href="#surfaces">Surfaces</a></li>
+        <li class="nav-m"><a href="#install">Install</a></li>
+        <li class="nav-m"><a href="#faq">FAQ</a></li>
+        <li class="nav-m"><a href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
+      </ul>
+      <a class="wordmark" href="#top" aria-label="Jade Agent, home" translate="no"><span>Jade</span><span>Agent</span></a>
+      <ul class="nav-links nav-right">
+        <li><a href="#install">Install</a></li>
+        <li><a href="#faq">FAQ</a></li>
+        <li><a class="nav-box" href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
+      </ul>
       <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" data-nav-toggle>
         <span class="sr-only">Menu</span>
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
-      <ul class="nav-links" id="nav-links" data-nav-links>
-        <li><a href="#jobs">What she does</a></li>
-        <li><a href="#openspec">OpenSpec</a></li>
-        <li><a href="#skills">Skills</a></li>
-        <li><a href="#install">Install</a></li>
-        <li><a href="#faq">FAQ</a></li>
-        <li><a class="nav-cta" href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
-      </ul>
     </nav>
   </header>
 
   <main id="main">
     <section class="hero" id="top" aria-labelledby="hero-title">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <h1 class="hero-title" id="hero-title">The engineer that ships with evidence</h1>
-          <p class="hero-lead">Hand Jade a ticket, a Figma screen or a full-stack feature. She plans it in OpenSpec, builds it with your project’s own patterns and shows proof for every criterion.</p>
-          <div class="hero-actions">
-            <a class="btn btn-accent" href="#install">Install Jade</a>
-            <a class="btn btn-ghost" href="https://github.com/julianoalvescode/jade-agent">View the source</a>
-          </div>
-          <p class="hero-meta">Works in Claude Code, Codex, Cursor, Copilot, Windsurf, Gemini CLI and Cline.</p>
+      <div class="burst" aria-hidden="true"></div>
+      <div class="hero-art art" data-art="avatar" data-cell="7" aria-hidden="true">
+        <canvas></canvas>
+        <img class="art-img" src="jade-avatar.svg" alt="" width="600" height="800">
+      </div>
+      <div class="container hero-copy">
+        <h1 class="hero-title" id="hero-title">The agent that<br>thinks like a team</h1>
+        <p class="hero-lead">Senior engineer, product, UX, security, SRE and QA review on every task. Jade plans in OpenSpec and proves every criterion.</p>
+        <div class="hero-actions">
+          <a class="btn" href="#install">Install Jade</a>
+          <a class="link-arrow" href="https://github.com/julianoalvescode/jade-agent">View on GitHub <span aria-hidden="true">↗</span></a>
         </div>
+      </div>
 
-        <div class="demo" data-demo>
-          <div class="demo-bar">
-            <span class="demo-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-            <div class="demo-tabs" role="tablist" aria-label="Example sessions">
-              <button class="demo-tab" type="button" role="tab" id="tab-bug" aria-controls="panel-bug" aria-selected="true">Bug fix</button>
-              <button class="demo-tab" type="button" role="tab" id="tab-figma" aria-controls="panel-figma" aria-selected="false" tabindex="-1">Figma screen</button>
-              <button class="demo-tab" type="button" role="tab" id="tab-api" aria-controls="panel-api" aria-selected="false" tabindex="-1">Full-stack</button>
+      <div class="container">
+        <div class="app" data-demo>
+          <div class="app-bar">
+            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="app-tab"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 4l5-2 5 2v4c0 3-2.3 5-5 6-2.7-1-5-3-5-6z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>Jade</span>
+            <span class="app-url" aria-hidden="true">~/acme · jade-team</span>
+          </div>
+          <div class="app-body">
+            <div class="side">
+              <p class="side-brand">Jade <span>// team</span></p>
+              <p class="side-label">Sessions</p>
+              <div class="side-tabs" role="tablist" aria-label="Example sessions" aria-orientation="vertical">
+                <button class="side-tab" type="button" role="tab" id="tab-bug" aria-controls="panel-bug" aria-selected="true"><strong>Double charge</strong><span>Bug · R2</span></button>
+                <button class="side-tab" type="button" role="tab" id="tab-api" aria-controls="panel-api" aria-selected="false" tabindex="-1"><strong>Orders list</strong><span>Full stack · R2</span></button>
+                <button class="side-tab" type="button" role="tab" id="tab-pay" aria-controls="panel-pay" aria-selected="false" tabindex="-1"><strong>Refund rule</strong><span>Money · R3</span></button>
+              </div>
+            </div>
+
+            <div class="chat">
+              <div class="panel" role="tabpanel" id="panel-bug" aria-labelledby="tab-bug" tabindex="0">
+                <p class="bubble">Customers get charged twice when they double-click Pay. Fix it.</p>
+                <div class="blk">
+                  <p class="blk-title">Context 360</p>
+                  <ul class="kv">
+                    <li><b>Read</b><span>acme-web, acme-api, ticket PAY-88, payment provider docs</span></li>
+                    <li><b>Blind spot</b><span>Production error rate. <em>Asked for read access to the dashboard.</em></span></li>
+                  </ul>
+                </div>
+                <div class="blk">
+                  <p class="blk-title">Team critique</p>
+                  <ul class="kv">
+                    <li><b>Functional</b><span><i class="st st-ok">READY</i> One charge per checkout, whatever the clicks.</span></li>
+                    <li><b>Technical</b><span><i class="st st-ok">FRONT ONLY</i> The API already accepts an idempotency key.</span></li>
+                    <li><b>Rules at risk</b><span>Retry after a real decline must still work.</span></li>
+                    <li><b>Open question</b><span>Key lifetime? <em>Owner: payments back end.</em></span></li>
+                  </ul>
+                </div>
+                <table class="verdicts">
+                  <caption class="sr-only">Team verdict</caption>
+                  <thead><tr><th scope="col">Role</th><th scope="col">Verdict</th><th scope="col">Evidence</th></tr></thead>
+                  <tbody>
+                    <tr><th scope="row">Front end</th><td><i class="st st-ok">PASS</i></td><td>Pay button blocks while in flight</td></tr>
+                    <tr><th scope="row">QA</th><td><i class="st st-ok">PASS</i></td><td>Double click makes one charge (test)</td></tr>
+                    <tr><th scope="row">Security</th><td><i class="st st-ok">PASS</i></td><td>Key is per session, not guessable</td></tr>
+                    <tr><th scope="row">SRE</th><td><i class="st st-blocked">BLOCKED</i></td><td>No access to production metrics</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="panel" role="tabpanel" id="panel-api" aria-labelledby="tab-api" tabindex="0" hidden>
+                <p class="bubble">Add an orders list with filters to the account page.</p>
+                <div class="blk">
+                  <p class="blk-title">Context 360</p>
+                  <ul class="kv">
+                    <li><b>Read</b><span>acme-web, acme-api, the U.S., Figma frame, orders schema</span></li>
+                    <li><b>Blind spot</b><span>Mobile app also reads <code>/orders</code>. <em>Asked for its repo.</em></span></li>
+                  </ul>
+                </div>
+                <div class="blk">
+                  <p class="blk-title">Team critique</p>
+                  <ul class="kv">
+                    <li><b>Functional</b><span><i class="st st-ok">READY WITH ASSUMPTIONS</i> Newest first, 20 per page.</span></li>
+                    <li><b>Technical</b><span><i class="st st-warn">NEEDS BACK END</i> Cursor pagination and an index are missing.</span></li>
+                    <li><b>Rules at risk</b><span>A user must never see another user’s orders.</span></li>
+                    <li><b>Open question</b><span>Empty state copy? <em>Owner: product.</em></span></li>
+                  </ul>
+                </div>
+                <table class="verdicts">
+                  <caption class="sr-only">Team verdict</caption>
+                  <thead><tr><th scope="col">Role</th><th scope="col">Verdict</th><th scope="col">Evidence</th></tr></thead>
+                  <tbody>
+                    <tr><th scope="row">Back end</th><td><i class="st st-ok">PASS</i></td><td>One query per page, no N+1</td></tr>
+                    <tr><th scope="row">Security</th><td><i class="st st-ok">PASS</i></td><td>Second user’s token gets 404</td></tr>
+                    <tr><th scope="row">UX/UI</th><td><i class="st st-ok">PASS</i></td><td>Loading, empty and error states</td></tr>
+                    <tr><th scope="row">QA</th><td><i class="st st-blocked">BLOCKED</i></td><td>Mobile contract unchecked</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="panel" role="tabpanel" id="panel-pay" aria-labelledby="tab-pay" tabindex="0" hidden>
+                <p class="bubble">Let support refund any order, no limit.</p>
+                <div class="blk">
+                  <p class="blk-title">Context 360</p>
+                  <ul class="kv">
+                    <li><b>Read</b><span>refund service, audit log, finance policy doc</span></li>
+                    <li><b>Blind spot</b><span>Who approves above the limit. <em>Asked finance for the policy owner.</em></span></li>
+                  </ul>
+                </div>
+                <div class="blk">
+                  <p class="blk-title">Team critique</p>
+                  <ul class="kv">
+                    <li><b>Functional</b><span><i class="st st-warn">NEEDS REFINEMENT</i> “No limit” breaks the finance approval rule.</span></li>
+                    <li><b>Technical</b><span><i class="st st-warn">BLOCKED</i> R3: money. Needs a human approval first.</span></li>
+                    <li><b>Better option</b><span>Limit per role, approval above it, audit entry on every refund.</span></li>
+                    <li><b>Open question</b><span>Limit values? <em>Owner: finance.</em></span></li>
+                  </ul>
+                </div>
+                <table class="verdicts">
+                  <caption class="sr-only">Team verdict</caption>
+                  <thead><tr><th scope="col">Role</th><th scope="col">Verdict</th><th scope="col">Evidence</th></tr></thead>
+                  <tbody>
+                    <tr><th scope="row">Product</th><td><i class="st st-blocked">BLOCKED</i></td><td>Rule conflicts with finance policy</td></tr>
+                    <tr><th scope="row">Security</th><td><i class="st st-blocked">BLOCKED</i></td><td>Needs per-role limit and audit</td></tr>
+                    <tr><th scope="row">Tech Lead</th><td><i class="st st-ok">PASS</i></td><td>Change fits the refund service</td></tr>
+                    <tr><th scope="row">Code</th><td><i class="st st-idle">NOT RUN</i></td><td>Waiting for the decision</td></tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
-
-          <div class="demo-panel" role="tabpanel" id="panel-bug" aria-labelledby="tab-bug" tabindex="0">
-            <p class="demo-repo">acme-storefront</p>
-            <p class="msg msg-user">Customers get charged twice when they double-click Pay. Fix it.</p>
-            <ol class="steps-log">
-              <li><span class="log-tag">openspec</span><span class="log-text">Created change <code>fix-double-charge</code> with proposal, spec and 4 tasks.</span></li>
-              <li><span class="log-tag">debug</span><span class="log-text">Root cause: <code>createCharge()</code> makes a new idempotency key per click, not per checkout.</span></li>
-              <li><span class="log-tag">fix</span><span class="log-text">Key per checkout session. Pay button disabled while a charge is in flight.</span></li>
-            </ol>
-            <pre class="diff" aria-label="Diff"><code><span class="d-file">src/checkout/createCharge.ts</span>
-<span class="d-del">- const key = crypto.randomUUID()</span>
-<span class="d-add">+ const key = session.idempotencyKey</span></code></pre>
-            <ul class="gate" aria-label="Quality gate">
-              <li><span class="st st-pass">PASS</span> Double click creates one charge (test)</li>
-              <li><span class="st st-pass">PASS</span> Button shows loading and blocks resubmit</li>
-              <li><span class="st st-notrun">NOT RUN</span> Payment sandbox: no credentials here</li>
-            </ul>
-          </div>
-
-          <div class="demo-panel" role="tabpanel" id="panel-figma" aria-labelledby="tab-figma" tabindex="0" hidden>
-            <p class="demo-repo">acme-dashboard</p>
-            <p class="msg msg-user">Implement this Figma screen: figma.com/design/…?node-id=12-345</p>
-            <ol class="steps-log">
-              <li><span class="log-tag">openspec</span><span class="log-text">Change <code>add-billing-page</code>: spec covers loading, empty and error states.</span></li>
-              <li><span class="log-tag">recon</span><span class="log-text">Reused <code>Card</code>, <code>Table</code> and <code>Button</code>. No new primitives.</span></li>
-              <li><span class="log-tag">grid</span><span class="log-text">Figma gap of 18 px flagged as off-grid. Used 16 px.</span></li>
-            </ol>
-            <pre class="diff" aria-label="Diff"><code><span class="d-file">src/pages/Billing.tsx</span>
-<span class="d-add">+ &lt;Card padding="lg"&gt;</span>
-<span class="d-add">+   &lt;Table rows={invoices} empty={&lt;EmptyInvoices /&gt;} /&gt;</span>
-<span class="d-add">+ &lt;/Card&gt;</span></code></pre>
-            <ul class="gate" aria-label="Quality gate">
-              <li><span class="st st-pass">PASS</span> Matches node 12-345 at 1440 and 375 px</li>
-              <li><span class="st st-pass">PASS</span> Keyboard, focus and contrast</li>
-              <li><span class="st st-pass">PASS</span> Zero unresolved off-grid spacing</li>
-            </ul>
-          </div>
-
-          <div class="demo-panel" role="tabpanel" id="panel-api" aria-labelledby="tab-api" tabindex="0" hidden>
-            <p class="demo-repo">acme-api + acme-web</p>
-            <p class="msg msg-user">Add an orders list with filters to the account page.</p>
-            <ol class="steps-log">
-              <li><span class="log-tag">openspec</span><span class="log-text">Change <code>add-orders-list</code>: contract in design, tasks for API, UI and tests.</span></li>
-              <li><span class="log-tag">api</span><span class="log-text"><code>GET /orders</code> with cursor pagination, filter allowlist and an index on <code>(user_id, created_at)</code>.</span></li>
-              <li><span class="log-tag">security</span><span class="log-text">Orders scoped to the signed-in user. Another user’s token gets 404.</span></li>
-            </ol>
-            <pre class="diff" aria-label="Diff"><code><span class="d-file">api/orders/repository.ts</span>
-<span class="d-del">- where: { id }</span>
-<span class="d-add">+ where: { id, userId: session.userId }</span></code></pre>
-            <ul class="gate" aria-label="Quality gate">
-              <li><span class="st st-pass">PASS</span> BOLA test with a second user</li>
-              <li><span class="st st-pass">PASS</span> One query per page, no N+1</li>
-              <li><span class="st st-pass">PASS</span> Front-end types match the OpenAPI schema</li>
-            </ul>
-          </div>
         </div>
       </div>
     </section>
 
-    <section class="section" id="jobs" aria-labelledby="jobs-title">
+    <section class="section alt" id="features" aria-labelledby="features-title">
       <div class="container">
-        <h2 class="section-title" id="jobs-title">What Jade can take on</h2>
-        <p class="section-lead">From a one-line bug to a feature that spans the API and the UI. She asks only when a choice changes the contract, the data or the security.</p>
-        <div class="jobs">
-          <article class="job">
-            <h3>Ticket to pull request</h3>
-            <p>Reads the Jira ticket and linked Confluence pages, checks the back-end contract, builds it and opens the PR with evidence.</p>
-            <p class="job-prompt">“Implement PROJ-123 and prepare the PR.”</p>
-          </article>
-          <article class="job">
-            <h3>Figma to code</h3>
-            <p>Reads one node, maps it to the components you already have and keeps the 8-point grid. No screen recreated from memory.</p>
-            <p class="job-prompt">“Build this frame with our design system.”</p>
-          </article>
-          <article class="job">
-            <h3>Full-stack features</h3>
-            <p>Designs the endpoint and the screen together: pagination, authorization per resource, indexes and matching types on both sides.</p>
-            <p class="job-prompt">“Add an orders list with filters, API and UI.”</p>
-          </article>
-          <article class="job">
-            <h3>Reviews and audits</h3>
-            <p>Reviews a diff for correctness, OWASP risks, performance and accessibility, with findings by file and line.</p>
-            <p class="job-prompt">“Review this PR for security and performance.”</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section mist" id="pillars" aria-labelledby="pillars-title">
-      <div class="container">
-        <h2 class="section-title" id="pillars-title">Five pillars on every change</h2>
-        <p class="section-lead">Checked in proportion to risk. When they conflict, the order is security, correctness, accessibility, performance, then taste.</p>
-        <div class="pillars" role="table" aria-label="Pillars by side">
-          <div class="pillar-row pillar-head" role="row">
-            <span role="columnheader">Pillar</span><span role="columnheader">Front end</span><span role="columnheader">Back end</span>
-          </div>
-          <div class="pillar-row" role="row">
-            <h3 role="rowheader">Quality</h3><p role="cell">Strict TypeScript, tests on behavior, code review.</p><p role="cell">Project layers, unit and integration tests.</p>
-          </div>
-          <div class="pillar-row" role="row">
-            <h3 role="rowheader">Scalability</h3><p role="cell">Reusable components, pagination, virtualized lists.</p><p role="cell">No local state, idempotent writes, queues, cache, limits.</p>
-          </div>
-          <div class="pillar-row" role="row">
-            <h3 role="rowheader">Security</h3><p role="cell">XSS, token storage, CSP, client-side OWASP.</p><p role="cell">BOLA/IDOR, mass assignment, injection, SSRF, secrets.</p>
-          </div>
-          <div class="pillar-row" role="row">
-            <h3 role="rowheader">Performance</h3><p role="cell">LCP, INP, CLS, bundle size, no waterfalls.</p><p role="cell">No N+1, indexes, <code>EXPLAIN</code>, timeouts, pool size.</p>
-          </div>
-          <div class="pillar-row" role="row">
-            <h3 role="rowheader">UI/UX</h3><p role="cell">Design system, 8-point grid, every state, WCAG 2.2 AA.</p><p role="cell">Clear errors and correct HTTP status codes.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section band" id="openspec" aria-labelledby="openspec-title">
-      <div class="container">
-        <h2 class="section-title" id="openspec-title">Agree first, then build</h2>
-        <p class="section-lead">Every Jade run happens inside OpenSpec. Questions stay in explore. Any code change, even a small fix, gets a change, and a task is ticked only when its evidence exists.</p>
-        <ol class="flow">
-          <li><span class="flow-step">01</span><h3>Explore</h3><p>Reads the repo and weighs options on the five pillars. No code.</p></li>
-          <li><span class="flow-step">02</span><h3>Propose</h3><p>Proposal, delta specs, design with one line per pillar, and tasks.</p></li>
-          <li><span class="flow-step">03</span><h3>Apply</h3><p>Builds task by task with the right skills for front end, back end, Figma and contract.</p></li>
-          <li><span class="flow-step">04</span><h3>Verify</h3><p>Runs the quality gate against every requirement and scenario.</p></li>
-          <li><span class="flow-step">05</span><h3>Archive</h3><p>Only when the gate says READY and you agree. Specs keep what shipped.</p></li>
-        </ol>
-      </div>
-    </section>
-
-    <section class="section" id="skills" aria-labelledby="skills-title">
-      <div class="container">
-        <h2 class="section-title" id="skills-title">One agent, loaded only when needed</h2>
-        <p class="section-lead">Two skills are always on. The rest load at the step that uses them, so the context stays small.</p>
-        <div class="table-wrap">
-          <table class="skills">
-            <thead>
-              <tr><th scope="col">Skill</th><th scope="col">Role</th><th scope="col">Loads when</th></tr>
-            </thead>
-            <tbody>
-              <tr><td><code>jade-workflow</code></td><td>Operating core: pillars, routing and evidence-backed delivery.</td><td><span class="tag tag-on">Always</span></td></tr>
-              <tr><td><code>jade-openspec</code></td><td>OpenSpec phases mapped to Jade’s skills and evidence.</td><td><span class="tag tag-on">Always</span></td></tr>
-              <tr><td><code>jade-frontend</code></td><td>UI recon, reuse-first, 8-point grid, web performance and UX.</td><td><span class="tag">UI code changes</span></td></tr>
-              <tr><td><code>jade-backend</code></td><td>API, data and migrations, scalability, API security, observability.</td><td><span class="tag">Server code changes</span></td></tr>
-              <tr><td><code>jade-figma-to-code</code></td><td>Figma node to production code with three-level token economy.</td><td><span class="tag">A Figma URL is given</span></td></tr>
-              <tr><td><code>jade-backend-contract</code></td><td>Checks endpoint, request, response and types against the back end.</td><td><span class="tag">An API is touched</span></td></tr>
-              <tr><td><code>jade-delivery</code></td><td>Jira, Confluence, GitHub and cross-repo work without duplicates.</td><td><span class="tag">Tickets or PRs</span></td></tr>
-              <tr><td><code>jade-test-scenarios</code></td><td>Complex scenario matrix by risk; full E2E journeys with screenshots, video, trace and a PDF report.</td><td><span class="tag">Complex rules or flows</span></td></tr>
-              <tr><td><code>frontend-quality-gate</code></td><td>Full-stack readiness by evidence: PASS, FAIL, BLOCKED, NOT RUN, N/A.</td><td><span class="tag">Code changed</span></td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="note">Plus 21 community skills pinned by commit in <code>skills-lock.json</code>, such as <code>ui-recon</code>, <code>spacing-system</code>, <code>contract-first</code>, <code>owasp-security-check</code> and <code>systematic-debugging</code>.</p>
-      </div>
-    </section>
-
-    <section class="section mist" id="surfaces" aria-labelledby="surfaces-title">
-      <div class="container surfaces">
-        <div>
-          <h2 class="section-title" id="surfaces-title">Works where you code</h2>
-          <p class="section-lead">Jade is a set of plain Markdown skills. The installer writes them where your client looks for skills.</p>
-        </div>
-        <div class="surface-lists">
-          <div>
-            <h3>AI clients</h3>
-            <ul class="chips" translate="no">
-              <li>Claude Code</li><li>Codex</li><li>Cursor</li><li>GitHub Copilot</li><li>Windsurf</li><li>Gemini CLI</li><li>Cline</li>
-            </ul>
-          </div>
-          <div>
-            <h3>Connectors</h3>
-            <ul class="chips" translate="no">
-              <li>Jira</li><li>Confluence</li><li>GitHub</li><li>Figma</li><li>OpenSpec</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="evidence" aria-labelledby="evidence-title">
-      <div class="container split">
-        <div>
-          <h2 class="section-title" id="evidence-title">No proof, no “done”</h2>
-          <p class="section-lead">Every task ends with a matrix: criterion, implementation, evidence and state. Written, validated, PR open, merged and deployed are never mixed up.</p>
-        </div>
-        <ul class="states" aria-label="Evidence states">
-          <li><span class="st st-pass">PASS</span> Checked, with concrete evidence.</li>
-          <li><span class="st st-fail">FAIL</span> Checked, and the requirement broke.</li>
-          <li><span class="st st-blocked">BLOCKED</span> Access, data or a decision is missing.</li>
-          <li><span class="st st-notrun">NOT RUN</span> Relevant but not run. Reason and risk stated.</li>
-          <li><span class="st st-notrun">N/A</span> The change does not touch it.</li>
+        <h2 class="display" id="features-title">Features</h2>
+        <ul class="features">
+          <li class="feature">
+            <p class="eyebrow">#1 Think</p>
+            <h3>Think as a team</h3>
+            <p>Seven phases on every task: intake, functional and technical refinement, design critique, build, review, close. Each role asks its hard question.</p>
+            <div class="art sq" data-art="rays" aria-hidden="true"><canvas></canvas></div>
+          </li>
+          <li class="feature">
+            <p class="eyebrow">#2 Context</p>
+            <h3>Context 360</h3>
+            <p>Reads every repo, doc, board, design and signal the change touches. Lists blind spots and asks for access instead of guessing.</p>
+            <div class="art sq" data-art="orbits" aria-hidden="true"><canvas></canvas></div>
+          </li>
+          <li class="feature">
+            <p class="eyebrow">#3 Remember</p>
+            <h3>Memory per repo</h3>
+            <p>Lessons, decisions and a handoff live in a database for each repository. RAG reads only the project in front of it.</p>
+            <div class="art sq" data-art="network" aria-hidden="true"><canvas></canvas></div>
+          </li>
+          <li class="feature">
+            <p class="eyebrow">#4 Agree</p>
+            <h3>Agree first</h3>
+            <p>Every change runs inside OpenSpec: explore, propose, apply, verify. A task is ticked only when its evidence exists.</p>
+            <div class="art sq" data-art="grid" aria-hidden="true"><canvas></canvas></div>
+          </li>
+          <li class="feature">
+            <p class="eyebrow">#5 Prove</p>
+            <h3>Prove it</h3>
+            <p>The quality gate ends each task with a matrix of criterion, evidence and state: PASS, FAIL, BLOCKED, NOT RUN or N/A.</p>
+            <div class="art sq" data-art="rings" aria-hidden="true"><canvas></canvas></div>
+          </li>
+          <li class="feature">
+            <p class="eyebrow">#6 Protect</p>
+            <h3>Safe by default</h3>
+            <p>Least agency. No deploys, permission changes or secrets without a request, and human approval before any external action on risky work.</p>
+            <div class="art sq" data-art="shield" aria-hidden="true"><canvas></canvas></div>
+          </li>
         </ul>
       </div>
     </section>
 
-    <section class="section mist" id="install" aria-labelledby="install-title">
+    <section class="section alt tail" id="roles" aria-labelledby="roles-title">
       <div class="container">
-        <h2 class="section-title" id="install-title">Set up in four steps</h2>
-        <p class="section-lead">Needs Python 3.10+ and Git. Node is only needed for the OpenSpec CLI.</p>
-        <ol class="install">
-          <li>
-            <h3>Install Jade into your project</h3>
-            <div class="code">
-              <button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
+        <ul class="chips" aria-label="Risk levels" translate="no">
+          <li title="Copy, style, docs">R0</li><li title="One layer, no contract change">R1</li><li title="UI plus API, new flow">R2</li><li title="Auth, money, data, infra">R3</li>
+        </ul>
+        <h2 class="display" id="roles-title">A role for every task</h2>
+        <p class="lead">Jade picks roles by risk. R0 asks the five core questions in one line each. R3 brings every role, with Security and SRE mandatory.</p>
+        <div class="art wide" data-art="avatar-wide" data-cell="6" aria-hidden="true">
+          <canvas></canvas>
+          <img class="art-img" src="jade-avatar.svg" alt="" width="600" height="800">
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Roles and skills, scrollable table">
+          <table class="roles">
+            <thead>
+              <tr><th scope="col">Role</th><th scope="col">The question it asks</th><th scope="col">Skill</th></tr>
+            </thead>
+            <tbody>
+              <tr class="team"><th scope="row">The whole team <span class="badge">Always</span></th><td>Does the rule make sense? Does it break a business rule? Does the back end support it? Is the UI/UX good? How do we prove it?</td><td><code>jade-team</code></td></tr>
+              <tr><th scope="row">Tech Lead</th><td>Is this the simplest change that fits our design?</td><td><code>jade-architecture</code></td></tr>
+              <tr><th scope="row">Front end</th><td>Does it reuse components and cover every state?</td><td><code>jade-frontend</code></td></tr>
+              <tr><th scope="row">Back end</th><td>Is the contract validated, authorized and idempotent?</td><td><code>jade-backend</code></td></tr>
+              <tr><th scope="row">UX/UI</th><td>Is the flow clear, accessible and on the design system?</td><td><code>jade-ux-ui</code></td></tr>
+              <tr><th scope="row">Security</th><td>What can an attacker do at this boundary?</td><td><code>jade-security</code></td></tr>
+              <tr><th scope="row">Observability</th><td>Will we see it fail, without leaking personal data?</td><td><code>jade-observability</code></td></tr>
+              <tr><th scope="row">DevOps</th><td>Can it build, roll out and roll back safely?</td><td><code>jade-devops</code></td></tr>
+              <tr><th scope="row">SRE</th><td>What are the failure modes and who gets paged?</td><td><code>jade-sre</code></td></tr>
+              <tr><th scope="row">QA</th><td>Which scenarios prove it, at which test level?</td><td><code>jade-test-scenarios</code></td></tr>
+              <tr><th scope="row">Scrum Master</th><td>Are the criteria testable and the slices small?</td><td><code>jade-agile</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Roles add checks. They never add permissions.</p>
+      </div>
+    </section>
+
+    <section class="section" id="surfaces" aria-labelledby="surfaces-title">
+      <div class="container">
+        <h2 class="display" id="surfaces-title">Works on every surface</h2>
+        <p class="lead">Jade is a set of plain Markdown skills. The installer writes them where your client looks for skills.</p>
+        <ul class="cards">
+          <li class="card card-main">
+            <p class="eyebrow">Recommended</p>
+            <h3>Claude Code</h3>
+            <p>Skills load at the step that needs them, so the context stays small. Agents, skills and OpenSpec commands work out of the box.</p>
+          </li>
+          <li class="card">
+            <p class="eyebrow">Also works in</p>
+            <h3>Your editor</h3>
+            <ul class="chips chips-soft" translate="no">
+              <li>Codex</li><li>Cursor</li><li>GitHub Copilot</li><li>Windsurf</li><li>Gemini CLI</li><li>Cline</li>
+            </ul>
+          </li>
+          <li class="card">
+            <p class="eyebrow">Connects to</p>
+            <h3>Your tools</h3>
+            <ul class="chips chips-soft" translate="no">
+              <li>Jira</li><li>Confluence</li><li>GitHub</li><li>Figma</li><li>OpenSpec</li>
+            </ul>
+          </li>
+        </ul>
+
+        <div class="install" id="install">
+          <h3 class="install-title">Install in one command</h3>
+          <div class="code">
+            <button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
 <pre><code>git clone https://github.com/julianoalvescode/jade-agent.git
 bash jade-agent/scripts/install-skills.sh claude-code --project /path/to/project</code></pre>
-            </div>
-            <p class="hint">Add <code>--core-only</code> for the nine Jade skills without network, or <code>--replace</code> to update with a backup in <code>.jade/backups/</code>.</p>
-          </li>
-          <li>
-            <h3>Set up OpenSpec</h3>
-            <div class="code">
-              <button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
+          </div>
+          <p class="hint">Needs Python 3.10+ and Git. Add <code>--core-only</code> for the Jade skills without network, or <code>--replace</code> to update with a backup in <code>.jade/backups/</code>. Then set up OpenSpec:</p>
+          <div class="code">
+            <button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
 <pre><code>npm install -g @fission-ai/openspec@latest
 cd /path/to/project &amp;&amp; openspec init</code></pre>
-            </div>
-          </li>
-          <li>
-            <h3>Connect your tools</h3>
-            <div class="code">
-              <button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
-<pre><code>claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp
-claude mcp add --transport http figma https://mcp.figma.com/mcp</code></pre>
-            </div>
-            <p class="hint">Finish OAuth in <code>/mcp</code>. Copy <code>jade.project.example.json</code> to <code>jade.project.json</code> and fill in only what you know.</p>
-          </li>
-          <li>
-            <h3>Ask Jade</h3>
-            <blockquote class="prompt-card">Use the Jade agent to implement ticket PROJ-123. Read the linked documents, check the back-end contract and validate the criteria. Prepare the PR with the evidence.</blockquote>
-          </li>
-        </ol>
+          </div>
+          <p class="hint">Then ask: <q>Use the Jade agent to implement ticket PROJ-123. Read the linked documents, check the back-end contract and validate the criteria.</q></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="evidence" aria-labelledby="evidence-title">
+      <div class="container split">
+        <div>
+          <h2 class="display" id="evidence-title">No proof, no “done”</h2>
+          <p class="lead">Written, validated, PR open, merged and deployed are never mixed up. Every task ends with a matrix of criterion, implementation, evidence and state.</p>
+        </div>
+        <ul class="states" aria-label="Evidence states">
+          <li><span class="state s-pass">PASS</span> Checked, with concrete evidence.</li>
+          <li><span class="state s-fail">FAIL</span> Checked, and the requirement broke.</li>
+          <li><span class="state s-blocked">BLOCKED</span> Access, data or a decision is missing.</li>
+          <li><span class="state s-idle">NOT RUN</span> Relevant but not run. Reason and risk stated.</li>
+          <li><span class="state s-idle">N/A</span> The change does not touch it.</li>
+        </ul>
       </div>
     </section>
 
     <section class="section" id="faq" aria-labelledby="faq-title">
       <div class="container faq-wrap">
-        <h2 class="section-title" id="faq-title">Questions</h2>
+        <h2 class="display" id="faq-title">Questions</h2>
         <div class="faq">
           <details>
             <summary>Is Jade safe to run on my repo?</summary>
             <p>She does not open <code>.env</code> or print secrets. She asks before writing to Jira, Confluence or GitHub, never force pushes and never skips required checks. Infrastructure, permissions and deploys need an explicit request.</p>
           </details>
           <details>
+            <summary>What does “a whole critical team” mean?</summary>
+            <p>On every task that changes behavior, Jade runs a lifecycle from intake to close and answers five questions with evidence: does the rule make sense, does it break a business rule, does the back end support it, is the UI/UX good, and how do we prove it. Depth grows with risk.</p>
+          </details>
+          <details>
             <summary>Does Jade change my back end?</summary>
-            <p>Only when the back end is part of the request. Otherwise she checks the contract and records the dependency.</p>
+            <p>Only when the back end is part of the request. Otherwise she checks the contract, names the owner of the gap and records the dependency.</p>
+          </details>
+          <details>
+            <summary>What if she lacks access to something?</summary>
+            <p>She lists the blind spot, asks for the repo, board or dashboard with a reason, and keeps going with what does not depend on it. Work that does need it is marked BLOCKED.</p>
           </details>
           <details>
             <summary>What if the OpenSpec CLI is not installed?</summary>
@@ -316,30 +345,18 @@ claude mcp add --transport http figma https://mcp.figma.com/mcp</code></pre>
             <p>No. The installer reports conflicts before writing. With <code>--replace</code> it keeps a backup of every file it changes.</p>
           </details>
           <details>
-            <summary>What happens without Figma access?</summary>
-            <p>The visual step is marked BLOCKED. Jade does not recreate a screen from memory. Work that does not depend on the design can continue.</p>
-          </details>
-          <details>
             <summary>Are the community skills trusted?</summary>
             <p>Each one is pinned to an exact commit and checked by name. The installer never runs third-party scripts. Pinning gives traceability; it is not a security audit.</p>
           </details>
         </div>
       </div>
     </section>
-
-    <section class="cta" aria-labelledby="cta-title">
-      <div class="container cta-inner">
-        <h2 class="cta-title" id="cta-title">Give Jade your next ticket</h2>
-        <a class="btn btn-accent" href="#install">Install Jade</a>
-      </div>
-    </section>
   </main>
 
   <footer class="site-footer">
     <div class="container">
-      <p class="footer-word" aria-hidden="true">Jade</p>
       <div class="footer-meta">
-        <p>Senior full-stack engineer agent, version 2.0.0</p>
+        <p>Jade 2.1.0 · the agent that thinks like a team</p>
         <ul>
           <li><a href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
           <li><a href="https://github.com/julianoalvescode/jade-agent/blob/main/README.md">README</a></li>
@@ -347,9 +364,11 @@ claude mcp add --transport http figma https://mcp.figma.com/mcp</code></pre>
           <li><a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a></li>
         </ul>
       </div>
+      <p class="footer-word" aria-hidden="true">JADE</p>
     </div>
   </footer>
 
   <script src="script.js" defer></script>
 </body>
 </html>
+
