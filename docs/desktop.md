@@ -102,20 +102,23 @@ npm run dev            # run from source with DevTools
 npm run build:win      # dist\Jade Setup <version>.exe and dist\Jade <version>.exe
 ```
 
-`npm run build:mac` runs only on a Mac and gives `dist/Jade-<version>-arm64.dmg` (Apple Silicon) and `dist/Jade-<version>-x64.dmg` (Intel). The workflow `.github/workflows/desktop-build.yml` builds Windows and macOS on GitHub runners (on PRs that touch `desktop/` or `cli/`, on `desktop-v*` tags, or by hand) and keeps the files as run artifacts for 14 days. The macOS build is unsigned: on first open, right-click Jade.app and choose **Open**, or run `xattr -dr com.apple.quarantine /Applications/Jade.app`. On macOS the engine needs `python3` 3.10+ on the PATH (for example `brew install python`). `npm run build:linux` is configured but not verified. `scripts/prepare-assets.js` copies the bundled fonts (Barlow Condensed, Inter and JetBrains Mono from `@fontsource`, each with its SIL Open Font License file) and draws the icon from `site/jade-avatar.svg`. Electron and electron-builder are pinned exact in `package.json` with the lockfile committed; they are the only npm dependencies in the repository.
+`npm run build:mac` runs only on a Mac and gives `dist/Jade-<version>-arm64.dmg` (Apple Silicon) and `dist/Jade-<version>-x64.dmg` (Intel). The workflow `.github/workflows/desktop-build.yml` builds Windows, macOS and Linux on GitHub runners (on PRs that touch `desktop/` or `cli/`, on `desktop-v*` tags, or by hand) and keeps the files as run artifacts for 14 days. The macOS build is unsigned: on first open, right-click Jade.app and choose **Open**, or run `xattr -dr com.apple.quarantine /Applications/Jade.app`. On macOS the engine needs `python3` 3.10+ on the PATH (for example `brew install python`). `npm run build:linux` gives `dist/Jade-<version>-x86_64.AppImage` and `dist/jade-desktop_<version>_amd64.deb` (x64) and is built by the workflow on Ubuntu. `scripts/prepare-assets.js` copies the bundled fonts (Barlow Condensed, Inter and JetBrains Mono from `@fontsource`, each with its SIL Open Font License file) and draws the icon from `site/jade-avatar.svg`. Electron and electron-builder are pinned exact in `package.json` with the lockfile committed; they are the only npm dependencies in the repository.
 
 **Evidence screenshots.** Any build accepts `--capture-dir=<folder> --tour --tour-root=<project> [--tour-backend=codex] [--tour-quit]`: it drives the real UI (uplinks, two prompts, settings, yolo confirm) and saves PNGs. It sends real prompts to the chosen AI.
 
 ### Release (automatic)
 
-The workflow `.github/workflows/desktop-build.yml` builds Windows and macOS and publishes a GitHub Release with
-`Jade Setup <version>.exe`, `Jade <version>.exe`, `Jade-<version>-arm64.dmg`, `Jade-<version>-x64.dmg` and `SHA256SUMS.txt`.
+The workflow `.github/workflows/desktop-build.yml` builds Windows, macOS and Linux and publishes a GitHub Release with
+`Jade Setup <version>.exe`, `Jade <version>.exe`, `Jade-<version>-arm64.dmg`, `Jade-<version>-x64.dmg`,
+`Jade-<version>-x86_64.AppImage`, `jade-desktop_<version>_amd64.deb` and `SHA256SUMS.txt` (a SHA-256 line for every file).
 
 1. Bump `VERSION`, `desktop/package.json`, `skills-lock.json`, README and the site footer, and merge to `main`.
-2. Start the release in one of two ways:
+2. The push to `main` starts the release by itself: a `plan` job reads the version in `desktop/package.json`, and if the tag `desktop-v<version>` does not exist yet it builds all three systems and the `release` job creates the tag at that commit and publishes. If the tag exists, nothing is built. Two more ways to start it:
    - push a tag that matches the app version: `git tag desktop-v2.4.0` then `git push origin desktop-v2.4.0`;
-   - or open Actions → **Build Jade Desktop** → **Run workflow** on `main`, tick **release** (and **prerelease** if you want).
-3. The `release` job checks that the tag equals `desktop-v<desktop/package.json version>`, so a wrong tag fails before anything is published. Running it again for the same tag replaces the files.
+   - or open Actions > **Build Jade Desktop** > **Run workflow** on `main`, tick **release** (and **prerelease** if you want). Use this to refill a release whose build failed.
+3. The tag must equal `desktop-v<desktop/package.json version>`, so a wrong tag fails before anything is published. Running it again for the same tag replaces the files.
+4. Only the `release` job has `contents: write`. Pull requests that touch `desktop/` or `cli/` still run the three builds and keep the files as run artifacts for 14 days.
+5. macOS builds on `macos-14` (both dmg files from one runner). Each job has a `timeout-minutes` and the build step retries once, because dmg creation and the Linux packager download fail now and then.
 
 Local build still works: `npm ci && npm test && npm run build:win` (Windows) or `npm run build:mac` (Mac).
 

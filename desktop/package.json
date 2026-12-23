@@ -3,7 +3,8 @@
   "productName": "Jade",
   "version": "2.4.0",
   "description": "Jade Desktop: a chat window for Jade's engine, with the Claude Code, Codex or Kiro login you already have.",
-  "author": "Jade",
+  "author": { "name": "Jade", "email": "julianoalvescode@users.noreply.github.com" },
+  "homepage": "https://github.com/julianoalvescode/jade-agent",
   "license": "UNLICENSED",
   "private": true,
   "main": "src/main.js",
@@ -15,7 +16,7 @@
     "smoke": "node scripts/prepare-assets.js && node scripts/smoke.js",
     "build:win": "node scripts/prepare-assets.js && electron-builder --win nsis portable --x64",
     "build:mac": "node scripts/prepare-assets.js && electron-builder --mac",
-    "build:linux": "node scripts/prepare-assets.js && electron-builder --linux"
+    "build:linux": "node scripts/prepare-assets.js && electron-builder --linux AppImage deb --x64"
   },
   "devDependencies": {
     "@fontsource/barlow-condensed": "5.3.1",
@@ -51,7 +52,15 @@
     "portable": { "artifactName": "Jade ${version}.exe" },
     "mac": { "category": "public.app-category.developer-tools", "icon": "build/icon.png", "identity": null, "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }] },
     "dmg": { "artifactName": "Jade-${version}-${arch}.dmg" },
-    "linux": { "category": "Development", "icon": "build/icon.png", "target": ["AppImage"], "maintainer": "Jade" },
+    "linux": {
+      "category": "Development",
+      "icon": "build/icon.png",
+      "target": [{ "target": "AppImage", "arch": ["x64"] }, { "target": "deb", "arch": ["x64"] }],
+      "maintainer": "Jade <julianoalvescode@users.noreply.github.com>",
+      "synopsis": "Chat window for the Jade engine",
+      "artifactName": "Jade-${version}-x86_64.${ext}"
+    },
+    "deb": { "artifactName": "jade-desktop_${version}_amd64.deb", "depends": ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libuuid1", "libsecret-1-0"] },
     "publish": null
   }
 }
