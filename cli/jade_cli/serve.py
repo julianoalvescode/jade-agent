@@ -3,7 +3,9 @@
 Requests (one JSON object per line, `id` is echoed in the `reply`):
   start_session {root, backend, access, model, title, memory}   send {text, team}   approve {approval_id, answer}
   cancel   set_backend {backend}   set_access {access}   remember_backend {backend}
-  uplinks {root}   doctor {root}   history {session_id?}   shutdown
+  uplinks {root}   doctor {root}   history {session_id?}   changes {file?}   ls {depth?}   context   shutdown
+  rename_session {session_id, title}   delete_session {session_id}   pin_session {session_id, pinned}   (serve_shell.py)
+  memory_list   memory_search   skills_list   skill_read   (desktop pages: serve_pages.py)
 Events: reply, uplinks, session, phase, text_delta, tool_call, diff, approval_request, usage, critique, verdict,
         status, error, doctor, history, done.
 Nothing but protocol lines is ever written to stdout.
@@ -23,8 +25,11 @@ from . import __version__
 from . import backends as backmod
 from . import config as cfgmod
 from . import flows
+from . import serve_panel
 from . import tools as toolmod
 from .safety import redact
+from .serve_shell import ShellRequests, pinned_ids
+from .serve_pages import PagesMixin
 from .ui import PHASES
 
 ACCESS = ("read", "edit", "yolo")
@@ -95,7 +100,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server:
+class Server(ShellRequests, PagesMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider
@@ -211,7 +216,7 @@ class Server:
         self.reply(rid)
 
     def do_history(self, rid, req):
-        items = flows.list_history(50)
+        items = flows.list_history(200)
         if req.get("session_id") is not None:
             name = str(req["session_id"])
             hit = next((p for p in items if p.stem == name), None)
@@ -221,14 +226,14 @@ class Server:
             self.emit({"event": "history", "session": {"id": hit.stem, "title": d.get("title", ""), "status": d.get("status", ""),
                                                        "transcript": d.get("transcript", [])[-200:]}})
         else:
-            out = []
+            out, pins = [], set(pinned_ids())
             for p in items:
                 try:
                     d = flows.load_history(p)
                 except (OSError, ValueError):
                     continue
                 out.append({"id": p.stem, "title": d.get("title", ""), "status": d.get("status", ""), "project": d.get("project", ""),
-                            "cost": d.get("cost_estimate_usd", 0), "time": d.get("time", "")})
+                            "cost": d.get("cost_estimate_usd", 0), "time": d.get("time", ""), "pinned": p.stem in pins})
             self.emit({"event": "history", "sessions": out})
         self.reply(rid)
 
@@ -366,6 +371,15 @@ class Server:
             raise ValueError("backend must be claude, codex, kiro, api or auto")
         cfgmod.set_value("backend", name)
         self.reply(rid)
+
+    def do_changes(self, rid, req):
+        serve_panel.handle(self, rid, req, "changes")
+
+    def do_ls(self, rid, req):
+        serve_panel.handle(self, rid, req, "ls")
+
+    def do_context(self, rid, req):
+        serve_panel.handle(self, rid, req, "context")
 
     def do_shutdown(self, rid, req):
         self.reply(rid)

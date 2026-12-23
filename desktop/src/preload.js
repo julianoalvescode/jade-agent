@@ -3,7 +3,9 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'startSession', 'send', 'approve', 'cancel', 'setBackend',
-  'setAccess', 'rememberBackend', 'pickFolder', 'pickFiles', 'pickPython', 'openExternal', 'copy', 'capture'];
+  'setAccess', 'rememberBackend', 'pickFolder', 'pickFiles', 'pickPython', 'openExternal', 'copy', 'capture', 'imageData',
+  'renameSession', 'deleteSession', 'pinSession', 'notify', 'changes', 'ls', 'context', 'showFolder',
+  'memoryList', 'memorySearch', 'skillsList', 'skillRead', 'settingsGet', 'settingsSet'];
 
 const api = {};
 for (const name of INVOKE) api[name] = (payload) => ipcRenderer.invoke('jade:' + name, payload);

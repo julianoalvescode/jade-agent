@@ -121,8 +121,10 @@ test('python discovery order and version check', () => {
   assert.deepEqual(parseVersion('3.12.10\n'), [3, 12, 10]);
   assert.equal(atLeast310([3, 9, 18]), false);
   assert.equal(atLeast310([3, 10, 0]), true);
-  const probe = (cmd) => (cmd === 'py' ? { status: 0, stdout: '3.12.1\n' } : { status: 9009, stdout: '' });
-  assert.deepEqual(findPython(null, probe), { cmd: 'py', args: ['-3'], version: '3.12.1' });
+  // The first launcher on this OS that answers wins (py -3 on Windows, python3 elsewhere).
+  const [first, ...firstArgs] = candidates(null)[0];
+  const probe = (cmd) => (cmd === first ? { status: 0, stdout: '3.12.1\n' } : { status: 9009, stdout: '' });
+  assert.deepEqual(findPython(null, probe), { cmd: first, args: firstArgs, version: '3.12.1' });
   assert.equal(findPython(null, () => ({ status: 0, stdout: 'Python was not found; run without arguments to install from the Microsoft Store' })), null);
   assert.equal(findPython(null, () => { throw new Error('ENOENT'); }), null);
   assert.equal(findPython(null, () => ({ status: 0, stdout: '3.9.7' })), null);

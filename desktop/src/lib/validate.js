@@ -89,6 +89,69 @@ function history(p) {
   return { session_id: id };
 }
 
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp)$/i;
+function imagePath(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const path = folder(p.path, 'path');
+  if (!IMAGE_EXT.test(path)) bad('path is not an image');
+  return path;
+}
+function sessionId(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const id = str(p.sessionId, 'sessionId', { min: 1, max: 40 });
+  if (!/^[0-9A-Za-z_-]+$/.test(id)) bad('sessionId has a bad format');
+  return id;
+}
+function renameSession(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const title = str(p.title, 'title', { min: 1, max: 200 });
+  if (/[\u0000-\u001f]/.test(title) || !title.trim()) bad('title has bad characters');
+  return { session_id: sessionId(p), title: title.trim() };
+}
+function deleteSession(p) { return { session_id: sessionId(p) }; }
+function pinSession(p) {
+  if (!isObj(p) || typeof p.pinned !== 'boolean') bad('pinned must be true or false');
+  return { session_id: sessionId(p), pinned: p.pinned };
+}
+// A desktop notification: plain text only, short, no markup.
+function notify(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const clean = (v, name, max) => str(v, name, { min: 1, max }).replace(/[\u0000-\u001f]/g, ' ').trim();
+  return { title: clean(p.title, 'title', 80), body: clean(p.body, 'body', 200) };
+}
+
+// Side panel: a relative path inside the project (never absolute, never `..`), a tree depth, and an optional file to diff.
+function relPath(v, name, optional = false) {
+  const s = str(v, name, { min: 1, max: 1024, optional });
+  if (s === undefined) return undefined;
+  if (/[\u0001-\u001f]/.test(s)) bad(`${name} has control characters`);
+  if (/^([\\/]|[A-Za-z]:)/.test(s)) bad(`${name} must be relative`);
+  if (s.split(/[\\/]/).includes('..')) bad(`${name} must stay inside the project`);
+  return s;
+}
+
+function changes(p) {
+  if (p === undefined || p === null) return {};
+  if (!isObj(p)) bad('payload must be an object');
+  const file = relPath(p.file, 'file', true);
+  return file ? { file } : {};
+}
+
+function ls(p) {
+  if (p === undefined || p === null) return { depth: 1 };
+  if (!isObj(p)) bad('payload must be an object');
+  const depth = p.depth === undefined ? 1 : p.depth;
+  if (depth !== 1 && depth !== 2) bad('depth must be 1 or 2');
+  return { depth };
+}
+
+function showFolder(p) {
+  if (p === undefined || p === null) return {};
+  if (!isObj(p)) bad('payload must be an object');
+  const file = relPath(p.file, 'file', true);
+  return file ? { file } : {};
+}
+
 const SETTINGS_KEYS = { pythonPath: (v) => str(v, 'pythonPath', { max: 1024 }), lastRoot: (v) => folder(v, 'lastRoot') };
 function settings(p) {
   if (!isObj(p)) bad('payload must be an object');
@@ -100,4 +163,49 @@ function settings(p) {
   return out;
 }
 
-module.exports = { ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, settings, BACKENDS, ACCESS };
+// -- pages: memory, skills and UI preferences ----------------------------------------
+const MEMORY_KINDS = ['project', 'decision', 'lesson', 'glossary', 'question', 'flow', 'handoff', 'example'];
+const UI_SETTINGS = {
+  fontSize: (v) => oneOf(v, ['s', 'm', 'l'], 'fontSize'),
+  density: (v) => oneOf(v, ['compact', 'comfortable'], 'density'),
+  reduceMotion: (v) => { if (typeof v !== 'boolean') bad('reduceMotion must be true or false'); return v; },
+  rememberChoice: (v) => { if (typeof v !== 'boolean') bad('rememberChoice must be true or false'); return v; },
+  defaultAccess: (v) => oneOf(v, ['read', 'edit'], 'defaultAccess'), // yolo is never a default: it always needs the confirm modal
+};
+
+function memoryList(p) {
+  if (p === undefined || p === null) return {};
+  if (!isObj(p)) bad('payload must be an object');
+  const out = rootOnly({ root: p.root });
+  const kind = oneOf(p.kind || undefined, MEMORY_KINDS, 'kind', true);
+  if (kind) out.kind = kind;
+  if (p.all === true) out.all = true;
+  return out;
+}
+
+function memorySearch(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const out = memoryList({ root: p.root, kind: p.kind });
+  out.query = str(p.query, 'query', { min: 1, max: 300 });
+  if (!out.query.trim()) bad('query is empty');
+  return out;
+}
+
+function skillRead(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const name = str(p.name, 'name', { min: 1, max: 64 });
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) bad('name has a bad format');
+  return { ...rootOnly({ root: p.root }), name };
+}
+
+function uiSettings(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const out = {};
+  for (const [k, val] of Object.entries(p)) {
+    if (!Object.prototype.hasOwnProperty.call(UI_SETTINGS, k)) bad(`unknown setting: ${k.slice(0, 30)}`);
+    out[k] = UI_SETTINGS[k](val);
+  }
+  return out;
+}
+
+module.exports = { ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, UI_SETTINGS, BACKENDS, ACCESS };

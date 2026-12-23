@@ -1,6 +1,6 @@
 'use strict';
 // Jade Desktop main process. Owns the engine, every OS action and all validation. The renderer is sandboxed.
-const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, clipboard, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, clipboard, nativeTheme, Notification } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -23,6 +23,8 @@ let win = null;
 let engine = null;
 let python = null;
 let engineError = null;
+const pickedFiles = new Set();
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 // -- settings (no secrets live here) ------------------------------------------
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
@@ -35,6 +37,9 @@ function writeSettings(patch) {
   fs.writeFileSync(settingsFile(), JSON.stringify(next, null, 2));
   return next;
 }
+
+// UI preferences only (the renderer may read and write these keys, nothing else in the file)
+const uiSettings = () => { const all = readSettings(); return Object.fromEntries(Object.keys(v.UI_SETTINGS).filter((k) => k in all).map((k) => [k, all[k]])); };
 
 // -- engine ------------------------------------------------------------------
 function enginePath() {
@@ -91,7 +96,7 @@ function handle(channel, fn) {
 function registerIpc() {
   handle('jade:status', async () => ({
     engine: engine && engine.ready ? 'ready' : (engineError === 'python-missing' ? 'python-missing' : (engine ? 'starting' : 'stopped')),
-    python: python ? python.version : null, version: app.getVersion(), home: app.getPath('home'),
+    python: python ? python.version : null, pythonCmd: python ? [python.cmd, ...python.args].join(' ') : null, version: app.getVersion(), home: app.getPath('home'),
     lastRoot: readSettings().lastRoot || null, platform: process.platform, dev: DEV,
   }));
   handle('jade:restartEngine', async () => { if (engine) await engine.stop(); return startEngine(); });
@@ -103,6 +108,34 @@ function registerIpc() {
     if (!fs.existsSync(req.root) || !fs.statSync(req.root).isDirectory()) throw new Error('That folder does not exist.');
     writeSettings({ lastRoot: req.root });
     return call('start_session', req, 120000);
+  });
+  handle('jade:renameSession', async (p) => call('rename_session', v.renameSession(p)));
+  handle('jade:deleteSession', async (p) => call('delete_session', v.deleteSession(p)));
+  handle('jade:pinSession', async (p) => call('pin_session', v.pinSession(p)));
+  handle('jade:notify', async (p) => {
+    // a system notification only while the window is not focused; clicking it brings the window back
+    const n = v.notify(p);
+    if (!win || win.isFocused() || !Notification.isSupported()) return false;
+    const note = new Notification({ title: n.title, body: redact(n.body), silent: false });
+    note.on('click', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+    note.show();
+    return true;
+  });
+  handle('jade:changes', async (p) => call('changes', v.changes(p), 20000));
+  handle('jade:ls', async (p) => call('ls', v.ls(p), 20000));
+  handle('jade:context', async () => call('context', {}, 10000));
+  handle('jade:showFolder', async (p) => {
+    // local path only: the saved project folder, or a file inside it. Nothing else is ever opened.
+    const rel = v.showFolder(p).file;
+    const root = readSettings().lastRoot;
+    if (!root || !fs.existsSync(root) || !fs.statSync(root).isDirectory()) throw new Error('There is no project folder.');
+    if (!rel) { const err = await shell.openPath(root); if (err) throw new Error(err); return true; }
+    const target = path.resolve(root, rel);
+    const inside = path.relative(path.resolve(root), target);
+    if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) throw new Error('That file is outside the project.');
+    if (!fs.existsSync(target)) throw new Error('That file no longer exists.');
+    shell.showItemInFolder(target);
+    return true;
   });
   handle('jade:send', async (p) => call('send', v.send(p), 30000));
   handle('jade:approve', async (p) => call('approve', v.approve(p)));
@@ -116,7 +149,20 @@ function registerIpc() {
   });
   handle('jade:pickFiles', async () => {
     const r = await dialog.showOpenDialog(win, { title: 'Attach file paths (only the path is sent)', properties: ['openFile', 'multiSelections'] });
-    return r.canceled ? [] : r.filePaths.slice(0, 20);
+    if (r.canceled) return [];
+    const picked = r.filePaths.slice(0, 20);
+    picked.forEach((f) => pickedFiles.add(path.resolve(f)));
+    return picked;
+  });
+  handle('jade:imageData', async (p) => {
+    // thumbnails for files the user picked in this session only; local read, returned as a data: URL (no network)
+    const file = path.resolve(v.imagePath(p));
+    if (!pickedFiles.has(file)) throw new Error('That file was not attached in this session.');
+    const st = fs.statSync(file);
+    if (!st.isFile() || st.size > MAX_IMAGE_BYTES) throw new Error('Image is missing or larger than 5 MB.');
+    const ext = path.extname(file).slice(1).toLowerCase();
+    const mime = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }[ext];
+    return `data:${mime};base64,${fs.readFileSync(file).toString('base64')}`;
   });
   handle('jade:pickPython', async () => {
     const r = await dialog.showOpenDialog(win, { title: process.platform === 'win32' ? 'Choose python.exe' : 'Choose python3', properties: ['openFile'], filters: process.platform === 'win32' ? [{ name: 'Python', extensions: ['exe'] }] : [] });
@@ -131,6 +177,12 @@ function registerIpc() {
     await shell.openExternal(url);
     return true;
   });
+  handle('jade:memoryList', async (p) => call('memory_list', v.memoryList(p), 60000));
+  handle('jade:memorySearch', async (p) => call('memory_search', v.memorySearch(p), 60000));
+  handle('jade:skillsList', async (p) => call('skills_list', v.rootOnly(p), 30000));
+  handle('jade:skillRead', async (p) => call('skill_read', v.skillRead(p), 30000));
+  handle('jade:settingsGet', async () => uiSettings());
+  handle('jade:settingsSet', async (p) => { writeSettings(v.uiSettings(p)); return uiSettings(); });
   handle('jade:copy', async (p) => {
     if (!p || typeof p.text !== 'string' || p.text.length > 500000) throw new v.ValidationError('text must be a string');
     clipboard.writeText(p.text);
@@ -197,6 +249,47 @@ const TOUR_PROMPTS = [
   + '"How do we prove it?", then JADE-PHASE: 7, then one JADE-VERDICT line with a JSON array of two rows (role, question, verdict, evidence, '
   + 'state) using PASS and N/A. Then one short sentence.',
 ];
+// Evidence only: a few saved sessions (several days, one pinned) so the sessions list has something to group.
+function seedSessions() {
+  const cfg = process.env.JADE_CONFIG_DIR;
+  if (!cfg) return;
+  const dir = path.join(cfg, 'history');
+  fs.mkdirSync(dir, { recursive: true });
+  const pad = (n) => String(n).padStart(2, '0');
+  const rows = [[0, 'Fix the login redirect', 'web-app'], [1, 'Review the billing PR', 'billing'], [3, 'Plan the API migration', 'api'], [20, 'Tidy the docs site', 'docs'], [30, 'Spike: offline cache', 'web-app']];
+  const ids = rows.map(([ago, title, project], i) => {
+    const d = new Date(Date.now() - ago * 86400000 - i * 3600000);
+    const id = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}00`;
+    const time = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+    fs.writeFileSync(path.join(dir, id + '.json'), JSON.stringify({ title, status: 'done', project, time, transcript: [] }));
+    return id;
+  });
+  fs.writeFileSync(path.join(cfg, 'sessions_meta.json'), JSON.stringify({ pinned: [ids[2]] }));
+}
+// pages tour: seeds two memory entries (through the real memory script), then shows Memory, Skills and Settings
+async function tourPages(js, until, shot) {
+  if (TOUR_ROOT && python) {
+    const script = path.join(__dirname, '..', '..', 'skills', 'jade-memory', 'scripts', 'memory.py');
+    const add = (kind, title, body) => { try { require('node:child_process').execFileSync(python.cmd, [...python.args, script, 'add', kind, title, '--body', body, '--source', 'tour'], { cwd: TOUR_ROOT, stdio: 'ignore', timeout: 20000 }); } catch { /* the page then shows its empty state */ } };
+    add('decision', 'Keep the engine stdlib-only', 'The desktop app talks to a Python engine over JSON lines. No third-party Python packages, so the installer stays small and the supply chain short.');
+    add('lesson', 'Run the doctor before blaming the AI', 'Most failed sessions came from a missing login or an old Python, not from the model.');
+  }
+  await js("window.jadeApp.openPage('memory')");
+  await until("document.querySelectorAll('.mem-card').length >= 1", 30000);
+  await shot('pages-memory');
+  await js("window.jadeApp.openPage('skills')");
+  await until("document.querySelectorAll('.skill-card').length >= 1", 30000);
+  await shot('pages-skills');
+  await js("window.jadeApp.openPage('settings', { tab: 'engine' })");
+  await until("document.querySelector('.tab-panel .set-actions')", 10000);
+  await js("document.querySelectorAll('.tab-panel .set-actions .btn')[2].click()");
+  await until("document.querySelectorAll('.doctor tbody tr').length > 3", 60000);
+  await shot('5-settings');
+  await js("window.jadeApp.openPage('settings', { tab: 'appearance' })");
+  await shot('pages-appearance');
+  await js("window.jadeApp.closePage()");
+}
+
 async function tour() {
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -218,13 +311,78 @@ async function tour() {
       done += 1;
       await shot(done === 1 ? '3-chat-answer' : '4-phases-verdict');
     }
+    // side panel: one shot per tab, then a file diff, then close it so the later shots are unchanged
+    await js("document.getElementById('panel-toggle').click()");
+    // the fake backend prints no team markers, so feed the panel a few engine-shaped events for the Team shot
+    send('jade:event', { event: 'phase', phase: 5, name: 'BUILD' });
+    send('jade:event', { event: 'critique', items: [{ question: 'Does the rule make sense?', answer: 'Yes, it matches the U.S.' }, { question: 'How do we prove it?', answer: 'Unit test plus one E2E.' }] });
+    send('jade:event', { event: 'verdict', rows: [
+      { role: 'Front end', question: 'Is the UI done?', verdict: 'PASS', evidence: 'npm test', state: 'PASS' },
+      { role: 'Back end', question: 'Contract ok?', verdict: 'FAIL', evidence: 'missing field', state: 'FAIL' },
+      { role: 'Security', question: 'Input validated?', verdict: 'BLOCKED', evidence: 'needs review', state: 'BLOCKED' },
+      { role: 'SRE', question: 'Runbook?', verdict: 'N/A', evidence: '', state: 'NOT RUN' }] });
+    await js("document.getElementById('panel-tab-team').click()");
+    await sleep(300);
+    await shot('panel-team');
+    await js("document.getElementById('panel-tab-changes').click()");
+    await until("document.querySelectorAll('#panel .file-row').length > 0", 15000);
+    await shot('panel-changes');
+    await js("document.querySelector('#panel .file-row').click()");
+    await until("document.querySelectorAll('#panel .panel-diff span').length > 1", 15000);
+    await shot('panel-diff');
+    await js("document.getElementById('panel-tab-context').click()");
+    await shot('panel-context');
+    await js("document.getElementById('panel-tab-files').click()");
+    await until("document.querySelectorAll('#panel .tree-row').length > 0", 15000);
+    await js("(() => { const b = document.querySelector('#panel .tree-btn[aria-expanded]'); if (b) b.click(); })()");
+    await shot('panel-files');
+    await js("document.getElementById('panel-toggle').click()");
+    // shell: sessions list with groups, pin and the row menu; command palette; notification center
+    seedSessions();
+    await js('window.jadeApp.actions.loadHistory()');
+    await until("document.querySelectorAll('#history .sx-row').length >= 5", 10000);
+    await js("document.querySelector('#history .sx-row .sx-more').click()");
+    await shot('shell-sessions');
+    await js("document.querySelector('.sx-menu .sx-item').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+    const key = (k) => js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, ctrlKey: true, bubbles: true }))`);
+    await key('b');
+    if (!(await js("document.getElementById('app').classList.contains('side-collapsed')"))) console.error('[tour] failed: Ctrl+B did not collapse');
+    await key('b');
+    await key('k');
+    await js("(() => { const i = document.querySelector('.sx-pal-input'); i.value = 'se'; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+    await shot('shell-palette');
+    await js("document.querySelector('.sx-palette').close()");
+    await js("document.querySelector('.sx-bell').click()");
+    await shot('shell-notifications');
+    await js("document.querySelector('.sx-bell').click()");
+    // chat experience: sample events through the real renderer code (no engine run)
+    await js("document.querySelector('.access-btn[data-access=\"read\"]').click()");
+    const icon = path.join(__dirname, '..', 'build', 'icon.png');
+    if (fs.existsSync(icon)) pickedFiles.add(path.resolve(icon));
+    await js(`(() => { const a = window.jadeApp; a.addUser('Bump the version and check the attached icon.', [${JSON.stringify(icon)}]); a.state.busy = true; a.renderTop(); })()`);
+    for (const [name, detail] of [['read_file', 'VERSION'], ['grep', 'version in desktop/package.json'], ['edit_file', 'desktop/package.json'], ['run_tests', 'npm test']]) {
+      await js(`window.jadeApp.handleEvent({ event: 'tool_call', name: ${JSON.stringify(name)}, detail: ${JSON.stringify(detail)} })`);
+      await sleep(350);
+    }
+    await js("Array.from(document.querySelectorAll('.tgroup-head')).pop().click()");
+    await js("window.jadeApp.sendText('Also update the changelog.', [])");
     await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
-    await js("document.getElementById('open-settings').click()");
-    await until("document.getElementById('settings-modal').open", 10000);
-    await js("document.getElementById('run-doctor').click()");
-    await until("document.querySelectorAll('#doctor tr').length > 3", 60000);
-    await shot('5-settings');
-    await js("document.getElementById('settings-modal').close()");
+    await shot('chat-1-tools-queue');
+    await js("document.querySelector('.pending-note .act').click()");
+    const lines = ['--- a/desktop/package.json', '+++ b/desktop/package.json', '@@ -1,6 +1,6 @@', ' {', '   "name": "jade-desktop",', '-  "version": "2.3.0",', '+  "version": "2.4.0",', '   "private": true,'];
+    for (let i = 0; i < 14; i += 1) lines.push(i % 3 === 0 ? `+  "extra${i}": true,` : `   "key${i}": ${i},`);
+    await js(`window.jadeApp.handleEvent({ event: 'diff', name: 'desktop/package.json', lines: ${JSON.stringify(lines)}, truncated: 12 })`);
+    await js("window.jadeApp.handleEvent({ event: 'approval_request', approval_id: 9999, prompt: 'Run npm test in the project? [y]es [n]o', choices: ['y', 'a', 'n'] })");
+    await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+    await shot('chat-2-diff-approval');
+    await js("window.jadeApp.handleEvent({ event: 'text_delta', text: 'Version is now 2.4.0 and the tests ran.\\n\\n```js\\nconsole.log(\"2.4.0\");\\n```\\n\\nWhat next?\\n[OPTIONS: Update the changelog | Open a PR | Run the E2E tests]' })");
+    await sleep(300);
+    await js("window.jadeApp.handleEvent({ event: 'done', status: 'done', text: '', detail: '' })");
+    await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+    await js("Array.from(document.querySelectorAll('.msg-jade')).pop().querySelector('.msg-actions').style.opacity = '1'");
+    await shot('chat-3-options');
+    await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+    await tourPages(js, until, shot);
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');

@@ -17,6 +17,23 @@
     attachments: [], answer: null, answerText: '', phase: null, history: [], engine: 'starting', pendingNewChat: false,
   };
 
+  // Small shared hook object (additive: other modules add to it too). Events: on(name, fn) / emit(name, data).
+  const hooks = window.jadeApp = window.jadeApp || {};
+  if (!hooks.on) {
+    const listeners = {};
+    hooks.on = (name, fn) => { (listeners[name] = listeners[name] || []).push(fn); };
+    hooks.emit = (name, data) => { (listeners[name] || []).forEach((fn) => { try { fn(data); } catch (e) { console.warn('hook failed:', name, e.message); } }); };
+  }
+  hooks.state = state;
+  // -- hook for feature modules (renderer/features/*.js). Additive: other areas may already have defined jadeApp. --
+  const hub = window.jadeApp = window.jadeApp || {};
+  if (!hub.on) {
+    const subs = {};
+    hub.on = (name, fn) => { (subs[name] = subs[name] || []).push(fn); };
+    hub.emit = (name, data) => { (subs[name] || []).forEach((fn) => { try { fn(data); } catch (e) { console.warn('jadeApp listener failed:', name); } }); };
+  }
+  hub.getState = () => ({ root: state.root, backend: state.backend, access: state.access, session: state.session, busy: state.busy, attachments: state.attachments.slice() });
+
   // -- small helpers ---------------------------------------------------------
   function toast(text) {
     const t = $('toast');
@@ -31,11 +48,12 @@
     return r.value;
   }
   const chat = $('chat');
-  function scrollDown() { chat.scrollTop = chat.scrollHeight; }
+  function scrollDown(force) { if (force || JadeChat.isPinned()) chat.scrollTop = chat.scrollHeight; }
   function append(node) { $('empty').hidden = true; chat.appendChild(node); scrollDown(); return node; }
   function copyText(text, btn) {
     call('copy', { text }).then(() => { if (btn) { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1600); } }).catch((e) => toast(e.message));
   }
+  hub.toast = toast;
   function wireLinks(root) {
     root.querySelectorAll('a[data-href]').forEach((a) => a.addEventListener('click', (ev) => {
       ev.preventDefault();
@@ -74,9 +92,12 @@
       $('usage-text').textContent = `${usage.tokens_in || 0} in · ${usage.tokens_out || 0} out${cost ? ' · ' + cost : ''}`;
       if (usage.memory) $('memory-state').textContent = usage.memory;
     }
-    $('send').disabled = state.busy;
+    $('send').textContent = state.busy ? 'Steer' : 'Send';
+    $('send').title = state.busy ? 'Queue this message; Jade gets it when the run ends' : 'Send';
     $('stop').hidden = !state.busy;
-    $('composer-hint').textContent = state.busy ? 'Jade is working…' : (state.root ? '' : 'Choose a project folder first.');
+    const queued = JadeChat.queueSize();
+    hub.emit('state');
+    $('composer-hint').textContent = state.busy ? (queued ? `Jade is working…  queued` : 'Jade is working… type to steer, it is queued.') : (state.root ? '' : 'Choose a project folder first.');
   }
 
   // -- project and history -----------------------------------------------------
@@ -91,6 +112,7 @@
     try { await call('history'); } catch (e) { /* engine not ready yet */ }
   }
   function renderHistory() {
+    if (hooks.shell && hooks.shell.renderSessions) { hooks.shell.renderSessions(state.history); return; }
     const ul = $('history');
     ul.textContent = '';
     if (!state.history.length) { ul.appendChild(el('li', 'h-empty', 'No sessions yet')); return; }
@@ -111,12 +133,13 @@
     (s.transcript || []).forEach((m) => {
       let content = m.content;
       try { content = JSON.parse(m.content); } catch { /* plain text */ }
-      if (m.role === 'user' && typeof content === 'string') addUser(content);
+      if (m.role === 'user' && typeof content === 'string') addUser(content, [], true);
       else if (m.role === 'assistant') {
         const text = typeof content === 'string' ? content : (Array.isArray(content) ? content.filter((b) => b.type === 'text').map((b) => b.text).join('') : '');
-        if (text) { const a = addAnswer(); a.text = text; renderAnswer(a, false); }
+        if (text) { const a = addAnswer(true); a.text = text; a.noOptions = true; renderAnswer(a, false); }
       } else if (m.role === 'tool' && content && content.name) addTool(content.name, '');
     });
+    JadeChat.settle('done');
   }
 
   // -- chat items --------------------------------------------------------------
@@ -126,14 +149,18 @@
     if (window.jadeHalftone) window.jadeHalftone();
     state.answer = null;
     state.phase = null;
+    JadeChat.resetTools();
+    renderTop();
     renderStepper();
+    hub.emit('chat:clear');
   }
-  function addUser(text) {
-    const wrap = el('div', 'msg msg-user');
-    wrap.appendChild(el('div', 'bubble', text));
-    append(wrap);
+  function addUser(text, files, plain) {
+    closeAnswer();
+    append(JadeChat.userMessage(text, files || [], { plain }));
+    scrollDown(true);
   }
-  function addAnswer() {
+  function addAnswer(plain) {
+    JadeChat.settle('done');
     const wrap = el('div', 'msg msg-jade');
     const img = el('img', 'avatar');
     img.src = 'assets/jade-avatar.svg';
@@ -141,13 +168,18 @@
     const body = el('div', 'answer');
     wrap.appendChild(img);
     wrap.appendChild(body);
+    const a = { body, text: '' };
+    if (!plain) JadeChat.answerActions(wrap, () => JadeChat.parseOptions(a.text).text);
     append(wrap);
-    return { body, text: '' };
+    a.wrap = wrap;
+    return a;
   }
   let renderQueued = false;
   function renderAnswer(a, streaming) {
-    md.render(document, md.parse(a.text), a.body, { copy: copyText });
+    const parsed = JadeChat.parseOptions(a.text);
+    md.render(document, md.parse(parsed.text), a.body, { copy: copyText });
     wireLinks(a.body);
+    if (!streaming && !a.noOptions) JadeChat.renderOptions(a.wrap || a.body.parentElement, parsed.options);
     a.body.classList.toggle('caret', !!streaming);
     scrollDown();
   }
@@ -157,66 +189,10 @@
     if (!renderQueued) { renderQueued = true; requestAnimationFrame(() => { renderQueued = false; if (state.answer) renderAnswer(state.answer, true); }); }
   }
   function closeAnswer() { if (state.answer) { renderAnswer(state.answer, false); state.answer = null; } }
-  function addTool(name, detail) {
-    closeAnswer();
-    const c = el('div', 'card tool');
-    c.appendChild(el('span', 't-name', name));
-    if (detail) c.appendChild(el('span', 't-detail', detail));
-    append(c);
-  }
+  function addTool(name, detail) { closeAnswer(); JadeChat.toolCall(name, detail); }
   function addStatus(text, level) { closeAnswer(); append(el('p', 'status-line ' + (level || ''), text)); }
-  function addDiff(ev) {
-    closeAnswer();
-    const c = el('div', 'card diff');
-    c.appendChild(el('p', 'card-title', 'Diff · ' + ev.name));
-    const pre = el('pre');
-    pre.setAttribute('tabindex', '0');
-    pre.setAttribute('aria-label', 'Proposed change to ' + ev.name);
-    (ev.lines || []).forEach((ln) => {
-      const cls = ln.startsWith('+++') || ln.startsWith('---') ? 'meta-l' : ln.startsWith('@@') ? 'hunk' : ln.startsWith('+') ? 'add' : ln.startsWith('-') ? 'del' : '';
-      pre.appendChild(el('span', cls, ln + '\n'));
-    });
-    if (ev.truncated) pre.appendChild(el('span', 'meta-l', `… ${ev.truncated} more lines`));
-    c.appendChild(pre);
-    append(c);
-  }
-  function addApproval(ev) {
-    closeAnswer();
-    const c = el('div', 'card approval');
-    c.setAttribute('role', 'group');
-    c.setAttribute('aria-label', 'Approval needed');
-    c.appendChild(el('p', 'card-title', 'Approval needed'));
-    c.appendChild(el('p', '', ev.prompt.replace(/\s+\[y\]es.*$/, '')));
-    const row = el('div', 'row');
-    const choices = ev.choices || ['y', 'n'];
-    const label = { y: 'Approve', n: 'Reject', a: 'Always this session' };
-    const btns = [];
-    choices.forEach((ch) => {
-      const b = el('button', ch === 'y' ? 'btn btn-primary' : 'btn btn-ghost', label[ch] || ch);
-      b.type = 'button';
-      b.addEventListener('click', async () => {
-        btns.forEach((x) => { x.disabled = true; });
-        try { await call('approve', { approvalId: ev.approval_id, answer: ch }); c.classList.add('resolved'); c.appendChild(el('p', 'status-line', `You chose: ${label[ch] || ch}`)); }
-        catch (e) { toast(e.message); btns.forEach((x) => { x.disabled = false; }); }
-      });
-      btns.push(b);
-      row.appendChild(b);
-    });
-    if (!choices.length) {
-      // free-text question from the AI
-      const input = el('input');
-      input.type = 'text';
-      input.setAttribute('aria-label', 'Your answer');
-      const b = el('button', 'btn btn-primary', 'Answer');
-      b.type = 'button';
-      b.addEventListener('click', () => call('approve', { approvalId: ev.approval_id, answer: input.value }).then(() => c.classList.add('resolved')).catch((e) => toast(e.message)));
-      row.appendChild(input);
-      row.appendChild(b);
-    }
-    c.appendChild(row);
-    append(c);
-    if (btns[0]) btns[0].focus();
-  }
+  function addDiff(ev) { closeAnswer(); JadeChat.settle('done'); append(JadeChat.diffBlock(ev)); }
+  function addApproval(ev) { closeAnswer(); JadeChat.approvalCard(ev); }
   function addCritique(ev) {
     closeAnswer();
     const c = el('div', 'card critique');
@@ -251,18 +227,19 @@
   }
 
   // -- engine events -------------------------------------------------------------
-  api.onEvent((ev) => {
+  function handleEvent(ev) {
+    hooks.emit('event', ev);
     switch (ev.event) {
       case 'text_delta': onText(ev.text); break;
       case 'tool_call': addTool(ev.name, ev.detail); break;
       case 'diff': addDiff(ev); break;
       case 'approval_request': addApproval(ev); break;
-      case 'critique': addCritique(ev); break;
-      case 'verdict': addVerdict(ev); break;
+      case 'critique': JadeChat.settle('done'); addCritique(ev); break;
+      case 'verdict': JadeChat.settle('done'); addVerdict(ev); break;
       case 'phase': state.phase = ev.phase; renderStepper(); break;
       case 'usage': renderTop(ev); break;
       case 'status': if (ev.level !== 'info') addStatus(ev.text, ev.level); break;
-      case 'error': addStatus(ev.message, 'err'); break;
+      case 'error': JadeChat.settle('failed', 'error'); addStatus(ev.message, 'err'); break;
       case 'session':
         state.session = true; state.backend = ev.backend; state.access = ev.access;
         $('model-name').textContent = ev.model || '-';
@@ -271,20 +248,24 @@
         break;
       case 'done':
         closeAnswer();
+        JadeChat.settle(ev.status === 'done' ? 'done' : 'failed', ev.status);
+        JadeChat.expireApprovals();
         state.busy = false;
         if (ev.status !== 'done') addStatus(ev.status === 'interrupted' ? 'Stopped.' : `Stopped: ${ev.detail || ev.status}`, 'warn');
         renderTop();
         loadHistory();
-        $('composer-input').focus();
+        const steer = JadeChat.takeQueue();
+        if (steer) deliver(steer.text, steer.files, $('team-only').checked);
+        else $('composer-input').focus();
         break;
       case 'uplinks': state.uplinks = ev.uplinks || []; state.saved = ev.saved; state.selected = ev.default; renderUplinks(); break;
       case 'history':
         if (ev.sessions) { state.history = ev.sessions; renderHistory(); } else if (ev.session) showTranscript(ev.session);
         break;
-      case 'doctor': renderDoctor(ev.rows || []); break;
       default: break;
     }
-  });
+  }
+  api.onEvent(handleEvent);
   api.onEngine((s) => {
     state.engine = s.state;
     if (s.state === 'python-missing') showSetup('Python 3.10+ was not found (tried the saved path, JADE_PYTHON, py -3 and python).');
@@ -430,6 +411,7 @@
   function renderAttachments() {
     const box = $('attachments');
     box.textContent = '';
+    hub.emit('state');
     state.attachments.forEach((p, i) => {
       const a = el('span', 'att', p);
       const x = el('button', '', '×');
@@ -445,57 +427,38 @@
     files.forEach((f) => { if (!state.attachments.includes(f)) state.attachments.push(f); });
     renderAttachments();
   });
+  // Sends now, or queues as a steering message while a run is busy.
+  async function deliver(text, files, team) {
+    const paths = files || [];
+    const body = paths.length ? text + '\n\nFiles (paths only):\n' + paths.map((p) => '- ' + p).join('\n') : text;
+    addUser(text, paths);
+    state.last = { text, files: paths, team: !!team };
+    state.busy = true;
+    renderTop();
+    try { await call('send', { text: body, team: !!team }); }
+    catch (err) { state.busy = false; renderTop(); addStatus(err.message, 'err'); }
+  }
+  async function sendText(text, files, team) {
+    if (!text || !text.trim()) return;
+    if (!state.session) { state.pendingNewChat = true; await openUplinks(); toast('Choose an AI first.'); return; }
+    if (state.busy) { JadeChat.enqueue(text, files || [], null); renderTop(); return; }
+    await deliver(text, files, team);
+  }
   $('composer').addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = input.value.trim();
-    if (!text || state.busy) return;
+    if (!text) return;
     if (!state.session) { state.pendingNewChat = true; await openUplinks(); toast('Choose an AI first.'); return; }
-    const files = state.attachments.length ? '\n\nFiles (paths only):\n' + state.attachments.map((p) => '- ' + p).join('\n') : '';
+    const files = state.attachments.slice();
     const team = $('team-only').checked;
-    addUser(text + files);
     input.value = '';
     autosize();
     state.attachments = [];
     renderAttachments();
-    state.busy = true;
-    renderTop();
-    try { await call('send', { text: text + files, team }); }
-    catch (err) { state.busy = false; renderTop(); addStatus(err.message, 'err'); }
+    await sendText(text, files, team);
   });
   $('stop').addEventListener('click', () => call('cancel').catch((e) => toast(e.message)));
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.busy && !document.querySelector('dialog[open]')) call('cancel').catch(() => {}); });
-
-  // -- settings ---------------------------------------------------------------------
-  async function openSettings() {
-    const st = await call('status').catch(() => ({}));
-    const facts = $('settings-facts');
-    facts.textContent = '';
-    [['Jade', st.version], ['Engine', st.engine], ['Python', st.python || 'not found'], ['AI', state.backend ? NICE[state.backend] : 'none'],
-      ['Permission mode', { read: 'plan (read only)', edit: 'auto (edits files)', yolo: 'yolo (no approvals)' }[state.access]], ['Project', state.root || '-'],
-      ['Auto-update', 'off'], ['Remembered AI', state.saved || 'none (asks on every new chat)']].forEach(([k, val]) => {
-      facts.appendChild(el('dt', '', k));
-      facts.appendChild(el('dd', '', val === undefined || val === null ? '-' : val));
-    });
-    $('doctor').textContent = '';
-    $('settings-modal').showModal();
-  }
-  function renderDoctor(rows) {
-    const box = $('doctor');
-    box.textContent = '';
-    const t = el('table');
-    rows.forEach((r) => {
-      const tr = el('tr');
-      tr.appendChild(el('td', '', r.check));
-      tr.appendChild(el('td', '', r.evidence));
-      const s = el('td'); s.appendChild(el('span', 'st ' + (STATE_CLASS[r.state] || 'st-idle'), r.state)); tr.appendChild(s);
-      t.appendChild(tr);
-    });
-    box.appendChild(t);
-  }
-  $('open-settings').addEventListener('click', openSettings);
-  $('run-doctor').addEventListener('click', () => { $('doctor').textContent = 'Running…'; call('doctor', state.root ? { root: state.root } : {}).catch((e) => { $('doctor').textContent = e.message; }); });
-  $('restart-engine').addEventListener('click', () => call('restartEngine').then((ok) => toast(ok ? 'Engine restarted.' : 'Engine did not start.')).catch((e) => toast(e.message)));
-  $('pick-python').addEventListener('click', () => call('pickPython').then((p) => { if (p) toast('Saved. Press Restart engine.'); }).catch((e) => toast(e.message)));
 
   // -- setup screen ---------------------------------------------------------------------
   function showSetup(detail) {
@@ -507,8 +470,31 @@
   $('setup-pick').addEventListener('click', () => call('pickPython').then((p) => { if (p) call('restartEngine'); }).catch((e) => toast(e.message)));
   $('setup-retry').addEventListener('click', () => call('restartEngine').catch((e) => toast(e.message)));
 
+  // Actions other modules (shell, palette) may call. Additive: nothing here changes app behavior.
+  hooks.actions = Object.assign(hooks.actions || {}, {
+    newChat: () => { state.pendingNewChat = true; openUplinks(); },
+    chooseAI: () => openUplinks(),
+    useBackend, setAccess, toast, loadHistory,
+    openSettings: () => { if (hooks.openPage) hooks.openPage('settings'); },
+    openSession: (id) => call('history', { sessionId: id }),
+    focusComposer: () => $('composer-input').focus(),
+  });
+
   // -- debug capture (only works when the app runs with --capture-dir) --------------------
   window.jadeCapture = (name) => call('capture', { name });
+
+  JadeChat.init({
+    chat, call, toast, append, scrollDown, copy: (text) => copyText(text),
+    sendText: (text) => sendText(text, [], false),
+    resend: () => { if (state.busy) toast('Jade is working. Use Steer to queue a message.'); else if (state.last) sendText(state.last.text, state.last.files, state.last.team); },
+    editLast: (text) => { input.value = text; autosize(); input.focus(); },
+    queueChanged: () => renderTop(),
+  });
+  window.jadeApp = window.jadeApp || {};
+  Object.assign(window.jadeApp, { handleEvent, addUser, sendText, state, renderTop }); // the evidence tour drives the chat through these
+  // -- hooks for feature modules (additive: other modules may add their own keys to window.jadeApp) --
+  window.jadeApp = window.jadeApp || {};
+  window.jadeApp.getState = window.jadeApp.getState || (() => state);
 
   // -- start -------------------------------------------------------------------------
   let started = false;
