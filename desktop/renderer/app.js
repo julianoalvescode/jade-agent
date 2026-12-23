@@ -479,6 +479,8 @@
     openSettings: () => { if (hooks.openPage) hooks.openPage('settings'); },
     openSession: (id) => call('history', { sessionId: id }),
     focusComposer: () => $('composer-input').focus(),
+    attachPath: (p) => { if (!state.attachments.includes(p)) state.attachments.push(p); renderAttachments(); },
+    appendComposer: (text) => { input.value = (input.value ? input.value + '\n\n' : '') + text; autosize(); input.focus(); },
   });
 
   // -- debug capture (only works when the app runs with --capture-dir) --------------------

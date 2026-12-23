@@ -5,7 +5,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'startSession', 'send', 'approve', 'cancel', 'setBackend',
   'setAccess', 'rememberBackend', 'pickFolder', 'pickFiles', 'pickPython', 'openExternal', 'copy', 'capture', 'imageData',
   'renameSession', 'deleteSession', 'pinSession', 'notify', 'changes', 'ls', 'context', 'showFolder',
-  'memoryList', 'memorySearch', 'skillsList', 'skillRead', 'settingsGet', 'settingsSet', 'setAgents', 'cancelAgent'];
+  'memoryList', 'memorySearch', 'skillsList', 'skillRead', 'settingsGet', 'settingsSet', 'setAgents', 'cancelAgent',
+  'previewOpen', 'previewBounds', 'previewNav', 'previewExternal', 'previewLog', 'previewClear', 'previewShot', 'runCommand', 'runCancel', 'runOutput'];
 
 const api = {};
 for (const name of INVOKE) api[name] = (payload) => ipcRenderer.invoke('jade:' + name, payload);
@@ -20,5 +21,7 @@ function listen(channel) {
 }
 api.onEvent = listen('jade:event');
 api.onEngine = listen('jade:engine');
+api.onPreview = listen('jade:preview');
+api.onTerm = listen('jade:term');
 
 contextBridge.exposeInMainWorld('jade', Object.freeze(api));

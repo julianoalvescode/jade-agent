@@ -1,5 +1,6 @@
 'use strict';
 // Every payload that comes from the renderer is validated here before it reaches the engine or the OS.
+const { parsePreviewInput, checkCommand } = require('./verify');
 const BACKENDS = ['claude', 'codex', 'kiro', 'api'];
 const ACCESS = ['read', 'edit', 'yolo'];
 const AGENT_MODES = ['single', 'parallel'];
@@ -231,4 +232,29 @@ function uiSettings(p) {
   return out;
 }
 
-module.exports = { ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS };
+// -- verify: preview pane and terminal pane ------------------------------------------
+function previewOpen(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const url = parsePreviewInput(str(p.url, 'url', { min: 1, max: 2048 }));
+  if (!url) bad('only http://localhost:<port>, http://127.0.0.1:<port> and http://[::1]:<port> can be previewed');
+  return { url };
+}
+function previewBounds(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const n = (v, name) => { if (!Number.isFinite(v) || v < 0 || v > 20000) bad(`${name} is out of range`); return Math.round(v); };
+  if (typeof p.visible !== 'boolean') bad('visible must be true or false');
+  return { visible: p.visible, x: n(p.x ?? 0, 'x'), y: n(p.y ?? 0, 'y'), width: n(p.width ?? 0, 'width'), height: n(p.height ?? 0, 'height') };
+}
+function previewNav(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  return { action: oneOf(p.action, ['back', 'forward', 'reload', 'stop'], 'action') };
+}
+function runCommand(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  if (typeof p.command !== 'string') bad('command must be a string');
+  const r = checkCommand(p.command);
+  if (!r.ok) bad(r.error);
+  return { command: r.command };
+}
+
+module.exports = { previewOpen, previewBounds, previewNav, runCommand, ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS };
