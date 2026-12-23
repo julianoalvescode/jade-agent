@@ -6,7 +6,7 @@ const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'star
   'setAccess', 'rememberBackend', 'pickFolder', 'pickFiles', 'pickPython', 'openExternal', 'copy', 'capture', 'imageData',
   'renameSession', 'deleteSession', 'pinSession', 'notify', 'changes', 'ls', 'context', 'showFolder',
   'memoryList', 'memorySearch', 'skillsList', 'skillRead', 'settingsGet', 'settingsSet', 'setAgents', 'cancelAgent',
-  'reviewCommentSend', 'fileAccept', 'fileReject', 'agentMerge', 'agentDiscard', 'board'];
+  'reviewCommentSend', 'fileAccept', 'fileReject', 'agentMerge', 'agentDiscard', 'board', 'checkpoints', 'rewind', 'steer', 'sideAsk'];
 
 const api = {};
 for (const name of INVOKE) api[name] = (payload) => ipcRenderer.invoke('jade:' + name, payload);

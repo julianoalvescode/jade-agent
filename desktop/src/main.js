@@ -149,6 +149,10 @@ function registerIpc() {
   handle('jade:agentMerge', async (p) => call('agent_merge', v.agentRef(p), 120000));
   handle('jade:agentDiscard', async (p) => call('agent_discard', v.agentRef(p), 60000));
   handle('jade:board', async () => call('board', {}, 20000));
+  handle('jade:checkpoints', async () => call('checkpoints', {}, 10000));
+  handle('jade:rewind', async (p) => call('rewind', v.rewind(p), 60000));
+  handle('jade:steer', async (p) => call('steer', v.textOnly(p), 15000));
+  handle('jade:sideAsk', async (p) => call('side_ask', v.textOnly(p), 15000));
   handle('jade:setAccess', async (p) => call('set_access', v.access(p)));
   handle('jade:rememberBackend', async (p) => call('remember_backend', v.remember(p)));
   handle('jade:pickFolder', async () => {
@@ -382,6 +386,38 @@ async function tourReview(js, until, shot, sleep) {
   await js("document.querySelectorAll('.approval:not(.resolved) .btn-ghost').forEach((b) => b.dataset.key === 'n' && b.click())");
 }
 
+// control tour: real checkpoints from the chat tour above, a real side question on the fake backend, a fed steer
+async function tourControl(js, until, shot, sleep) {
+  if (TOUR_ROOT) {
+    try {
+      fs.writeFileSync(path.join(TOUR_ROOT, 'src', 'app.js'), 'const a = 1;\nconst b = 7;\nconst c = 9;\nconst d = 10;\n');
+      fs.writeFileSync(path.join(TOUR_ROOT, 'scratch-run.log.txt'), 'created after the checkpoint\n');
+    } catch { /* the dialog then shows an empty file list */ }
+  }
+  const ev = (o) => js('window.jadeApp.handleEvent(' + JSON.stringify(o) + ')');
+  await js("document.getElementById('toast').classList.remove('show')");
+  await js("window.jadeApp.control.openRewind()");
+  await until("document.querySelectorAll('.ctl-cp').length >= 1 && document.querySelectorAll('.ctl-file').length >= 1", 15000);
+  await shot('control-rewind');
+  await js("document.querySelector('.ctl-dialog').close()");
+  // steer: a run is busy, the user sends a correction, the engine confirms
+  await js("(() => { const a = window.jadeApp; a.addUser('Add a retry to the upload helper.', []); a.state.busy = true; a.renderTop(); })()");
+  await ev({ event: 'tool_call', name: 'read_file', detail: 'src/upload.js' });
+  await ev({ event: 'text_delta', text: 'I will wrap the upload call in a retry loop with three attempts and a short delay.' });
+  await js("window.jadeApp.control.showSteered('Use exponential backoff, not a fixed delay.', [])");
+  await ev({ event: 'status', level: 'info', text: 'steer delivered' });
+  await ev({ event: 'text_delta', text: 'Understood. Switching to exponential backoff: 200 ms, 400 ms, 800 ms.' });
+  await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+  await shot('control-steer');
+  await ev({ event: 'done', status: 'done', text: '', detail: '' });
+  // side question: a real one-shot read-only instance of the fake backend
+  await js("window.jadeApp.control.openSide()");
+  await js("(() => { document.querySelector('.ctl-side-input').value = 'Which file did we change last, in one line?'; document.querySelector('.ctl-side .btn-primary').click(); })()");
+  await until("(document.querySelector('.ctl-side-state') || {}).textContent && document.querySelector('.ctl-side-state').textContent.startsWith('Done')", 30000);
+  await shot('control-side');
+  await js("window.jadeApp.control.closeSide()");
+}
+
 async function tour() {
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -476,6 +512,7 @@ async function tour() {
     await js("Array.from(document.querySelectorAll('.msg-jade')).pop().querySelector('.msg-actions').style.opacity = '1'");
     await shot('chat-3-options');
     await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+    await tourControl(js, until, shot, sleep);
     await tourAgents(js, until, shot, sleep);
     await tourReview(js, until, shot, sleep);
     await tourPages(js, until, shot);

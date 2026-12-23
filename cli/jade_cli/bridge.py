@@ -109,6 +109,8 @@ class BridgeSession:
         self.session_id = ""
         self.transcript: list = []
         self.messages: list = []  # cleared by /clear
+        self.steering = False  # set by a live steer: the stop is not an interruption to report
+        self.seed = ""  # summary of the earlier conversation, sent once with the next task (after a conversation rewind)
         self.price = (0.0, 0.0)
 
     @property
@@ -167,7 +169,8 @@ class BridgeSession:
         self.messages.append(task)
         sink = Sink(con, self.sess, self.backend.label)
         try:
-            res = self.backend.run(task, self.system, self.session_id, sink)
+            res = self.backend.run(self.seed + task, self.system, self.session_id, sink)
+            self.seed = ""
         finally:
             self.backend.access = old
         sink.break_line()
@@ -183,7 +186,8 @@ class BridgeSession:
         if self.hud:
             self.hud(self.state())
         if res.status == "interrupted":
-            con.status("warn", "interrupted; backend process stopped")
+            if not self.steering:  # a steer stops the turn on purpose and resumes it right away
+                con.status("warn", "interrupted; backend process stopped")
             return Result("interrupted", res.text, res.error)
         if res.status != "done":
             con.status("err", res.error or res.status)

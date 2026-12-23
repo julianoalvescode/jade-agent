@@ -250,4 +250,20 @@ function uiSettings(p) {
   return out;
 }
 
-module.exports = { ValidationError, reviewFile, reviewComments, agentRef, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS };
+// -- run control: rewind to a checkpoint, steer a running turn, ask a side question ---------------
+const REWIND_MODES = ['code', 'conversation', 'both'];
+function rewind(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  if (!Number.isInteger(p.checkpoint) || p.checkpoint < 1 || p.checkpoint > 100000) bad('checkpoint must be a positive integer');
+  const out = { checkpoint: p.checkpoint, mode: oneOf(p.mode ?? 'both', REWIND_MODES, 'mode') };
+  if (p.dryRun === true) out.dry_run = true;
+  return out;
+}
+function textOnly(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const text = str(p.text, 'text', { min: 1, max: MAX_TEXT });
+  if (!text.trim()) bad('text is empty');
+  return { text };
+}
+
+module.exports = { ValidationError, reviewFile, reviewComments, agentRef, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS, rewind, textOnly, REWIND_MODES };
