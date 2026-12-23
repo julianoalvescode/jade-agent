@@ -1,4 +1,4 @@
-﻿// Mobile menu, session tabs, copy buttons and generated halftone art. No dependencies.
+// Mobile menu, session tabs, copy buttons and generated halftone art. No dependencies.
 (() => {
   const toggle = document.querySelector('[data-nav-toggle]');
   const links = document.querySelector('[data-nav-links]');
