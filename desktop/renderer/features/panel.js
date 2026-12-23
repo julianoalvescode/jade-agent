@@ -329,6 +329,7 @@
       else if (!d.lines.length) pre.appendChild(el('span', 'meta-l', 'No diff to show (binary or empty file).'));
       d.lines.forEach((ln) => pre.appendChild(el('span', diffLineKind(ln), ln || ' ')));
       if (d.truncated) pre.appendChild(el('span', 'meta-l', '... ' + d.truncated + ' more lines'));
+      if (hub.review && !d.loading && !d.error && d.lines.length) hub.review.decorate(pre, S.selected, d.lines);
       return pre;
     }
 
@@ -340,6 +341,8 @@
         const top = row();
         top.appendChild(button('\u2190 Files', () => { S.detail = null; S.selected = null; render(); }));
         top.appendChild(el('span', 'panel-path', S.selected));
+        const cur = list.find((f) => f.path === S.selected);
+        if (hub.review && cur && cur.source === 'git') top.appendChild(hub.review.fileActions(cur));
         body.appendChild(top);
         body.appendChild(diffView(S.detail));
         return;
@@ -380,6 +383,7 @@
         }
         b.addEventListener('click', () => openDetail(f));
         li.appendChild(b);
+        if (hub.review && f.source === 'git') li.appendChild(hub.review.fileActions(f));
         ul.appendChild(li);
       });
       body.appendChild(ul);
@@ -552,6 +556,7 @@
           li.appendChild(fl);
         }
         if (a.detail) li.appendChild(el('p', 'pa-detail', a.detail));
+        if (hub.review) { const rb = el('div', 'rv-agent'); li.appendChild(rb); hub.review.paintAgent(rb, a); }
         if (a.status === 'running') li.appendChild(button('Stop', () => call('cancelAgent', { agentId: a.id }).catch((e) => toastMsg(e.message))));
         ul.appendChild(li);
       });
@@ -596,6 +601,8 @@
       render();
       if (S.open) refreshTab();
     });
+    hub.on('panel:tab', (id) => { if (TABS.some((t) => t[0] === id)) { setOpen(true, false); selectTab(id, false); } });
+    hub.on('review:change', (d) => { if (d && d.state === 'rejected') { S.detail = null; S.selected = null; } S.tree = null; loadChanges(); softRender(); });
     hub.on('agents:change', () => { if (S.tab === 'agents') softRender(); else renderBadges(); });
     hub.on('agents:tick', () => { if (S.open && S.tab === 'agents') softRender(); });
     hub.on('state', () => { if (S.open && (S.tab === 'context' || S.tab === 'files')) softRender(); });

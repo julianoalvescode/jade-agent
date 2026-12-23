@@ -94,6 +94,25 @@ function cancelAgent(p) {
   return { agent_id: id };
 }
 
+// Review: line comments (sent as one message), per-file accept or reject, merge or discard of a sub-agent worktree.
+function reviewFile(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  return { file: relPath(p.file, 'file') };
+}
+function reviewComments(p) {
+  if (!isObj(p) || !Array.isArray(p.comments)) bad('comments must be a list');
+  if (p.comments.length < 1 || p.comments.length > 50) bad('send 1 to 50 comments');
+  return {
+    comments: p.comments.map((c) => {
+      if (!isObj(c)) bad('each comment must be an object');
+      if (!Number.isInteger(c.line) || c.line < 1 || c.line > 10000000) bad('line must be a positive integer');
+      const text = str(c.text, 'text', { min: 1, max: 2000 });
+      if (!text.trim()) bad('text is empty');
+      return { file: relPath(c.file, 'file'), line: c.line, text };
+    }),
+  };
+}
+function agentRef(p) { return cancelAgent(p); }
 function rootOnly(p) {
   if (p === undefined || p === null) return {};
   if (!isObj(p)) bad('payload must be an object');
@@ -231,4 +250,4 @@ function uiSettings(p) {
   return out;
 }
 
-module.exports = { ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS };
+module.exports = { ValidationError, reviewFile, reviewComments, agentRef, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS };

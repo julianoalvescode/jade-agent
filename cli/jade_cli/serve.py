@@ -6,6 +6,8 @@ Requests (one JSON object per line, `id` is echoed in the `reply`):
   uplinks {root}   doctor {root}   history {session_id?}   changes {file?}   ls {depth?}   context   shutdown
   rename_session {session_id, title}   delete_session {session_id}   pin_session {session_id, pinned}   (serve_shell.py)
   memory_list   memory_search   skills_list   skill_read   (desktop pages: serve_pages.py)
+  review_comment_send {comments}   file_accept {file}   file_reject {file}   agent_merge {agent_id}   agent_discard {agent_id}   board
+  (review: serve_review.py; events file_review and agent_review)
 Events: reply, uplinks, session, phase, text_delta, tool_call, diff, approval_request, usage, critique, verdict,
         status, error, doctor, history, done, agents_plan, agent_start, agent_text, agent_tool, agent_done, agents_done
         (sub-agents, parallel mode only; see agents.py).
@@ -32,6 +34,7 @@ from . import tools as toolmod
 from .safety import redact
 from .serve_shell import ShellRequests, pinned_ids
 from .serve_pages import PagesMixin
+from .serve_review import ReviewRequests
 from .ui import PHASES
 
 ACCESS = ("read", "edit", "yolo")
@@ -102,7 +105,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ShellRequests, PagesMixin):
+class Server(ShellRequests, PagesMixin, ReviewRequests):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider
@@ -119,6 +122,7 @@ class Server(ShellRequests, PagesMixin):
 
     # -- output ---------------------------------------------------------
     def emit(self, event: dict) -> None:
+        self.track(event)
         line = json.dumps(scrub(event), ensure_ascii=False)
         with self.lock:
             self.out.write(line + "\n")

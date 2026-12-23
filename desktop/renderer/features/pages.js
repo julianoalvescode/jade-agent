@@ -13,7 +13,7 @@
   const appState = () => (typeof J.getState === 'function' ? J.getState() : {}) || {};
 
   const REPO = 'https://github.com/julianoalvescode/jade-agent';
-  const PAGES = ['chat', 'memory', 'skills', 'settings'];
+  const PAGES = ['chat', 'memory', 'skills', 'board', 'settings'];
   const NICE = { claude: 'Claude Code', codex: 'Codex', kiro: 'Kiro', api: 'API key', auto: 'Ask me every time' };
   const DEFAULT_PREFS = { fontSize: 'm', density: 'comfortable', reduceMotion: false, rememberChoice: false, defaultAccess: 'read', agentsMode: 'single', agentsMax: 3 };
 
@@ -154,6 +154,7 @@
     markNav(name);
     if (name === 'memory') renderMemory();
     else if (name === 'skills') renderSkills(opts && opts.skill);
+    else if (name === 'board') { const b = frame('Board', 'Board', 'Chats and sub-agents by state. Click a card to open it.'); if (J.boardPage) J.boardPage(b); }
     else renderSettings(opts && opts.tab);
     const h = $('page-title');
     if (h) h.focus();

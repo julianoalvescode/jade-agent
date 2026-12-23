@@ -358,6 +358,8 @@
       });
       head.appendChild(tog);
     }
+    const rv = root.jadeApp && root.jadeApp.review;
+    if (rv) { head.insertBefore(rv.fileActions({ path: String(ev.name) }), copy); rv.decorate(pre, String(ev.name), lines); }
     box.appendChild(head);
     box.appendChild(pre);
     return box;
@@ -376,7 +378,7 @@
     const choices = orderChoices(ev.choices || ['y', 'n']);
     const btns = [];
     const lock = (on) => btns.forEach((x) => { x.disabled = on; });
-    const resolve = (text) => { c.classList.add('resolved'); lock(true); c.appendChild(el('p', 'approval-result', text)); S.approvals = S.approvals.filter((x) => x !== c); };
+    const resolve = (text) => { c.classList.add('resolved'); lock(true); c.appendChild(el('p', 'approval-result', text)); S.approvals = S.approvals.filter((x) => x !== c); if (root.jadeApp && root.jadeApp.emit) root.jadeApp.emit('approval:resolved', ev.approval_id); };
     const answer = async (ch, label) => {
       lock(true);
       try { await ctx.call('approve', { approvalId: ev.approval_id, answer: ch }); resolve('You chose: ' + label); }

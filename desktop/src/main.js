@@ -143,6 +143,12 @@ function registerIpc() {
   handle('jade:setBackend', async (p) => call('set_backend', v.backend(p), 120000));
   handle('jade:setAgents', async (p) => call('set_agents', v.setAgents(p)));
   handle('jade:cancelAgent', async (p) => call('cancel_agent', v.cancelAgent(p)));
+  handle('jade:reviewCommentSend', async (p) => call('review_comment_send', v.reviewComments(p), 30000));
+  handle('jade:fileAccept', async (p) => call('file_accept', v.reviewFile(p), 30000));
+  handle('jade:fileReject', async (p) => call('file_reject', v.reviewFile(p), 30000));
+  handle('jade:agentMerge', async (p) => call('agent_merge', v.agentRef(p), 120000));
+  handle('jade:agentDiscard', async (p) => call('agent_discard', v.agentRef(p), 60000));
+  handle('jade:board', async () => call('board', {}, 20000));
   handle('jade:setAccess', async (p) => call('set_access', v.access(p)));
   handle('jade:rememberBackend', async (p) => call('remember_backend', v.remember(p)));
   handle('jade:pickFolder', async () => {
@@ -330,6 +336,52 @@ async function tourAgents(js, until, shot, sleep) {
   await ev({ event: 'session', backend: TOUR_BACKEND, access: 'read', model: 'tour-model', memory: 'off', agents_mode: 'single', agents_max: 3 });
 }
 
+// review tour: line comments in the panel diff, merge and discard of write sub-agents, and the Board (engine-shaped events feed the agents)
+async function tourReview(js, until, shot, sleep) {
+  const ev = (o) => js('window.jadeApp.handleEvent(' + JSON.stringify(o) + ')');
+  await js("document.getElementById('panel-toggle').click()");
+  await js("document.getElementById('panel-tab-changes').click()");
+  await until("document.querySelectorAll('#panel .file-row').length > 0", 15000);
+  await js("(() => { const r = Array.from(document.querySelectorAll('#panel .file-row')).find((b) => /app\\.js/.test(b.textContent)) || document.querySelector('#panel .file-row'); r.click(); })()");
+  await until("document.querySelectorAll('#panel .rv-num').length > 1", 15000);
+  const type = (text, enter) => js(`(() => { const t = document.querySelector('.rv-editor .rv-text'); t.value = ${JSON.stringify(text)}; ${enter ? "t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }))" : ''} })()`);
+  await js("Array.from(document.querySelectorAll('#panel .rv-num'))[1].click()");
+  await type('Why 3? Keep the constant named so the next reader sees the intent.', true);
+  await js("Array.from(document.querySelectorAll('#panel .rv-num'))[2].click()");
+  await type('Add a test for c.', false);
+  await sleep(1500);
+  await shot('review-comments');
+  await js("document.querySelector('.rv-editor .btn-primary').click()");
+  await js("window.jadeApp.review.clear()");
+  // write agents that finished with files in their own worktree
+  const dir = path.join(TOUR_ROOT || '.', '.jade-worktrees');
+  await js("window.jadeApp.addUser('Split the cleanup: tests, typos and docs.', [])");
+  await ev({ event: 'agents_plan', agents: [
+    { agent_id: 'a4', label: 'Add tests', task: 'Add unit tests for the parser.', write: true },
+    { agent_id: 'a5', label: 'Fix typos', task: 'Fix typos in the docs.', write: true },
+    { agent_id: 'a6', label: 'Update docs', task: 'Update docs/desktop.md.', write: true }] });
+  for (const [id, label] of [['a4', 'Add tests'], ['a5', 'Fix typos'], ['a6', 'Update docs']]) await ev({ event: 'agent_start', agent_id: id, label, workdir: path.join(dir, id) });
+  await ev({ event: 'agent_done', agent_id: 'a4', status: 'done', text: 'Added **4** tests for the parser.', detail: '', elapsed_ms: 31000, changed_files: ['tests/test_parser.py', 'src/parser.py'] });
+  await ev({ event: 'agent_done', agent_id: 'a5', status: 'done', text: 'Fixed 3 typos.', detail: '', elapsed_ms: 12000, changed_files: ['docs/desktop.md'] });
+  await ev({ event: 'agent_review', agent_id: 'a5', state: 'merged', files: ['docs/desktop.md'], detail: '1 file applied and staged in the project' });
+  await js("document.getElementById('panel-tab-agents').click()");
+  await until("document.querySelectorAll('#panel .pa-item').length >= 6", 5000);
+  await js("(() => { const c = document.getElementById('chat'); const k = Array.from(document.querySelectorAll('.ag-card')).pop(); c.scrollTop = k.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop - 16; })()");
+  await js("(() => { const k = Array.from(document.querySelectorAll('.ag-card')).pop(); k.querySelector('.rv-agent.on .btn-primary').click(); })()");
+  await sleep(1500);
+  await shot('review-agent-merge');
+  await js("document.querySelectorAll('.rv-agent .rv-ask').forEach((q) => q.parentNode.querySelector('.btn-ghost').click())");
+  // the board: a running agent, an approval waiting, two agents to review, a merged one and the saved chats
+  await ev({ event: 'approval_request', approval_id: 9997, agent_id: 'a6', prompt: 'Edit docs/desktop.md? [y]es [n]o', choices: ['y', 'a', 'n'] });
+  await js("document.getElementById('panel-toggle').click()");
+  await js("window.jadeApp.openPage('board')");
+  await until("document.querySelectorAll('.bd-card').length >= 6", 15000);
+  await sleep(1500);
+  await shot('review-board');
+  await js("window.jadeApp.closePage()");
+  await js("document.querySelectorAll('.approval:not(.resolved) .btn-ghost').forEach((b) => b.dataset.key === 'n' && b.click())");
+}
+
 async function tour() {
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -425,6 +477,7 @@ async function tour() {
     await shot('chat-3-options');
     await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
     await tourAgents(js, until, shot, sleep);
+    await tourReview(js, until, shot, sleep);
     await tourPages(js, until, shot);
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
