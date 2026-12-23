@@ -296,7 +296,23 @@ class Parallel:
             if r.cancelled:
                 res = Result("interrupted", detail="cancelled by user")
             else:
-                res = r.agent.run(r.task if r.raw else SUB_HEADER.format(label=r.label) + r.task)
+                # A cancel can land after the check above but before the backend process exists, and a run resets the
+                # backend's own cancel flag when it starts. Keep re-sending the cancel until the run returns.
+                finished = threading.Event()
+
+                def watch(agent=r.agent):
+                    while not finished.wait(0.1):
+                        if r.cancelled:
+                            try:
+                                agent.cancel()
+                            except Exception:  # a stop must never break the agent thread
+                                pass
+
+                threading.Thread(target=watch, daemon=True).start()
+                try:
+                    res = r.agent.run(r.task if r.raw else SUB_HEADER.format(label=r.label) + r.task)
+                finally:
+                    finished.set()
             status = "interrupted" if r.cancelled or res.status == "interrupted" else ("done" if res.status == "done" else "error")
             if status == "error" or (status == "interrupted" and res.detail):
                 detail = "; ".join(x for x in (detail, res.detail or "; ".join(console.notes[-2:])) if x)
