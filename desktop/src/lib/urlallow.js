@@ -7,6 +7,13 @@ const HOSTS = new Set([
   'developers.openai.com', 'openai.com', 'kiro.dev', 'nodejs.org',
 ]);
 
+// Azure DevOps: dev.azure.com exactly, and `<org>.visualstudio.com` with exactly one label in front (never a deeper
+// subdomain, never the bare apex, never a look-alike such as `visualstudio.com.evil.com`).
+HOSTS.add('dev.azure.com');
+function isAzureOrgHost(host) {
+  return /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.visualstudio\.com$/.test(host);
+}
+
 /** Returns the normalized URL string when allowed, else null. */
 function allowExternal(input) {
   if (typeof input !== 'string' || input.length > 2048 || /[\u0000-\u001f\u007f\s]/.test(input)) return null;
@@ -16,7 +23,7 @@ function allowExternal(input) {
   if (u.username || u.password) return null;
   if (u.port && u.port !== '443') return null;
   const host = u.hostname.toLowerCase();
-  if (!HOSTS.has(host)) return null;
+  if (!HOSTS.has(host) && !isAzureOrgHost(host)) return null;
   return u.toString();
 }
 

@@ -37,7 +37,7 @@ child.stderr.on('data', (d) => { out += d; });
 const timer = setTimeout(() => { console.error('smoke: timeout'); child.kill(); }, 180000);
 child.on('exit', (code) => {
   clearTimeout(timer);
-  const want = ['0-empty', '1-uplinks', '3-chat-answer', 'chat-0-thinking', 'chat-1-tools-queue', 'chat-2-diff-approval', 'chat-3-options', '5-settings', '6-yolo-confirm', 'panel-team', 'panel-changes', 'panel-diff', 'panel-context', 'panel-files', 'agents-switch', 'agents-running', 'agents-done', 'review-comments', 'review-agent-merge', 'review-board', 'control-rewind', 'control-steer', 'control-side', 'verify-preview', 'verify-terminal'];
+  const want = ['0-empty', '1-uplinks', '3-chat-answer', 'chat-0-thinking', 'chat-1-tools-queue', 'chat-2-diff-approval', 'chat-3-options', '5-settings', '6-yolo-confirm', 'panel-team', 'panel-changes', 'panel-diff', 'panel-context', 'panel-files', 'agents-switch', 'agents-running', 'agents-done', 'review-comments', 'review-agent-merge', 'review-board', 'control-rewind', 'control-steer', 'control-side', 'verify-preview', 'verify-terminal', 'connect-page', 'connect-azure', 'connect-pr', 'connect-create'];
   // SMOKE_KEEP=<folder> keeps a copy of the screenshots for review.
   if (process.env.SMOKE_KEEP && fs.existsSync(shots)) fs.cpSync(shots, process.env.SMOKE_KEEP, { recursive: true });
   const have = fs.existsSync(shots) ? fs.readdirSync(shots).map((f) => f.replace(/\.png$/, '')) : [];
@@ -45,6 +45,7 @@ child.on('exit', (code) => {
   const log = fs.existsSync(env.FAKE_LOG) ? fs.readFileSync(env.FAKE_LOG, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
   const ok = code === 0 && !missing.length && log.length >= 1 && log[0].argv.includes('read-only') && !out.includes('[tour] failed');
   console.log(ok ? `smoke: PASS (${have.length} screenshots, ${log.length} backend runs, plan mode = read-only)` : `smoke: FAIL code=${code} missing=${missing.join(',')} runs=${log.length}`);
+  if (!ok) console.log(out.split('\n').filter((l) => /failed|Error/.test(l)).slice(-5).join('\n'));
   try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* best effort */ }
   process.exit(ok ? 0 : 1);
 });

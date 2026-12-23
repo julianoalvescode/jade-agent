@@ -9,6 +9,7 @@ Requests (one JSON object per line, `id` is echoed in the `reply`):
   review_comment_send {comments}   file_accept {file}   file_reject {file}   agent_merge {agent_id}   agent_discard {agent_id}   board
   (review: serve_review.py; events file_review and agent_review)
   checkpoints   rewind {checkpoint, mode}   steer {text}   side_ask {text}   (run control: serve_control.py)
+  gh_status   gh_checks   gh_pr_create   ado_status   ado_work_item   ado_my_items   ado_pr_status   (Connections: serve_connect.py)
 Events: reply, uplinks, session, phase, text_delta, tool_call, diff, approval_request, usage, critique, verdict,
         status, error, doctor, history, done, agents_plan, agent_start, agent_text, agent_tool, agent_done, agents_done
         (sub-agents, parallel mode only; see agents.py), checkpoint, rewound, side_text, side_done (serve_control.py).
@@ -37,6 +38,7 @@ from .serve_control import ControlMixin
 from .serve_shell import ShellRequests, pinned_ids
 from .serve_pages import PagesMixin
 from .serve_review import ReviewRequests
+from .serve_connect import ConnectMixin
 from .ui import PHASES
 
 ACCESS = ("read", "edit", "yolo")
@@ -107,7 +109,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin):
+class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider

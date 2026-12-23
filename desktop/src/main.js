@@ -196,6 +196,20 @@ function registerIpc() {
   handle('jade:memorySearch', async (p) => call('memory_search', v.memorySearch(p), 60000));
   handle('jade:skillsList', async (p) => call('skills_list', v.rootOnly(p), 30000));
   handle('jade:skillRead', async (p) => call('skill_read', v.skillRead(p), 30000));
+  // Connections: GitHub through the user's own `gh` login, Azure DevOps with a token the engine reads from an environment variable.
+  // Only the NAME of that variable (plus org and project) is stored in settings; this process never reads the token.
+  const connectRoot = (p) => ({ ...(readSettings().lastRoot ? { root: readSettings().lastRoot } : {}), ...v.rootOnly(p) });
+  const adoConn = () => {
+    const s = readSettings();
+    return { ...(s.adoPatEnv ? { pat_env: s.adoPatEnv } : {}), ...(s.adoOrg ? { org: s.adoOrg } : {}), ...(s.adoProject ? { project: s.adoProject } : {}) };
+  };
+  handle('jade:ghStatus', async (p) => call('gh_status', connectRoot(p), 60000));
+  handle('jade:ghChecks', async (p) => call('gh_checks', connectRoot(p), 60000));
+  handle('jade:ghPrCreate', async (p) => { const r = v.ghPrCreate(p); return call('gh_pr_create', { ...connectRoot({ root: r.root }), ...r }, 90000); });
+  handle('jade:adoStatus', async (p) => call('ado_status', { ...connectRoot(p), ...adoConn() }, 20000));
+  handle('jade:adoWorkItem', async (p) => call('ado_work_item', { ...connectRoot(), ...adoConn(), ...v.adoWorkItem(p) }, 40000));
+  handle('jade:adoMyItems', async () => call('ado_my_items', { ...connectRoot(), ...adoConn() }, 60000));
+  handle('jade:adoPrStatus', async (p) => call('ado_pr_status', { ...connectRoot(), ...adoConn(), ...v.adoPrStatus(p) }, 60000));
   handle('jade:settingsGet', async () => uiSettings());
   handle('jade:settingsSet', async (p) => { writeSettings(v.uiSettings(p)); return uiSettings(); });
   handle('jade:copy', async (p) => {
@@ -423,6 +437,43 @@ async function tourControl(js, until, shot, sleep) {
   await js("window.jadeApp.control.closeSide()");
 }
 
+// connections tour: fixed sample data (no gh call, no network) shown through the real page and PR tab code
+async function tourConnect(js, until, shot) {
+  const gh = { gh: { installed: true, logged_in: true }, repo: { git: true, provider: 'github', host: 'github.com', repo: 'acme/web-store' }, branch: 'feat/checkout-totals',
+    pr: { number: 31, state: 'OPEN', url: 'https://github.com/acme/web-store/pull/31', title: 'Show the order total with shipping at checkout', draft: false, review: 'REVIEW_REQUIRED', base: 'main' },
+    suggest: { base: 'main', title: 'Show the order total with shipping at checkout', body: '- add shipping line to the summary\n- round totals to two decimals\n- cover the empty cart case', commits: 3 } };
+  const checks = { summary: { pass: 3, fail: 1, pending: 1, other: 0 }, checks: [
+    { name: 'build', state: 'SUCCESS', bucket: 'pass', url: 'https://github.com/acme/web-store/actions/runs/1', workflow: 'CI' },
+    { name: 'unit tests', state: 'SUCCESS', bucket: 'pass', url: 'https://github.com/acme/web-store/actions/runs/2', workflow: 'CI' },
+    { name: 'lint', state: 'SUCCESS', bucket: 'pass', url: '', workflow: 'CI' },
+    { name: 'e2e (chromium)', state: 'FAILURE', bucket: 'fail', url: 'https://github.com/acme/web-store/actions/runs/3', workflow: 'E2E' },
+    { name: 'deploy preview', state: 'IN_PROGRESS', bucket: 'pending', url: '', workflow: 'Preview' }] };
+  const ado = { org: 'acme', project: 'Web Store', pat_env: 'AZURE_DEVOPS_PAT', token_present: true, configured: true };
+  const item = { id: 4821, title: 'Checkout shows the order total with shipping', type: 'User Story', state: 'Active', assigned_to: 'Ana Souza', area: 'Web Store\\Checkout', iteration: 'Web Store\\Sprint 14',
+    description: 'As a shopper I want to see the final price, shipping included, before I pay, so there are no surprises.', acceptance: '- The summary lists items, shipping and total\n- An empty cart shows no total\n- Totals use two decimals',
+    parent: 4700, children: [4822, 4823, 4824], url: 'https://dev.azure.com/acme/Web%20Store/_workitems/edit/4821' };
+  const mine = ['4821|User Story|Active|Checkout shows the order total with shipping', '4822|Task|Active|Add the shipping line to the summary component', '4830|Bug|New|Coupon field accepts spaces',
+    '4799|Task|Active|Write unit tests for the totals helper', '4788|User Story|Resolved|Wishlist share link'].map((s) => { const [id, type, state, title] = s.split('|'); return { id: Number(id), type, state, title }; });
+  const seed = (extra) => js(`window.jadeApp.connect.demo(${JSON.stringify({ gh, checks, ado, item, mine, ...extra })})`);
+  await seed({});
+  await js("window.jadeApp.openPage('connections')");
+  await until("document.querySelectorAll('.cn-card').length === 2", 5000);
+  await shot('connect-page');
+  await js("document.getElementById('page-host').scrollTop = 460");
+  await shot('connect-azure');
+  await js("window.jadeApp.closePage()");
+  await js("document.getElementById('panel-toggle').click()");
+  await js("document.getElementById('panel-tab-pr').click()");
+  await until("document.querySelectorAll('#panel .cn-check').length === 5", 5000);
+  await shot('connect-pr');
+  await seed({ gh: { ...gh, pr: null }, checks: null });
+  await until("!!document.querySelector('#panel .cn-form')", 5000);
+  await shot('connect-create');
+  await js("document.getElementById('panel-tab-changes').click()");
+  await js("document.getElementById('panel-toggle').click()");
+  await js("window.jadeApp.connect.demo({ demo: false })");
+}
+
 async function tour() {
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -522,6 +573,7 @@ async function tour() {
     await tourReview(js, until, shot, sleep);
     await tourPages(js, until, shot);
     await require('./verify-tour').tourVerify({ panes: verifyPanes, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
+    await tourConnect(js, until, shot);
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');

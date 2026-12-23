@@ -214,6 +214,10 @@ const UI_SETTINGS = {
   agentsMode: (v) => oneOf(v, AGENT_MODES, 'agentsMode'),
   agentsMax: (v) => agentsMax(v),
   defaultAccess: (v) => oneOf(v, ['read', 'edit'], 'defaultAccess'), // yolo is never a default: it always needs the confirm modal
+  // Connections: only the NAME of the environment variable that holds the Azure DevOps token is stored, never the token
+  adoPatEnv: (v) => envName(v, 'adoPatEnv'),
+  adoOrg: (v) => plainLine(v, 'adoOrg', 200),
+  adoProject: (v) => plainLine(v, 'adoProject', 100),
 };
 
 function memoryList(p) {
@@ -292,4 +296,47 @@ function runCommand(p) {
   return { command: r.command };
 }
 
-module.exports = { ValidationError, reviewFile, reviewComments, agentRef, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS, rewind, textOnly, REWIND_MODES, previewOpen, previewBounds, previewNav, runCommand };
+// -- connections: GitHub (gh) and Azure DevOps ---------------------------------------------
+function envName(v, name) {
+  const s = str(v, name, { max: 64 });
+  if (s !== '' && !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(s)) bad(`${name} must be an environment variable name`);
+  return s;
+}
+function plainLine(v, name, max) {
+  const s = str(v, name, { max });
+  if (/[\u0001-\u001f]/.test(s)) bad(`${name} has control characters`);
+  return s.trim();
+}
+const BRANCH_RE = /^[A-Za-z0-9._/@+-]{1,200}$/;
+function branchName(v, name) {
+  const s = str(v, name, { min: 1, max: 200 });
+  if (!BRANCH_RE.test(s) || s.startsWith('-')) bad(`${name} is not a valid branch name`);
+  return s;
+}
+/** `gh_pr_create`: one-line title, body text, draft flag and an optional base branch. Creating the PR is always user-initiated. */
+function ghPrCreate(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const title = str(p.title, 'title', { min: 1, max: 256 });
+  if (/[\u0000-\u001f]/.test(title) || !title.trim()) bad('title must be one line of text');
+  const body = str(p.body ?? '', 'body', { max: 20000 });
+  if (p.draft !== undefined && typeof p.draft !== 'boolean') bad('draft must be true or false');
+  const out = { ...rootOnly({ root: p.root }), title: title.trim(), body, draft: p.draft === true };
+  if (p.base !== undefined && p.base !== null && p.base !== '') out.base = branchName(p.base, 'base');
+  return out;
+}
+function adoWorkItem(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const n = typeof p.id === 'string' && /^#?[0-9]{1,10}$/.test(p.id.trim()) ? Number(p.id.trim().replace('#', '')) : p.id;
+  if (!Number.isInteger(n) || n < 1 || n > 2000000000) bad('id must be a work item number');
+  return { work_item_id: n };
+}
+function adoPrStatus(p) {
+  if (p === undefined || p === null) return {};
+  if (!isObj(p)) bad('payload must be an object');
+  const out = rootOnly({ root: p.root });
+  if (p.repo !== undefined && p.repo !== null && p.repo !== '') out.repo = plainLine(p.repo, 'repo', 200);
+  if (p.branch !== undefined && p.branch !== null && p.branch !== '') out.branch = branchName(p.branch, 'branch');
+  return out;
+}
+
+module.exports = { ValidationError, reviewFile, reviewComments, agentRef, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS, rewind, textOnly, REWIND_MODES, previewOpen, previewBounds, previewNav, runCommand, ghPrCreate, adoWorkItem, adoPrStatus };
