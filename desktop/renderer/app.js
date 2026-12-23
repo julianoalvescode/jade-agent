@@ -162,9 +162,8 @@
   function addAnswer(plain) {
     JadeChat.settle('done');
     const wrap = el('div', 'msg msg-jade');
-    const img = el('img', 'avatar');
-    img.src = 'assets/jade-avatar.svg';
-    img.alt = '';
+    const img = window.jadeHalftone && window.jadeHalftone.face ? window.jadeHalftone.face(40) : el('img', 'avatar');
+    if (img.tagName === 'IMG') { img.src = 'assets/jade-avatar.svg'; img.alt = ''; }
     const body = el('div', 'answer');
     wrap.appendChild(img);
     wrap.appendChild(body);

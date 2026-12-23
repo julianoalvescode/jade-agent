@@ -1,10 +1,19 @@
 'use strict';
 // Halftone avatar banner, same drawing as the site's "A role for every task" art (site/script.js).
-// Draws window.JADE_AVATAR (a data: URL) into every [data-art="avatar-wide"] box. No dependencies.
+// Draws window.JADE_AVATAR (a data: URL) into every [data-art="avatar-wide"] box and, via jadeHalftone.face(),\n// into small square faces ([data-art="avatar-face"]). No dependencies.
 (function () {
   const DOT = '#b9b9d6';
   const RED = '#ff3a1e';
   const BG = '#1f1fff';
+
+  // Pure helpers (unit-tested): the face is a square crop of the 600x800 art, on a grid of about 2 px cells.
+  const FACE_CROP = { x: 140, y: 170, size: 320 };
+  const faceGrid = (size, cell) => {
+    const n = Math.max(4, Math.round(size / (cell || 2)));
+    return { cols: n, rows: n, cell: size / n };
+  };
+  const dprOf = (v) => Math.min(Math.max(Number(v) || 1, 1), 2);
+  if (typeof window === 'undefined') { module.exports = { faceGrid, dprOf, FACE_CROP }; return; }
 
   const sample = (cols, rows, paint) => {
     const s = document.createElement('canvas');
@@ -16,7 +25,7 @@
   };
 
   const halftone = (canvas, data, cols, rows, cell) => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = dprOf(window.devicePixelRatio);
     const w = cols * cell, h = rows * cell;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     const c = canvas.getContext('2d');
@@ -63,9 +72,51 @@
     }
   };
 
-  const renderAll = () => document.querySelectorAll('[data-art="avatar-wide"]').forEach(render);
+  // Square face for small avatars: it needs no layout, only data-size (px).
+  const renderFace = async (el) => {
+    const canvas = el.querySelector('canvas');
+    const size = Number(el.dataset.size) || 40;
+    if (!canvas) return;
+    const { cols, rows, cell } = faceGrid(size, Number(el.dataset.cell) || 2);
+    try {
+      if (!(await ready)) throw new Error('avatar');
+      const paint = (c, w, h) => c.drawImage(avatar, FACE_CROP.x, FACE_CROP.y, FACE_CROP.size, FACE_CROP.size, 0, 0, w, h);
+      halftone(canvas, sample(cols, rows, paint), cols, rows, cell);
+      canvas.style.width = canvas.style.height = size + 'px';
+      el.classList.remove('no-canvas');
+    } catch {
+      el.classList.add('no-canvas');
+    }
+  };
+  const faces = new Set();
+  const face = (size) => {
+    const el = document.createElement('div');
+    el.className = 'art face';
+    el.dataset.art = 'avatar-face';
+    el.dataset.size = String(size || 40);
+    el.style.width = el.style.height = (size || 40) + 'px';
+    el.setAttribute('aria-hidden', 'true');
+    const img = document.createElement('img');
+    img.className = 'art-img'; img.src = 'assets/jade-avatar.svg'; img.alt = '';
+    el.append(document.createElement('canvas'), img);
+    faces.add(el);
+    renderFace(el);
+    return el;
+  };
+  const renderFaces = () => faces.forEach((el) => { if (el.isConnected) renderFace(el); else faces.delete(el); });
+
+  const renderAll = () => { document.querySelectorAll('[data-art="avatar-wide"]').forEach(render); renderFaces(); };
+  renderAll.face = face;
+  renderAll.render = (el) => (el.dataset.art === 'avatar-face' ? renderFace(el) : render(el));
   window.jadeHalftone = renderAll;
   renderAll();
   let timer;
   window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(renderAll, 150); });
+  // A change of display density (moving the window to another screen) needs a fresh, sharper draw.
+  const watchDpr = () => {
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia('(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)');
+    mq.addEventListener('change', () => { renderAll(); watchDpr(); }, { once: true });
+  };
+  watchDpr();
 }());
