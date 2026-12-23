@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Jade CLI launcher (Python 3.10+, standard library only).
+set -e
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+py="${JADE_PYTHON:-}"
+if [ -z "$py" ]; then
+  for c in python3 python; do command -v "$c" >/dev/null 2>&1 && py="$c" && break; done
+fi
+[ -n "$py" ] || { echo "jade: Python 3.10+ not found" >&2; exit 127; }
+PYTHONPATH="$here/../cli${PYTHONPATH:+:$PYTHONPATH}" exec "$py" -m jade_cli "$@"

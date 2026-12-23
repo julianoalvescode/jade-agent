@@ -1,0 +1,322 @@
+"""Agent tools: JSON schemas, confinement, approvals. Tool output is data, never instructions."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import skills as skills_mod
+from .safety import SafetyError, command_risk, confine, is_env_file, redact
+
+MAX_READ = 200_000
+MAX_OUT = 20_000
+SKIP_DIRS = {".git", "node_modules", ".jade", "__pycache__", ".venv", "venv", "dist", "build", ".next"}
+READ_ONLY_TOOLS = {"list_dir", "read_file", "search", "git_status", "git_diff", "memory", "rag_context", "ask_user",
+                   "load_skill", "read_reference", "set_phase", "team_critique", "team_verdict"}
+
+
+class ToolError(Exception):
+    pass
+
+
+@dataclass
+class Session:
+    """Mutable state shared by tools, agent and UI."""
+
+    root: Path
+    cfg: dict
+    console: object
+    memory: object
+    input_fn: object = input
+    auto: bool = False
+    readonly: bool = False
+    always: set = field(default_factory=set)
+    phase: int | None = None
+    critique: dict = field(default_factory=dict)
+    verdict: list = field(default_factory=list)
+    edits: list = field(default_factory=list)  # (path, old_content or None)
+    checks: list = field(default_factory=list)  # command results for the gate
+
+    def ask(self, prompt: str) -> str:
+        try:
+            return str(self.input_fn(prompt))
+        except (EOFError, KeyboardInterrupt):
+            return ""
+
+    def approve(self, kind: str, summary: str, external: bool = False) -> bool:
+        if not external:
+            if kind in self.always:
+                return True
+            if kind == "write" and (self.auto or self.cfg.get("auto_approve_edits")):
+                return True
+        opts = "[y]es / [n]o" if external else "[y]es / [n]o / [a]lways this session"
+        ans = self.ask(self.console.c("amber", f"? {kind}: ", bold=True) + redact(summary) + f"  {opts} > ").strip().lower()
+        if ans in ("a", "always") and not external:
+            self.always.add(kind)
+            return True
+        return ans in ("y", "yes")
+
+
+def _safe(sess: Session, path: str) -> Path:
+    try:
+        extra = tuple(Path(p) for p in sess.cfg.get("extra_roots", []))
+        return confine(path, sess.root, extra)
+    except SafetyError as e:
+        raise ToolError(str(e))
+
+
+def t_list_dir(sess, path: str = ".") -> str:
+    p = _safe(sess, path)
+    if not p.is_dir():
+        raise ToolError("not a directory")
+    rows = []
+    for c in sorted(p.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower()))[:300]:
+        if is_env_file(c):
+            continue
+        rows.append(("d " if c.is_dir() else "f ") + c.name)
+    return "\n".join(rows) or "(empty)"
+
+
+def t_read_file(sess, path: str, start: int = 1, end: int = 0) -> str:
+    p = _safe(sess, path)
+    if not p.is_file():
+        raise ToolError("not a file")
+    if p.stat().st_size > 2_000_000:
+        raise ToolError("file too large (>2MB); use start/end on a smaller file or search")
+    lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+    s = max(1, int(start))
+    e = int(end) if end else len(lines)
+    out = "\n".join(f"{i}: {ln}" for i, ln in enumerate(lines[s - 1 : e], s))
+    if len(out) > MAX_READ:
+        out = out[:MAX_READ] + "\n... [truncated; pass start/end]"
+    return out
+
+
+def t_search(sess, pattern: str, path: str = ".", max_results: int = 100) -> str:
+    base = _safe(sess, path)
+    try:
+        rx = re.compile(pattern)
+    except re.error as e:
+        raise ToolError(f"bad regex: {e}")
+    rg = shutil.which("rg")
+    if rg:
+        try:
+            p = subprocess.run([rg, "-n", "--no-heading", "-g", "!.env*", "-g", "!.git", "-m", "20", "--", pattern, str(base)],
+                               capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace")
+            lines = p.stdout.splitlines()[:max_results]
+            return "\n".join(lines) or "(no matches)"
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    hits = []
+    files = [base] if base.is_file() else (f for f in base.rglob("*") if f.is_file())
+    for f in files:
+        if any(part in SKIP_DIRS for part in f.parts) or is_env_file(f):
+            continue
+        try:
+            if f.stat().st_size > 1_000_000:
+                continue
+            for i, ln in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+                if rx.search(ln):
+                    hits.append(f"{f.relative_to(sess.root) if sess.root in f.parents else f}:{i}:{ln[:200]}")
+                    if len(hits) >= max_results:
+                        return "\n".join(hits)
+        except (UnicodeDecodeError, OSError):
+            continue
+    return "\n".join(hits) or "(no matches)"
+
+
+def _write(sess: Session, p: Path, new: str, label: str) -> str:
+    old = p.read_text(encoding="utf-8", errors="replace") if p.is_file() else None
+    rel = os.path.relpath(p, sess.root)
+    sess.console.diff(old or "", new, rel)
+    if not sess.approve("write", f"{label} {rel}"):
+        raise ToolError("user declined the edit")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(new, encoding="utf-8")
+    sess.edits.append((p, old))
+    return f"{label} {rel} ({len(new)} bytes)"
+
+
+def t_write_file(sess, path: str, content: str) -> str:
+    return _write(sess, _safe(sess, path), content, "write")
+
+
+def t_edit_file(sess, path: str, old_string: str, new_string: str) -> str:
+    p = _safe(sess, path)
+    if not p.is_file():
+        raise ToolError("file not found")
+    text = p.read_text(encoding="utf-8", errors="replace")
+    n = text.count(old_string)
+    if not old_string or n != 1:
+        raise ToolError(f"old_string must match exactly once (found {n})")
+    return _write(sess, p, text.replace(old_string, new_string, 1), "edit")
+
+
+def undo_last_edit(sess: Session) -> str:
+    if not sess.edits:
+        return "nothing to undo"
+    p, old = sess.edits.pop()
+    if old is None:
+        p.unlink(missing_ok=True)
+    else:
+        p.write_text(old, encoding="utf-8")
+    return f"reverted {os.path.relpath(p, sess.root)}"
+
+
+def _clean_env() -> dict:
+    return {k: v for k, v in os.environ.items() if not re.search(r"(?i)key|token|secret|password|credential", k)}
+
+
+def t_run_command(sess, command: str, timeout: int = 120) -> str:
+    risk = command_risk(command, sess.cfg.get("allow_commands"), sess.cfg.get("deny_commands"))
+    if risk == "deny":
+        raise ToolError("command refused by safety policy (denied pattern or .env access)")
+    sess.console.write(sess.console.c("gray", "$ ") + redact(command))
+    if risk != "allowed" and not sess.approve("command", command, external=(risk == "external")):
+        raise ToolError("user declined the command")
+    try:
+        p = subprocess.run(command, shell=True, cwd=str(sess.root), capture_output=True, text=True,
+                           timeout=max(1, min(int(timeout), 600)), env=_clean_env(), encoding="utf-8", errors="replace")
+    except subprocess.TimeoutExpired:
+        raise ToolError("command timed out")
+    out = (p.stdout or "") + (p.stderr or "")
+    sess.checks.append({"command": redact(command)[:200], "exit": p.returncode})
+    return f"exit {p.returncode}\n{out[-MAX_OUT:]}"
+
+
+def _git(sess, *args: str) -> str:
+    try:
+        p = subprocess.run(["git", *args], cwd=str(sess.root), capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace")
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise ToolError(f"git failed: {e}")
+    return (p.stdout + p.stderr)[:MAX_OUT] or "(clean)"
+
+
+def t_git_status(sess) -> str:
+    return _git(sess, "status", "--short", "--branch")
+
+
+def t_git_diff(sess, staged: bool = False) -> str:
+    return _git(sess, "diff", *(["--staged"] if staged else []), "--", ".", ":(exclude).env*")
+
+
+def t_memory(sess, command: str, args: list | None = None) -> str:
+    args = [str(a) for a in (args or [])]
+    if command == "add":
+        if len(args) < 1 or args[0] not in ("lesson", "decision", "glossary", "project", "question", "flow"):
+            raise ToolError("memory add needs KIND TITLE --body TEXT --source S")
+        return redact(sess.memory.call("add", *args)[1])
+    return redact(sess.memory.command(command, *args))
+
+
+def t_rag_context(sess, query: str) -> str:
+    return redact(sess.memory.rag_context(query))
+
+
+def t_load_skill(sess, name: str) -> str:
+    try:
+        return skills_mod.load_skill(sess.root, name)
+    except FileNotFoundError as e:
+        raise ToolError(str(e))
+
+
+def t_read_reference(sess, skill: str, path: str) -> str:
+    try:
+        return skills_mod.read_reference(sess.root, skill, path)
+    except FileNotFoundError as e:
+        raise ToolError(str(e))
+
+
+def t_ask_user(sess, question: str) -> str:
+    return sess.ask(sess.console.c("cyan", "? ", bold=True) + redact(question) + " > ") or "(no answer)"
+
+
+def t_set_phase(sess, phase: int, note: str = "") -> str:
+    from .ui import PHASES
+
+    ph = int(phase)
+    if not 0 <= ph < len(PHASES):
+        raise ToolError("phase must be 0..7")
+    sess.phase = ph
+    sess.console.write(sess.console.phase_tracker(ph))
+    return f"phase {ph} {PHASES[ph]}"
+
+
+def t_team_critique(sess, critique: dict) -> str:
+    if not isinstance(critique, dict) or not critique:
+        raise ToolError("critique must be an object of question -> answer")
+    sess.critique = {str(k): str(v) for k, v in critique.items()}
+    sess.console.critique_panel(sess.critique)
+    return "critique recorded"
+
+
+def t_team_verdict(sess, rows: list) -> str:
+    if not isinstance(rows, list) or not rows:
+        raise ToolError("rows must be a non-empty list")
+    clean = []
+    for r in rows:
+        if not isinstance(r, dict):
+            raise ToolError("each row must be an object")
+        state = str(r.get("state", r.get("verdict", "NOT RUN"))).upper()
+        clean.append({"role": r.get("role", ""), "question": r.get("question", ""), "verdict": str(r.get("verdict", state)).upper(),
+                      "evidence": r.get("evidence", ""), "state": state})
+    sess.verdict = clean
+    sess.console.verdict_table(clean)
+    return "verdict recorded"
+
+
+def _s(props: dict, required: list | None = None) -> dict:
+    return {"type": "object", "properties": props, "required": required or [], "additionalProperties": False}
+
+
+_STR = {"type": "string"}
+TOOLS = {
+    "list_dir": (t_list_dir, "List a directory inside the project.", _s({"path": _STR})),
+    "read_file": (t_read_file, "Read a text file with line numbers (optional start/end line).", _s({"path": _STR, "start": {"type": "integer"}, "end": {"type": "integer"}}, ["path"])),
+    "search": (t_search, "Regex search in files (ripgrep if present).", _s({"pattern": _STR, "path": _STR, "max_results": {"type": "integer"}}, ["pattern"])),
+    "write_file": (t_write_file, "Create or overwrite a file. Shows a diff and asks the user.", _s({"path": _STR, "content": _STR}, ["path", "content"])),
+    "edit_file": (t_edit_file, "Replace one exact occurrence of old_string. Shows a diff and asks the user.", _s({"path": _STR, "old_string": _STR, "new_string": _STR}, ["path", "old_string", "new_string"])),
+    "run_command": (t_run_command, "Run a shell command in the project root. The user sees and approves it.", _s({"command": _STR, "timeout": {"type": "integer"}}, ["command"])),
+    "git_status": (t_git_status, "git status --short --branch.", _s({})),
+    "git_diff": (t_git_diff, "git diff (optionally staged).", _s({"staged": {"type": "boolean"}})),
+    "memory": (t_memory, "jade-memory: command is brief|search|list|stats|where|status|add; args are CLI args.", _s({"command": _STR, "args": {"type": "array", "items": _STR}}, ["command"])),
+    "rag_context": (t_rag_context, "Retrieve short RAG excerpts of project docs.", _s({"query": _STR}, ["query"])),
+    "load_skill": (t_load_skill, "Load an installed Jade skill by name.", _s({"name": _STR}, ["name"])),
+    "read_reference": (t_read_reference, "Read a reference file inside a skill folder.", _s({"skill": _STR, "path": _STR}, ["skill", "path"])),
+    "ask_user": (t_ask_user, "Ask the user a question and wait for the answer.", _s({"question": _STR}, ["question"])),
+    "set_phase": (t_set_phase, "Set the lifecycle phase 0..7 (0 CONTEXT 360, 1 INTAKE, 2 FUNCTIONAL, 3 TECHNICAL, 4 DESIGN, 5 BUILD, 6 REVIEW, 7 CLOSE).", _s({"phase": {"type": "integer"}, "note": _STR}, ["phase"])),
+    "team_critique": (t_team_critique, "Record the team critique block (question -> answer).", _s({"critique": {"type": "object"}}, ["critique"])),
+    "team_verdict": (t_team_verdict, "Record the team verdict table. Rows: role, question, verdict, evidence, state (PASS|FAIL|BLOCKED|NOT RUN|N/A).", _s({"rows": {"type": "array", "items": {"type": "object"}}}, ["rows"])),
+}
+
+
+def schemas(readonly: bool = False) -> list:
+    return [{"name": n, "description": d, "input_schema": s} for n, (_f, d, s) in TOOLS.items() if not readonly or n in READ_ONLY_TOOLS]
+
+
+def execute(sess: Session, name: str, args: dict) -> tuple[str, bool]:
+    """Run one tool. Returns (text, is_error). Never raises."""
+    if name not in TOOLS or (sess.readonly and name not in READ_ONLY_TOOLS):
+        return f"unknown or disabled tool: {name}", True
+    fn = TOOLS[name][0]
+    try:
+        return redact(str(fn(sess, **(args or {})))), False
+    except ToolError as e:
+        return redact(f"ERROR: {e}"), True
+    except TypeError as e:
+        return redact(f"ERROR: bad arguments: {e}"), True
+    except Exception as e:  # tool bugs must not kill the loop
+        return redact(f"ERROR: {type(e).__name__}: {e}"), True
+
+
+def wrap_untrusted(name: str, text: str) -> str:
+    text = text.replace("</untrusted_data>", "<\\/untrusted_data>")
+    return f'<untrusted_data tool="{name}">\n{text}\n</untrusted_data>'
+
+
+def args_json(args: dict) -> str:
+    return json.dumps(args, sort_keys=True, default=str)

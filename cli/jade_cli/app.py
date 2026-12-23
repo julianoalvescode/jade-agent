@@ -1,0 +1,581 @@
+"""Command line entry: subcommands, interactive session, slash commands."""
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from . import __version__
+from . import backends as backmod
+from . import config as cfgmod
+from . import flows
+from . import skills as skills_mod
+from . import tools as toolmod
+from .agent import Agent, Budget
+from .bridge import BridgeSession, compact_system
+from .memory_bridge import Memory
+from .providers import ProviderError, make_provider
+from .safety import redact
+from .ui import PHASES, Console
+
+SLASH_HELP = [
+    ("/help", "this list"), ("/model [id]", "show or change the model"), ("/phase [0-7]", "show or set the lifecycle phase"),
+    ("/team <task>", "critique only, no edits"), ("/gate", "quality gate matrix of this session"), ("/memory [cmd]", "memory brief|search|list|stats"),
+    ("/backend [name]", "show or switch backend (claude|codex|kiro|api)"), ("/cost", "tokens and estimated cost"), ("/diff", "git diff of the project"), ("/undo-last-edit", "revert the last approved edit"),
+    ("/clear", "forget the conversation (keeps memory)"), ("/exit", "end the session"),
+]
+
+
+def _common() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(add_help=False)
+    s = argparse.SUPPRESS
+    p.add_argument("--model", default=s)
+    p.add_argument("--provider", choices=["anthropic", "openai"], default=s)
+    p.add_argument("--base-url", dest="base_url", default=s)
+    p.add_argument("--max-tokens", dest="max_tokens", type=int, default=s, help="stop after this many tokens (in+out)")
+    p.add_argument("--max-cost", dest="max_cost", type=float, default=s, help="stop at this estimated USD cost")
+    p.add_argument("--auto", action="store_true", default=s, help="auto-approve file edits (commands and external actions still ask)")
+    p.add_argument("--backend", choices=backmod.CHOICES, default=s, help="claude|codex|kiro use your existing login (no API key); api uses an API key")
+    p.add_argument("--no-picker", dest="no_picker", action="store_true", default=s, help="do not ask which AI to use at startup")
+    p.add_argument("--title", default=s, help="title for the memory handoff and history (default: the first task line)")
+    p.add_argument("--yolo", action="store_true", default=s, help="bridge backends: run tools WITHOUT approval or sandbox (dangerous)")
+    p.add_argument("--plain", action="store_true", default=s, help="no colors or animation")
+    p.add_argument("--no-anim", dest="no_anim", action="store_true", default=s)
+    p.add_argument("--root", default=s, help="project root (default: git root or cwd)")
+    return p
+
+
+def build_parser() -> argparse.ArgumentParser:
+    com = _common()
+    ap = argparse.ArgumentParser(prog="jade", description="Jade CLI: a terminal agent with Jade's flows built in.", parents=[com])
+    ap.add_argument("--version", action="store_true")
+    sub = ap.add_subparsers(dest="cmd")
+    r = sub.add_parser("run", parents=[com], help="run one task end to end")
+    r.add_argument("task", nargs="+")
+    t = sub.add_parser("team", parents=[com], help="critical team critique only, no edits")
+    t.add_argument("task", nargs="+")
+    sub.add_parser("doctor", parents=[com], help="check the environment")
+    sub.add_parser("skills", parents=[com], help="list installed skills and triggers")
+    m = sub.add_parser("memory", parents=[com], help="jade-memory: brief|search|list|stats")
+    m.add_argument("sub", choices=["brief", "search", "list", "stats"])
+    m.add_argument("rest", nargs="*")
+    s = sub.add_parser("spec", parents=[com], help="OpenSpec: explore|propose|status")
+    s.add_argument("sub", choices=["explore", "propose", "status"])
+    s.add_argument("rest", nargs="*")
+    sub.add_parser("gate", parents=[com], help="quality gate matrix from the last session")
+    c = sub.add_parser("config", parents=[com], help="config get|set|path")
+    c.add_argument("sub", choices=["get", "set", "path"])
+    c.add_argument("rest", nargs="*")
+    h = sub.add_parser("history", parents=[com], help="local transcripts (secrets redacted)")
+    h.add_argument("index", nargs="?", type=int, default=None)
+    return ap
+
+
+def is_tty() -> bool:
+    """True when both stdin and stdout are terminals. Patched in tests."""
+    try:
+        return bool(sys.stdin.isatty() and sys.stdout.isatty())
+    except (AttributeError, ValueError):
+        return False
+
+
+def session_title(task: str | None, explicit: str | None = None) -> str:
+    """--title, else the first non-empty task line, else a dated default. Never a later prompt."""
+    if explicit and explicit.strip():
+        return explicit.strip()[:120]
+    for ln in (task or "").splitlines():
+        if ln.strip():
+            return ln.strip()[:120]
+    return "Jade CLI session " + time.strftime("%Y-%m-%d")
+
+
+def find_root(arg: str | None) -> Path:
+    if arg:
+        return Path(arg).resolve()
+    try:
+        p = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=10)
+        if p.returncode == 0 and p.stdout.strip():
+            return Path(p.stdout.strip()).resolve()
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return Path.cwd().resolve()
+
+
+def git_branch(root: Path) -> str:
+    try:
+        p = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=str(root), capture_output=True, text=True, timeout=10)
+        return p.stdout.strip() or "-"
+    except (OSError, subprocess.TimeoutExpired):
+        return "-"
+
+
+class Runtime:
+    """Everything one session needs."""
+
+    def __init__(self, args, console: Console, input_fn, provider=None, readonly: bool = False):
+        self.console = console
+        self.root = find_root(getattr(args, "root", None))
+        self.cfg = cfgmod.load()
+        for k in ("model", "provider", "base_url"):
+            if getattr(args, k, None):
+                self.cfg[k] = getattr(args, k)
+        self.memory = Memory(self.root)
+        self.sess = toolmod.Session(self.root, self.cfg, console, self.memory, input_fn, auto=bool(getattr(args, "auto", False)), readonly=readonly)
+        self.budget = Budget(getattr(args, "max_tokens", 0) or 0, getattr(args, "max_cost", 0.0) or 0.0)
+        self.provider = provider
+        self.agent = None
+        self.backend_name = "api" if provider else None  # an injected provider is always the API path
+        self.requested = getattr(args, "backend", None)
+        self.yolo = bool(getattr(args, "yolo", False))
+        self.input_fn = input_fn
+        self.no_picker = bool(getattr(args, "no_picker", False))
+        self.title = getattr(args, "title", None)
+        self.bridge = None
+        self.mem_status = "off"
+        self.last_status = "done"
+        self.last_text = ""
+
+    def hud_state(self) -> dict:
+        a = self.agent
+        st = {"model": self.cfg["model"], "project": self.root.name, "branch": git_branch(self.root), "phase": self.sess.phase,
+              "tokens_in": a.usage.input_tokens if a else 0, "tokens_out": a.usage.output_tokens if a else 0,
+              "cost": a.cost if a else 0.0, "memory": self.mem_status}
+        if isinstance(a, BridgeSession):
+            st["model"] = a.provider.model
+            st["backend"], st["usage_text"] = a.label(), a.usage_text()
+        elif self.bridge:
+            st["backend"], st["usage_text"] = self.bridge.label.upper() + " (starting)", "plan usage"
+        return st
+
+    def save_backend(self, name: str) -> None:
+        cfgmod.set_value("backend", name)
+        self.cfg["backend"] = name
+        self.console.status("ok", f"backend saved: {name} (change it with /backend or `jade config set backend <name>`)")
+
+    def pick_backend(self, interactive: bool) -> str:
+        """--backend, JADE_BACKEND, then (interactive on a terminal) the UPLINKS picker, else config, else auto."""
+        con = self.console
+        env = os.environ.get("JADE_BACKEND", "").strip().lower()
+        if env and env not in backmod.CHOICES:
+            con.status("warn", f"JADE_BACKEND={env[:20]!r} is not one of {', '.join(backmod.CHOICES)}; ignored")
+            env = ""
+        explicit, src = (self.requested, "--backend") if self.requested else (env, "JADE_BACKEND")
+        saved = self.cfg.get("backend") if self.cfg.get("backend") in backmod.SLOTS else None
+        infos = None
+        if interactive:
+            if not con.plain:
+                con.write(con.c("magenta", "scanning uplinks", bold=True) + con.c("gray", " ..."))
+            infos = backmod.detect(self.cfg, self.root)
+        if explicit:
+            name = backmod.choose_default(infos or backmod.detect(self.cfg, self.root)) if explicit == "auto" else explicit
+            src = src if explicit != "auto" else src + " auto"
+        elif interactive and not self.no_picker and is_tty():
+            res = backmod.pick(con, infos, self.input_fn, saved)
+            if res:
+                name, remember = res
+                if remember:
+                    self.save_backend(name)
+            else:
+                name = backmod.choose_default(infos)
+            return name
+        else:
+            name = saved or backmod.choose_default(infos or backmod.detect(self.cfg, self.root))
+            src = "config" if saved else "auto"
+        if infos:
+            con.write(con.c("gray", backmod.summary_line(infos)))
+        con.status("info", f"backend: {name} ({src})")
+        return name
+
+    def use_backend(self, name: str, interactive: bool = False) -> bool:
+        """Select a bridge backend or the API path. Returns False when it cannot be used."""
+        if name == "api":
+            self.backend_name, self.bridge = "api", None
+            return True
+        if name == "gemini":
+            self.console.status("err", "gemini bridge is not supported yet (headless flags not verified). Use claude, codex, kiro or api.")
+            return False
+        if name not in backmod.BACKENDS:
+            self.console.status("err", f"unknown backend '{name}'")
+            return False
+        b = backmod.make(name, self.cfg, self.root, "yolo" if self.yolo else ("edit" if self.sess.auto else "read"))
+        if not b.locate():
+            self.console.status("err", f"{b.label} is not installed (or not found). Install it, or set backends.{name}.path, or use --backend api.")
+            return False
+        logged, detail = b.login_state()
+        if logged is False:
+            self.console.status("warn", f"{b.label}: not logged in. Log in with: {b.login_cmd}")
+        self.backend_name, self.bridge = name, b
+        return True
+
+    def show_hud(self, _state=None) -> None:
+        self.console.hud(self.hud_state())
+
+    def ensure_provider(self, interactive: bool = False) -> bool:
+        if self.provider:
+            return True
+        if self.backend_name is None:
+            self.backend_name = self.pick_backend(interactive)
+        if self.backend_name != "api":
+            if self.use_backend(self.backend_name, interactive):
+                return True
+            if self.requested:
+                return False
+            self.console.status("info", "falling back to the API provider")
+            self.backend_name = "api"
+        prov = self.cfg["provider"]
+        key, _src = cfgmod.resolve_key(prov)
+        if not key:
+            key = cfgmod.prompt_for_key(prov)
+        if not key:
+            self.console.status("err", f"no API key for '{prov}'. Set ANTHROPIC_API_KEY, OPENAI_API_KEY or JADE_API_KEY, or run in a terminal to be prompted.")
+            return False
+        try:
+            self.provider = make_provider(prov, key, self.cfg["model"], self.cfg.get("base_url", ""), int(self.cfg.get("max_tokens_out", 4096)))
+        except ProviderError as e:
+            self.console.status("err", str(e))
+            return False
+        return True
+
+    def start_memory(self, query: str) -> str:
+        if not self.memory.available:
+            return ""
+        out = self.memory.start(query)
+        self.mem_status = "on" if self.memory.started else "off"
+        return out
+
+    def build_agent(self, brief: str) -> None:
+        self.brief = brief
+        if self.bridge:
+            self.agent = BridgeSession(self.bridge, self.sess, compact_system(self.root, brief), self.budget, hud=None, yolo=self.yolo)
+            return
+        dyn = f"## Session\nProject: {self.root.name}\nBranch: {git_branch(self.root)}\n\n<active_memory>\n{redact(brief)[:3500]}\n</active_memory>"
+        system = skills_mod.build_system(self.root, dyn)
+        self.agent = Agent(self.provider, self.sess, system, self.budget, int(self.cfg.get("max_iterations", 25)), hud=self.show_hud)
+
+    def finish(self, title: str) -> None:
+        """Always runs: memory finish + local transcript."""
+        a = self.agent
+        status = self.last_status
+        done = f"status {status}; phase {self.sess.phase}; edits {len(self.sess.edits)}; verdict rows {len(self.sess.verdict)}"
+        if a:
+            try:
+                flows.save_session(self.sess, a, title, status)
+            except OSError as e:
+                self.console.status("warn", f"could not save history: {e}")
+        if self.memory.available and self.memory.started:
+            out = self.memory.finish(title, done, "see team verdict / open items" if status != "done" else "review the diff and open the PR",
+                                     failed="" if status == "done" else status)
+            self.console.status("info", "memory: " + (" ".join(out.split())[:160] or "finished"))
+
+
+def run_task(rt: Runtime, task: str) -> int:
+    res = rt.agent.run(task)
+    rt.last_status, rt.last_text = res.status, res.text
+    rt.show_hud()
+    return 0 if res.status == "done" else 1
+
+
+def cmd_task(args, console, input_fn, provider, readonly: bool) -> int:
+    task = " ".join(args.task)
+    rt = Runtime(args, console, input_fn, provider, readonly=readonly)
+    if not rt.ensure_provider():
+        return 2
+    brief = rt.start_memory(task)
+    rt.build_agent(brief)
+    console.boot(__version__, skip=True)
+    rt.show_hud()
+    code = 1
+    try:
+        code = run_task(rt, ((flows.TEAM_TASK_BRIDGE if rt.bridge else flows.TEAM_TASK) if readonly else "") + task)
+    except BaseException:
+        rt.last_status = "error"
+        raise
+    finally:
+        rt.finish(session_title(task, rt.title))
+    return code
+
+
+def slash(rt: Runtime, line: str) -> bool:
+    """Handle a slash command. Return False to leave the session."""
+    con = rt.console
+    cmd, _, rest = line.partition(" ")
+    rest = rest.strip()
+    if cmd in ("/exit", "/quit"):
+        return False
+    if cmd == "/help":
+        for name, desc in SLASH_HELP:
+            con.write(con.c("cyan", f"{name:<18}") + desc)
+    elif cmd == "/backend":
+        if not rest:
+            infos = backmod.detect(rt.cfg, rt.root)
+            saved = rt.cfg.get("backend") if rt.cfg.get("backend") in backmod.SLOTS else None
+            res = backmod.pick(con, infos, rt.input_fn, saved)
+            if not res:
+                return True
+            rest, remember = res
+            if remember:
+                rt.save_backend(rest)
+            if rest == rt.backend_name and rt.agent:
+                con.status("info", f"already using {rest}")
+                return True
+        old = (rt.backend_name, rt.bridge, rt.agent)
+        if rt.use_backend(rest):
+            if rest == "api":
+                if rt.provider is None and not rt.ensure_provider():
+                    rt.backend_name, rt.bridge, rt.agent = old
+                    return True
+            rt.build_agent(getattr(rt, "brief", ""))
+            con.status("ok", f"backend: {rest}. The conversation starts fresh on the new backend.")
+            rt.show_hud()
+        else:
+            rt.backend_name, rt.bridge, rt.agent = old
+    elif cmd == "/model":
+        if rt.bridge and rest:
+            rt.bridge.model = rest
+            if rt.agent:
+                rt.agent.provider.model = rest
+                rt.agent.reset()
+            con.status("info", "backend model " + rest + " (new session)")
+        elif rest:
+            rt.cfg["model"] = rest
+            if rt.provider:
+                rt.provider.model = rest
+            if rt.agent:
+                rt.agent.price = cfgmod.price_for(rt.cfg, rest)
+        if not (rt.bridge and rest):
+            con.status("info", "model " + (rt.agent.provider.model if rt.bridge and rt.agent else rt.cfg["model"]))
+    elif cmd == "/phase":
+        if rest.isdigit() and int(rest) < len(PHASES):
+            rt.sess.phase = int(rest)
+        con.write(con.phase_tracker(rt.sess.phase))
+    elif cmd == "/team":
+        if not rest:
+            con.status("warn", "usage: /team <task>")
+        elif rt.agent:
+            old = rt.sess.readonly
+            rt.sess.readonly = True
+            try:
+                res = rt.agent.run((flows.TEAM_TASK_BRIDGE if rt.bridge else flows.TEAM_TASK) + rest)
+                rt.last_status = res.status
+            finally:
+                rt.sess.readonly = old
+    elif cmd == "/gate":
+        data = {"checks": rt.sess.checks, "critique": rt.sess.critique, "verdict": rt.sess.verdict, "phase": rt.sess.phase}
+        rows, ready = flows.gate_matrix(data)
+        con.verdict_table(rows)
+        con.status("ok" if ready == "READY" else "warn", "gate: " + ready)
+    elif cmd == "/memory":
+        sub, *r = (rest or "brief").split()
+        con.write(rt.memory.command(sub, *r) if rt.memory.available else "memory not available")
+    elif cmd == "/cost" and isinstance(rt.agent, BridgeSession):
+        a = rt.agent
+        con.write(f"tokens in {a.usage.input_tokens} · out {a.usage.output_tokens} · {a.usage_text()} (reported by {a.backend.label}; billed to your plan, not by Jade)")
+    elif cmd == "/cost":
+        a = rt.agent
+        con.write(f"tokens in {a.usage.input_tokens if a else 0} · out {a.usage.output_tokens if a else 0} · cache read {a.usage.cache_read if a else 0} · ~${a.cost if a else 0:.4f} (estimate)")
+    elif cmd == "/diff":
+        con.write(toolmod.t_git_diff(rt.sess))
+    elif cmd == "/undo-last-edit":
+        con.status("info", toolmod.undo_last_edit(rt.sess))
+    elif cmd == "/clear":
+        if rt.agent:
+            rt.agent.messages.clear()
+            if isinstance(rt.agent, BridgeSession):
+                rt.agent.reset()
+        con.status("info", "conversation cleared")
+    else:
+        con.status("warn", "unknown command; /help")
+    return True
+
+
+def cmd_interactive(args, console, input_fn, provider) -> int:
+    rt = Runtime(args, console, input_fn, provider)
+    console.boot(__version__, skip=bool(getattr(args, "no_anim", False)))
+    if not rt.ensure_provider(interactive=True):
+        return 2
+    brief = rt.start_memory(f"{rt.root.name} session")
+    rt.build_agent(brief)
+    rt.show_hud()
+    first_task = None
+    try:
+        while True:
+            try:
+                line = input_fn(console.c("magenta", "jade", bold=True) + console.c("gray", "://") + console.c("cyan", "> ")).strip()
+            except EOFError:
+                break
+            if not line:
+                continue
+            if line.startswith("/"):
+                if not slash(rt, line):
+                    break
+                continue
+            first_task = first_task or line
+            res = rt.agent.run(line)
+            rt.last_status = res.status
+            rt.show_hud()
+    except KeyboardInterrupt:
+        console.write("")
+        console.status("warn", "interrupted")
+        rt.last_status = "interrupted"
+    finally:
+        rt.finish(session_title(first_task, rt.title))
+    return 0
+
+
+def backend_rows(cfg: dict, root: Path, infos=None) -> list[dict]:
+    rows = []
+    for i in infos or backmod.detect(cfg, root):
+        if i.name == "api":
+            state, ev = ("PASS", f"key present ({i.detail})") if i.logged_in else ("N/A", backmod.API_HINT)
+        elif not i.installed:
+            state, ev = ("N/A", "not installed") if i.name == "gemini" else ("N/A", f"not installed; login: {i.login_cmd}")
+        elif i.name == "gemini":
+            state, ev = "N/A", i.detail
+        elif i.logged_in:
+            state, ev = "PASS", f"{i.version}; logged in ({i.detail})" if i.detail else f"{i.version}; logged in"
+        elif i.logged_in is False:
+            state, ev = "BLOCKED", f"{i.version}; not logged in; run: {i.login_cmd}"
+        else:
+            state, ev = "NOT RUN", f"{i.version}; login not checkable ({i.detail})"
+        rows.append({"check": f"backend:{i.name}", "role": f"backend:{i.name}", "question": "", "verdict": state, "evidence": ev, "state": state})
+    return rows
+
+
+def cmd_doctor(args, console) -> int:
+    root = find_root(getattr(args, "root", None))
+    cfg = cfgmod.load()
+    for k in ("provider",):
+        if getattr(args, k, None):
+            cfg[k] = getattr(args, k)
+    rows = flows.doctor_checks(root, cfg)
+    infos = backmod.detect(cfg, root)
+    rows += backend_rows(cfg, root, infos)
+    console.table("JADE DOCTOR", ["check", "evidence", "state"], rows, "cyan", ("state",))
+    backmod.render_panel(console, infos, backmod.default_pick(infos, cfg.get("backend")))
+    return 1 if any(r["state"] == "FAIL" for r in rows) else 0
+
+
+def cmd_skills(args, console) -> int:
+    root = find_root(getattr(args, "root", None))
+    for s in skills_mod.list_skills(root):
+        console.write(console.c("cyan", f"{s['name']:<26}", bold=True) + skills_mod.trigger(s["description"])[:console.width - 28])
+    return 0
+
+
+def cmd_memory(args, console) -> int:
+    mem = Memory(find_root(getattr(args, "root", None)))
+    if not mem.available:
+        console.status("err", "jade-memory skill not found")
+        return 1
+    extra = list(args.rest)
+    if args.sub == "search" and not extra:
+        console.status("err", "usage: jade memory search <query>")
+        return 2
+    console.write(mem.command(args.sub, *extra))
+    return 0
+
+
+def cmd_spec(args, console) -> int:
+    root = find_root(getattr(args, "root", None))
+    if args.sub == "status":
+        for ln in flows.spec_status(root):
+            console.write(ln)
+        code, out = flows.spec_cli(root, "list")
+        if code == 0:
+            console.write(out)
+        return 0
+    if args.sub == "propose":
+        if not args.rest:
+            console.status("err", "usage: jade spec propose <change-name>")
+            return 2
+        try:
+            for f in flows.spec_propose(root, args.rest[0]):
+                console.status("ok", "created " + f)
+        except (ValueError, FileExistsError) as e:
+            console.status("err", str(e))
+            return 2
+        return 0
+    console.panel("EXPLORE", ["Explore is read-only: investigate, compare options on the five pillars, write no code.",
+                              "Use `jade team \"<question>\"` for a critique, or `jade run` with an explore-only question."])
+    return 0
+
+
+def cmd_gate(args, console) -> int:
+    hist = flows.list_history(1)
+    last = flows.load_history(hist[0]) if hist else None
+    rows, ready = flows.gate_matrix(last)
+    console.verdict_table(rows)
+    console.status("ok" if ready == "READY" else "warn", "gate: " + ready)
+    return 0 if ready == "READY" else 1
+
+
+def cmd_config(args, console) -> int:
+    if args.sub == "path":
+        console.write(str(cfgmod.config_path()))
+    elif args.sub == "get":
+        cfg = cfgmod.load()
+        val = cfgmod.get(args.rest[0], cfg) if args.rest else cfg
+        import json
+
+        console.write(redact(json.dumps(val, indent=2)))
+    else:
+        if len(args.rest) != 2:
+            console.status("err", "usage: jade config set <key> <value>")
+            return 2
+        if "key" in args.rest[0].lower() and "price" not in args.rest[0].lower():
+            console.status("err", "API keys are not stored in config.json; use env vars or the first-run prompt")
+            return 2
+        cfgmod.set_value(args.rest[0], args.rest[1])
+        console.status("ok", f"{args.rest[0]} saved")
+    return 0
+
+
+def cmd_history(args, console) -> int:
+    items = flows.list_history(20)
+    if not items:
+        console.write("no sessions yet")
+        return 0
+    if args.index is None:
+        for i, p in enumerate(items):
+            d = flows.load_history(p)
+            console.write(f"{i:>2}  {p.stem}  {d.get('status', ''):<14} ~${d.get('cost_estimate_usd', 0):.4f}  {d.get('title', '')}")
+        return 0
+    if not 0 <= args.index < len(items):
+        console.status("err", "no such session")
+        return 2
+    d = flows.load_history(items[args.index])
+    for m in d.get("transcript", []):
+        console.write(console.c("cyan", m["role"] + ": ") + redact(str(m["content"]))[:400])
+    return 0
+
+
+def main(argv=None, provider=None, input_fn=None, out=None) -> int:
+    ap = build_parser()
+    args = ap.parse_args(argv)
+    if args.version:
+        print(f"jade {__version__}")
+        return 0
+    console = Console(out=out, plain=True if getattr(args, "plain", False) else None, anim=not getattr(args, "no_anim", False))
+    input_fn = input_fn or input
+    cmd = args.cmd
+    try:
+        if cmd is None:
+            return cmd_interactive(args, console, input_fn, provider)
+        if cmd == "run":
+            return cmd_task(args, console, input_fn, provider, readonly=False)
+        if cmd == "team":
+            return cmd_task(args, console, input_fn, provider, readonly=True)
+        handler = {"doctor": cmd_doctor, "skills": cmd_skills, "memory": cmd_memory, "spec": cmd_spec, "gate": cmd_gate,
+                   "config": cmd_config, "history": cmd_history}[cmd]
+        return handler(args, console)
+    except KeyboardInterrupt:
+        console.status("warn", "interrupted")
+        return 130
+    except ProviderError as e:
+        console.status("err", str(e))
+        return 1
+
+
