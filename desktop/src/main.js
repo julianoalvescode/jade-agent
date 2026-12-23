@@ -778,6 +778,17 @@ async function tourMcp(js, until, shot, sleep) {
   await js("Promise.all([window.jade.mcpRemove({ id: 'brave-search' }), window.jade.mcpRemove({ id: 'filesystem' })])");
   if (!seedOk) console.error('[tour] note: safeStorage was unavailable, the MCP screenshots show unsaved servers');
 }
+// markdown tour: the table from a user's screenshot plus a task list, rendered by the real renderer inside a chat answer
+async function tourMarkdown(js, shot) {
+  const md = [
+    'Resumo do dia, direto da sessão:',
+    '| Horário | Frente | O que foi feito |', '|---|:---:|---|',
+    '| 09:00 | **Chat** | Corrigi o `parse()` das tabelas GFM |', '| 10:30 | Agentes | Cards e drawer usam o mesmo `markdown.js` |', '| 14:00 | ~~Docs~~ | Adiado |',
+    '', '- [x] Tabelas', '- [ ] Revisar o drawer', '  - item aninhado', '', '> Streaming: a tabela incompleta aparece como texto até fechar.',
+  ].join('\n');
+  await js(`(() => { const chat = document.getElementById('chat'); const wrap = document.createElement('div'); wrap.className = 'msg msg-jade'; const a = document.createElement('div'); a.className = 'answer'; wrap.appendChild(a); chat.appendChild(wrap); const m = window.JadeMarkdown; m.render(document, m.parse(${JSON.stringify(md)}), a, {}); chat.scrollTop = chat.scrollHeight; })()`);
+  await shot('markdown-table');
+}
 async function tour() {
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -873,6 +884,7 @@ async function tour() {
     await shot('chat-3-options');
     await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
     await tourControl(js, until, shot, sleep);
+  await tourMarkdown(js, shot);
     await tourAgents(js, until, shot, sleep);
     await tourReview(js, until, shot, sleep);
     await tourPages(js, until, shot);

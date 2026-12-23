@@ -270,7 +270,7 @@
     SD.ask.type = 'button';
     SD.ask.addEventListener('click', ask);
     SD.state = el('p', 'ctl-side-state', 'One-shot and read only. The answer is not added to the conversation.');
-    SD.out = el('div', 'ctl-side-out');
+    SD.out = el('div', 'answer ctl-side-out');
     SD.out.setAttribute('aria-live', 'polite');
     drawer.append(head, SD.input, SD.ask, SD.state, SD.out);
     const main = $('main') || document.body;
@@ -301,6 +301,13 @@
       const r = await call('sideAsk', { text });
       S.sideId = r.side_id;
     } catch (e) { SD.ask.disabled = false; SD.state.textContent = e.message; }
+  }
+  // the same markdown renderer as the chat answer (DOM only); a half-received table shows as text until it completes
+  function showSide(text) {
+    const md = window.JadeMarkdown;
+    if (!md) { SD.out.textContent = text; return; }
+    md.render(document, md.parse(text), SD.out, { copy: (t) => call('copy', { text: t }).catch(() => {}) });
+    SD.out.querySelectorAll('a[data-href]').forEach((x) => x.addEventListener('click', (e) => { e.preventDefault(); call('openExternal', { url: x.dataset.href }).catch((er) => toast(er.message)); }));
   }
   function onSideText(ev) {
     if (!drawer || ev.side_id !== S.sideId) return;
