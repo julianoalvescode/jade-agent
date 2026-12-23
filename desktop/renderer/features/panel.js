@@ -136,7 +136,7 @@
     }
     const appState = () => (typeof hub.getState === 'function' ? hub.getState() : {});
 
-    const TABS = [['changes', 'Changes'], ['team', 'Team'], ['context', 'Context'], ['files', 'Files'], ['agents', 'Agents']];
+    const TABS = [['changes', 'Changes'], ['team', 'Team'], ['context', 'Context'], ['files', 'Files'], ['agents', 'Agents'], ['pr', 'PR']];
     const S = {
       open: store.get('jade.panel.open') === '1', width: clampWidth(store.get('jade.panel.w') || DEF_W, win.innerWidth), tab: 'changes',
       diffs: {}, git: null, changesErr: '', selected: null, detail: null, phase: null, critique: [], verdict: [],
@@ -166,7 +166,8 @@
     panel.appendChild(head);
     panel.appendChild(body);
     const tabBtns = {};
-    TABS.forEach(([id, label]) => {
+    const extraTabs = {}; // tabs added by other feature files through hub.registerPanelTab
+    const addTabButton = ([id, label]) => {
       const b = el('button', 'panel-tab');
       b.type = 'button';
       b.id = 'panel-tab-' + id;
@@ -183,7 +184,19 @@
       });
       tabBtns[id] = b;
       tabs.appendChild(b);
-    });
+    };
+    TABS.forEach(addTabButton);
+    /** Another feature file adds a tab: render(body) runs on every paint, hide() when the tab or the panel goes away. */
+    hub.registerPanelTab = (id, label, renderFn, hideFn) => {
+      if (extraTabs[id]) return;
+      extraTabs[id] = { render: renderFn, hide: hideFn || (() => {}) };
+      TABS.push([id, label]);
+      addTabButton([id, label]);
+      tabBtns[id].setAttribute('aria-selected', 'false');
+      tabBtns[id].tabIndex = -1;
+    };
+    hub.panelTab = () => (S.open ? S.tab : null);
+    hub.selectPanelTab = (id) => { setOpen(true, false); selectTab(id, false); };
 
     function applyWidth() {
       S.width = clampWidth(S.width, win.innerWidth);
@@ -193,6 +206,7 @@
       handle.setAttribute('aria-valuenow', String(S.width));
     }
     function setOpen(open, focus) {
+      if (!open) hideExtra();
       S.open = !!open;
       panel.hidden = !S.open;
       app.classList.toggle('has-panel', S.open);
@@ -201,7 +215,9 @@
       if (S.open) { applyWidth(); refreshTab(); if (focus) tabBtns[S.tab].focus(); } else if (focus && toggleBtn) toggleBtn.focus();
     }
     function toggle() { setOpen(!S.open, true); }
+    const hideExtra = () => { if (extraTabs[S.tab]) extraTabs[S.tab].hide(); };
     function selectTab(id, focus) {
+      if (id !== S.tab) hideExtra();
       S.tab = id;
       S.detail = null;
       S.selected = null;
@@ -212,6 +228,7 @@
       });
       body.setAttribute('aria-labelledby', 'panel-tab-' + id);
       if (focus) tabBtns[id].focus();
+      if (tabBtns[id].scrollIntoView) tabBtns[id].scrollIntoView({ block: 'nearest', inline: 'nearest' });
       refreshTab();
     }
     function refreshTab() {
@@ -329,6 +346,7 @@
       else if (!d.lines.length) pre.appendChild(el('span', 'meta-l', 'No diff to show (binary or empty file).'));
       d.lines.forEach((ln) => pre.appendChild(el('span', diffLineKind(ln), ln || ' ')));
       if (d.truncated) pre.appendChild(el('span', 'meta-l', '... ' + d.truncated + ' more lines'));
+      if (hub.review && !d.loading && !d.error && d.lines.length) hub.review.decorate(pre, S.selected, d.lines);
       return pre;
     }
 
@@ -340,6 +358,8 @@
         const top = row();
         top.appendChild(button('\u2190 Files', () => { S.detail = null; S.selected = null; render(); }));
         top.appendChild(el('span', 'panel-path', S.selected));
+        const cur = list.find((f) => f.path === S.selected);
+        if (hub.review && cur && cur.source === 'git') top.appendChild(hub.review.fileActions(cur));
         body.appendChild(top);
         body.appendChild(diffView(S.detail));
         return;
@@ -380,6 +400,7 @@
         }
         b.addEventListener('click', () => openDetail(f));
         li.appendChild(b);
+        if (hub.review && f.source === 'git') li.appendChild(hub.review.fileActions(f));
         ul.appendChild(li);
       });
       body.appendChild(ul);
@@ -552,10 +573,17 @@
           li.appendChild(fl);
         }
         if (a.detail) li.appendChild(el('p', 'pa-detail', a.detail));
+        if (hub.review) { const rb = el('div', 'rv-agent'); li.appendChild(rb); hub.review.paintAgent(rb, a); }
         if (a.status === 'running') li.appendChild(button('Stop', () => call('cancelAgent', { agentId: a.id }).catch((e) => toastMsg(e.message))));
         ul.appendChild(li);
       });
       body.appendChild(ul);
+    }
+
+    // PR tab: drawn by features/connect.js (GitHub through gh, Azure Repos through REST)
+    function renderPr() {
+      if (hub.connect) hub.connect.renderPrTab(body);
+      else body.appendChild(empty('PR is not available', 'The Connections module did not load.'));
     }
 
     function renderBadges() {
@@ -572,7 +600,8 @@
       renderBadges();
       if (!S.open) return;
       body.textContent = '';
-      ({ changes: renderChanges, team: renderTeam, context: renderContext, files: renderFiles, agents: renderAgents })[S.tab]();
+      const own = { changes: renderChanges, team: renderTeam, context: renderContext, files: renderFiles, agents: renderAgents, pr: renderPr }[S.tab];
+      if (own) own(); else if (extraTabs[S.tab]) extraTabs[S.tab].render(body);
     }
 
     // -- engine events -------------------------------------------------------------------
@@ -596,6 +625,8 @@
       render();
       if (S.open) refreshTab();
     });
+    hub.on('panel:tab', (id) => { if (TABS.some((t) => t[0] === id)) { setOpen(true, false); selectTab(id, false); } });
+    hub.on('review:change', (d) => { if (d && d.state === 'rejected') { S.detail = null; S.selected = null; } S.tree = null; loadChanges(); softRender(); });
     hub.on('agents:change', () => { if (S.tab === 'agents') softRender(); else renderBadges(); });
     hub.on('agents:tick', () => { if (S.open && S.tab === 'agents') softRender(); });
     hub.on('state', () => { if (S.open && (S.tab === 'context' || S.tab === 'files')) softRender(); });

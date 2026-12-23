@@ -93,11 +93,11 @@
       if (usage.memory) $('memory-state').textContent = usage.memory;
     }
     $('send').textContent = state.busy ? 'Steer' : 'Send';
-    $('send').title = state.busy ? 'Queue this message; Jade gets it when the run ends' : 'Send';
+    $('send').title = state.busy ? 'Steer: send a correction now; Jade continues from where it stopped' : 'Send';
     $('stop').hidden = !state.busy;
     const queued = JadeChat.queueSize();
     hub.emit('state');
-    $('composer-hint').textContent = state.busy ? (queued ? `Jade is working…  queued` : 'Jade is working… type to steer, it is queued.') : (state.root ? '' : 'Choose a project folder first.');
+    $('composer-hint').textContent = state.busy ? (queued ? `Jade is working…  queued` : 'Jade is working… type a correction and press Steer.') : (state.root ? '' : 'Choose a project folder first.');
   }
 
   // -- project and history -----------------------------------------------------
@@ -234,7 +234,7 @@
       case 'tool_call': addTool(ev.name, ev.detail); break;
       case 'diff': addDiff(ev); break;
       case 'approval_request': addApproval(ev); break;
-      case 'agents_plan': closeAnswer(); JadeChat.settle('done'); if (hooks.agents) append(hooks.agents.card()); break;
+      case 'agents_plan': closeAnswer(); JadeChat.settle('done'); if (hooks.agents && !ev.compare) append(hooks.agents.card()); break; // a compare has its own card (features/auto.js)
       case 'critique': JadeChat.settle('done'); addCritique(ev); break;
       case 'verdict': JadeChat.settle('done'); addVerdict(ev); break;
       case 'phase': state.phase = ev.phase; renderStepper(); break;
@@ -442,7 +442,10 @@
   async function sendText(text, files, team) {
     if (!text || !text.trim()) return;
     if (!state.session) { state.pendingNewChat = true; await openUplinks(); toast('Choose an AI first.'); return; }
-    if (state.busy) { JadeChat.enqueue(text, files || [], null); renderTop(); return; }
+    if (state.busy) {
+      if (hooks.control && await hooks.control.steer(text, files || [])) { renderTop(); return; } // live steer first; the queue is the fallback
+      JadeChat.enqueue(text, files || [], null); renderTop(); return;
+    }
     await deliver(text, files, team);
   }
   $('composer').addEventListener('submit', async (e) => {
@@ -479,6 +482,8 @@
     openSettings: () => { if (hooks.openPage) hooks.openPage('settings'); },
     openSession: (id) => call('history', { sessionId: id }),
     focusComposer: () => $('composer-input').focus(),
+    attachPath: (p) => { if (!state.attachments.includes(p)) state.attachments.push(p); renderAttachments(); },
+    appendComposer: (text) => { input.value = (input.value ? input.value + '\n\n' : '') + text; autosize(); input.focus(); },
   });
 
   // -- debug capture (only works when the app runs with --capture-dir) --------------------
@@ -487,7 +492,7 @@
   JadeChat.init({
     chat, call, toast, append, scrollDown, copy: (text) => copyText(text),
     sendText: (text) => sendText(text, [], false),
-    resend: () => { if (state.busy) toast('Jade is working. Use Steer to queue a message.'); else if (state.last) sendText(state.last.text, state.last.files, state.last.team); },
+    resend: () => { if (state.busy) toast('Jade is working. Use Steer to send a correction.'); else if (state.last) sendText(state.last.text, state.last.files, state.last.team); },
     editLast: (text) => { input.value = text; autosize(); input.focus(); },
     queueChanged: () => renderTop(),
   });

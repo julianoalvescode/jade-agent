@@ -53,6 +53,10 @@
     if (ev.event === 'agent_start') { a.t0 = t; if (typeof ev.workdir === 'string') a.workdir = ev.workdir; if (ev.label) a.label = String(ev.label).slice(0, 80); return true; }
     if (ev.event === 'agent_text') { a.text = (a.text + String(ev.text || '')).slice(-MAX_TEXT); return true; }
     if (ev.event === 'agent_tool') { a.tool = [ev.name, ev.detail].filter(Boolean).join(' ').slice(0, 200); return true; }
+    if (ev.event === 'agent_review') {
+      a.review = { state: String(ev.state || ''), files: Array.isArray(ev.files) ? ev.files.filter((f) => typeof f === 'string').slice(0, MAX_FILES) : [], detail: String(ev.detail || '') };
+      return true;
+    }
     if (ev.event === 'agent_done') {
       a.status = END[ev.status] || 'failed';
       a.ms = Number.isFinite(ev.elapsed_ms) ? ev.elapsed_ms : t - a.t0;
@@ -166,10 +170,12 @@
     r.out = el('div', 'answer ag-out');
     r.out.tabIndex = 0;
     r.files = el('ul', 'ag-files');
+    r.rv = el('div', 'rv-agent');
     r.body.appendChild(r.task);
     r.body.appendChild(r.out);
     r.body.appendChild(r.files);
     r.el.appendChild(r.head);
+    r.el.appendChild(r.rv);
     r.el.appendChild(r.body);
     r.toggle.addEventListener('click', () => {
       r.open = !r.open;
@@ -207,6 +213,7 @@
     r.tool.textContent = a.status === 'running' ? (a.tool || 'starting\u2026') : (a.files.length ? `${a.files.length} changed ${a.files.length === 1 ? 'file' : 'files'}` : (a.detail || ''));
     r.stop.hidden = a.status !== 'running';
     r.stop.setAttribute('aria-label', 'Stop agent ' + a.label);
+    if (hub.review) hub.review.paintAgent(r.rv, a);
     r.toggle.setAttribute('aria-label', `${a.label}, ${STATUS[a.status].toLowerCase()}`);
     paintBody(r);
   }

@@ -58,6 +58,30 @@ class Agent:
         self.transcript: list = []
         self.price = cfgmod.price_for(sess.cfg, provider.model)
         self.cancelled = threading.Event()
+        self.notes: list[str] = []  # live steer: user notes injected before the next model call
+        self.on_note = None
+
+    def steer(self, text: str) -> None:
+        self.notes.append(text)
+
+    def _inject_notes(self) -> bool:
+        """Fold pending steer notes into the last user message (keeps roles alternating). True when something was added."""
+        if not self.notes:
+            return False
+        text = "Note from the user while you work: " + "\n".join(self.notes)
+        self.notes.clear()
+        last = self.messages[-1] if self.messages else None
+        if last and last["role"] == "user":
+            if isinstance(last["content"], str):
+                last["content"] += "\n\n" + text
+            else:
+                last["content"] = [*last["content"], {"type": "text", "text": text}]
+        else:
+            self.messages.append({"role": "user", "content": text})
+        self._log("user", text)
+        if self.on_note:
+            self.on_note(text)
+        return True
 
     def cancel(self) -> None:
         """Stop after the current model call returns (the API call itself cannot be aborted)."""
@@ -102,6 +126,7 @@ class Agent:
                 if why:
                     con.status("warn", why)
                     return Result("budget", detail=why)
+                self._inject_notes()
                 writer = LineWriter(con)
                 try:
                     resp = self.provider.stream(self.system, self.messages, tools, on_text=writer.feed)
@@ -117,6 +142,8 @@ class Agent:
                     self.hud(self.state())
                 uses = resp.tool_uses
                 if not uses:
+                    if self.notes:
+                        continue  # a steer note arrived during this call: answer it too
                     if resp.stop_reason == "max_tokens":
                         con.status("warn", "model output hit max_tokens; raise max_tokens_out in config if the answer was cut")
                     return Result("done", resp.text)

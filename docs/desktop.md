@@ -35,6 +35,31 @@ Jade drives the official CLIs you are logged in to. It never reads their tokens 
 - **Lifecycle:** the stepper shows `0 CONTEXT 360` to `7 CLOSE`. Tool calls, the team critique and the team verdict (PASS, FAIL, BLOCKED, NOT RUN, N/A) appear as cards.
 - **History:** past sessions (redacted) are in the sidebar; opening one shows it read-only.
 
+### Everything in the app (2.4.0)
+
+| Area | What you get | Where |
+| --- | --- | --- |
+| Sessions | search, groups by date, pin, rename (F2), delete | sidebar |
+| Command palette | every action, page and session | Ctrl+K (Ctrl+/ lists the shortcuts) |
+| Notifications | bell with unread count; system notification when the window is in the background | top bar |
+| Chat | tool cards, diff blocks, quick-reply chips from `[OPTIONS: ...]`, image thumbnails, copy / retry / edit, jump to latest | chat |
+| Thinking row | "Jade is thinking", tool in use, agents left, timer | bottom of the chat |
+| Steer | send a correction while Jade works, without stopping (queued when the AI cannot take it) | composer, button reads **Steer** |
+| Side question | ask something with the session's context, kept out of the main chat | **Side question** or Ctrl+Shift+Enter |
+| Checkpoints | every message saves your files first; rewind code, conversation or both (shows what changes) | message hover bar, palette "Rewind…", Esc Esc |
+| Agents | single or parallel (2-4); live card per agent with Stop; write agents work in their own git worktree | top bar switch, Alt+Shift+A |
+| Review | comment on diff lines and send the review; accept (stage) or reject (restore) a file; merge or discard a write agent | panel Changes / Agents, agent cards |
+| Compare | run one message on 2-3 AIs side by side and pick the best | **Compare on…** |
+| Board | Running / Waiting on you / To review / Done | Board page |
+| Side panel | Changes, Team, Context, Files, Agents, PR, Preview, Terminal | Ctrl+J |
+| Preview | your local dev server (localhost only), console log, "Send to Jade" with a screenshot | panel Preview |
+| Terminal | run a command you type in the project, Stop, history, "Send output to Jade" | panel Terminal |
+| GitHub | PR of the branch, checks, create a PR (uses your `gh` login) | panel PR, Connections page |
+| Azure DevOps | work item by id ("Use as context"), my work items, Azure Repos PR status; token only from the `AZURE_DEVOPS_PAT` environment variable | Connections page |
+| Schedules | prompts that run on days and times while Jade is open (plan or auto, never yolo) | Schedules page |
+| Auto-review | a reviewer approves safe steps; delete, push, network and installs always ask you | Settings, palette |
+| Memory, Skills, Settings | project memory, skill viewer, tabs General / Appearance / Engine / Security / Connections / About | pages |
+
 ### Permission modes
 
 | Mode | Claude Code | Codex | Kiro | API key |

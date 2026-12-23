@@ -216,6 +216,7 @@
     }
     const main = btn('sx-main');
     main.appendChild(el('span', 'h-title', h.title || 'Untitled'));
+    if ((h.tags || []).includes('scheduled')) main.appendChild(el('span', 'st st-idle sx-tag', 'scheduled'));
     main.appendChild(el('span', 'h-meta', [fmtTime(h.time), h.project, h.status].filter(Boolean).join(' \u00b7 ')));
     if (sx.current === h.id) main.setAttribute('aria-current', 'true');
     main.addEventListener('click', () => { sx.current = h.id; act().openSession(h.id).then(renderSessions).catch((e) => toast(e.message)); });
@@ -429,9 +430,17 @@
       list.push({ label: 'Agents: ' + mode, group: 'Agents', hint: hooks.agents && hooks.agents.mode() === mode ? 'current' : '', run: () => a.setAgents(mode) });
     });
     list.push({ label: 'Open Settings', group: 'App', hint: '', run: () => a.openSettings() });
-    [['memory', 'Memory'], ['skills', 'Skills'], ['chat', 'Chat']].forEach(([page, nice]) => {
+    [['memory', 'Memory'], ['skills', 'Skills'], ['board', 'Board'], ['connections', 'Connections'], ['schedules', 'Schedules'], ['chat', 'Chat']].forEach(([page, nice]) => {
       list.push({ label: 'Open ' + nice, group: 'App', hint: '', run: () => { if (hooks.openPage) hooks.openPage(page); } });
     });
+    if (hooks.control) {
+      list.push({ label: 'Rewind\u2026', group: 'Chat', hint: 'Esc Esc', run: () => hooks.control.openRewind() });
+      list.push({ label: 'Side question', group: 'Chat', hint: 'Ctrl+Shift+Enter', run: () => hooks.control.openSide() });
+    }
+    if (hooks.auto) {
+      list.push({ label: 'Compare on\u2026 (run the message on 2 or 3 AIs)', group: 'Chat', hint: '', run: () => hooks.auto.openCompare() });
+      list.push({ label: 'Auto-review safe steps: ' + (hooks.auto.autoReview() ? 'turn off' : 'turn on'), group: 'Mode', hint: hooks.auto.autoReview() ? 'on' : 'off', run: () => hooks.auto.setAutoReview(!hooks.auto.autoReview()) });
+    }
     list.push({ label: 'Toggle sidebar', group: 'View', hint: MOD + '+B', run: toggleSidebar });
     list.push({ label: 'Toggle right panel', group: 'View', hint: '', run: () => hooks.emit('panel:toggle') });
     list.push({ label: 'Show notifications', group: 'View', hint: '', run: () => openPop() });
@@ -499,7 +508,7 @@
     body.appendChild(el('h2', 'modal-title', 'Shortcuts'));
     const dl = el('dl', 'sx-keys');
     [[MOD + '+K', 'Command palette'], [MOD + '+B', 'Show or hide the sidebar'], [MOD + '+/', 'This help'], ['Enter', 'Send the message'], ['Shift+Enter', 'New line in the message'],
-      ['Alt+Shift+A', 'Switch between single and parallel agents'], ['Esc', 'Stop the running task, or close a window'], ['F2', 'Rename the focused session'], ['Right-click', 'Session menu (rename, pin, delete)']].forEach(([k, v]) => {
+      ['Alt+Shift+A', 'Switch between single and parallel agents'], ['Esc', 'Stop the running task, or close a window'], ['Esc Esc', 'Rewind to a checkpoint (empty message box)'], ['Ctrl+Shift+Enter', 'Side question'], ['F2', 'Rename the focused session'], ['Right-click', 'Session menu (rename, pin, delete)']].forEach(([k, v]) => {
       dl.appendChild(el('dt', '', k));
       dl.appendChild(el('dd', '', v));
     });

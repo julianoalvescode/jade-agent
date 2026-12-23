@@ -1,0 +1,63 @@
+/* Jade Desktop: review (line comments, file accept/reject, agent merge/discard, Board). 8-point grid; tokens from styles.css. */
+
+/* -- line numbers on diffs */
+.rv-on .rv-line { position: relative; padding-left: 64px; }
+.rv-on.panel-diff .rv-line { padding-left: 56px; }
+.rv-num { position: absolute; left: 0; top: 0; bottom: 0; width: 48px; padding: 0 8px 0 0; text-align: right; font: 500 11px/1.6 var(--font-mono); color: var(--muted); background: transparent; border: 0; border-radius: 0; cursor: pointer; }
+.rv-num:hover, .rv-num:focus-visible { color: #fff; background: var(--blue); }
+.rv-old { position: absolute; left: 0; width: 48px; padding-right: 8px; text-align: right; font: 11px/1.6 var(--font-mono); color: var(--muted); opacity: 0.6; }
+.rv-line.rv-has .rv-num { color: #fff; background: var(--blue); }
+.rv-note, .rv-editor { position: sticky; left: 0; max-width: 100%; box-sizing: border-box; width: calc(100% - 80px); min-width: 0; margin: 4px 16px 4px 64px; white-space: normal; font: 13px/1.5 var(--font-body); color: var(--text); background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--radius); }
+.rv-note { display: flex; align-items: flex-start; gap: 8px; padding: 8px 8px 8px 16px; box-shadow: inset 2px 0 0 var(--link); }
+.rv-note-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rv-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px; }
+.rv-text { box-sizing: border-box; width: 100%; min-width: 0; resize: vertical; min-height: 64px; padding: 8px; font: 13px/1.5 var(--font-body); color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 4px; }
+.rv-text:focus-visible { outline: 2px solid var(--link); outline-offset: 0; }
+.rv-editor-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.rv-hint { flex: 1; font-size: 12px; color: var(--muted); }
+.rv-x { width: 24px; height: 24px; padding: 0; line-height: 1; font-size: 16px; color: var(--muted); background: transparent; border: 0; border-radius: 4px; cursor: pointer; }
+.rv-x:hover, .rv-x:focus-visible { color: #fff; background: rgba(157, 157, 255, 0.2); }
+
+/* -- pending comments above the composer */
+.rv-tray { margin: 0 16px 8px; padding: 8px 8px 8px 16px; background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: inset 2px 0 0 var(--link); }
+.rv-tray[hidden] { display: none; }
+.rv-tray-head { display: flex; align-items: center; gap: 8px; }
+.rv-spacer { flex: 1; }
+.rv-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; max-height: 192px; overflow: auto; }
+.rv-item { display: flex; align-items: baseline; gap: 8px; min-height: 32px; }
+.rv-where { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px var(--font-mono); color: var(--link); }
+.rv-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+
+/* -- file and agent actions */
+.rv-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.rv-ask { font-size: 12px; color: var(--text); }
+.panel-list > li > .rv-actions { padding: 0 8px 8px 40px; }
+.dblock-head .rv-actions { flex: none; flex-wrap: nowrap; }
+.rv-chip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border-radius: 4px; font: 500 11px var(--font-mono); letter-spacing: 0.08em; color: var(--link); box-shadow: inset 0 0 0 1px var(--link); }
+.rv-chip-warn { background: #fff; color: var(--bg); box-shadow: none; }
+.rv-agent { display: none; }
+.rv-agent.on { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 16px; }
+.rv-agent-btns { display: inline-flex; gap: 8px; }
+.rv-detail { flex-basis: 100%; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.pa-item > .rv-agent.on { padding: 8px 0 0; }
+.bd-card > .rv-agent.on { padding: 0 16px 16px; }
+
+/* -- Board */
+.rv-board-bar { display: flex; justify-content: flex-end; margin-bottom: 16px; }
+.rv-board-err { margin: 0 0 16px; color: #fff; }
+.bd-grid { display: grid; grid-template-columns: repeat(4, minmax(176px, 1fr)); gap: 16px; align-items: start; overflow-x: auto; padding-bottom: 16px; }
+.bd-col { min-width: 0; background: var(--bg-alt); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.bd-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 16px; font: 600 18px/1 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; }
+.bd-count { min-width: 24px; padding: 4px 8px; text-align: center; font: 500 11px var(--font-mono); color: var(--link); box-shadow: inset 0 0 0 1px var(--link); border-radius: 4px; }
+.bd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bd-empty { padding: 8px 0; font-size: 13px; color: var(--muted); }
+.bd-card { background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--radius); }
+.bd-card:hover { border-color: var(--link); }
+.bd-open { display: grid; gap: 4px; justify-items: start; width: 100%; min-height: 56px; padding: 16px; text-align: left; color: var(--text); background: transparent; border: 0; border-radius: var(--radius); cursor: pointer; }
+.bd-title { font: 500 14px/1.4 var(--font-body); overflow-wrap: anywhere; }
+.bd-meta { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.bd-running .bd-open, .bd-chat .bd-open { box-shadow: inset 2px 0 0 var(--link); }
+.bd-approval .bd-open { box-shadow: inset 2px 0 0 #fff; }
+
+@media (max-width: 1100px) { .bd-grid { grid-template-columns: repeat(2, minmax(224px, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .rv-num, .rv-x, .bd-card { transition: none; } }

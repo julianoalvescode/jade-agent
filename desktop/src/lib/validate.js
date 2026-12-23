@@ -1,5 +1,6 @@
 'use strict';
 // Every payload that comes from the renderer is validated here before it reaches the engine or the OS.
+const { parsePreviewInput, checkCommand } = require('./verify');
 const BACKENDS = ['claude', 'codex', 'kiro', 'api'];
 const ACCESS = ['read', 'edit', 'yolo'];
 const AGENT_MODES = ['single', 'parallel'];
@@ -94,6 +95,25 @@ function cancelAgent(p) {
   return { agent_id: id };
 }
 
+// Review: line comments (sent as one message), per-file accept or reject, merge or discard of a sub-agent worktree.
+function reviewFile(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  return { file: relPath(p.file, 'file') };
+}
+function reviewComments(p) {
+  if (!isObj(p) || !Array.isArray(p.comments)) bad('comments must be a list');
+  if (p.comments.length < 1 || p.comments.length > 50) bad('send 1 to 50 comments');
+  return {
+    comments: p.comments.map((c) => {
+      if (!isObj(c)) bad('each comment must be an object');
+      if (!Number.isInteger(c.line) || c.line < 1 || c.line > 10000000) bad('line must be a positive integer');
+      const text = str(c.text, 'text', { min: 1, max: 2000 });
+      if (!text.trim()) bad('text is empty');
+      return { file: relPath(c.file, 'file'), line: c.line, text };
+    }),
+  };
+}
+function agentRef(p) { return cancelAgent(p); }
 function rootOnly(p) {
   if (p === undefined || p === null) return {};
   if (!isObj(p)) bad('payload must be an object');
@@ -194,6 +214,11 @@ const UI_SETTINGS = {
   agentsMode: (v) => oneOf(v, AGENT_MODES, 'agentsMode'),
   agentsMax: (v) => agentsMax(v),
   defaultAccess: (v) => oneOf(v, ['read', 'edit'], 'defaultAccess'), // yolo is never a default: it always needs the confirm modal
+  // Connections: only the NAME of the environment variable that holds the Azure DevOps token is stored, never the token
+  adoPatEnv: (v) => envName(v, 'adoPatEnv'),
+  adoOrg: (v) => plainLine(v, 'adoOrg', 200),
+  adoProject: (v) => plainLine(v, 'adoProject', 100),
+  autoReview: (v) => { if (typeof v !== 'boolean') bad('autoReview must be true or false'); return v; },
 };
 
 function memoryList(p) {
@@ -231,4 +256,147 @@ function uiSettings(p) {
   return out;
 }
 
-module.exports = { ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS };
+// -- run control: rewind to a checkpoint, steer a running turn, ask a side question ---------------
+const REWIND_MODES = ['code', 'conversation', 'both'];
+function rewind(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  if (!Number.isInteger(p.checkpoint) || p.checkpoint < 1 || p.checkpoint > 100000) bad('checkpoint must be a positive integer');
+  const out = { checkpoint: p.checkpoint, mode: oneOf(p.mode ?? 'both', REWIND_MODES, 'mode') };
+  if (p.dryRun === true) out.dry_run = true;
+  return out;
+}
+function textOnly(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const text = str(p.text, 'text', { min: 1, max: MAX_TEXT });
+  if (!text.trim()) bad('text is empty');
+  return { text };
+}
+
+// -- verify: preview pane and terminal pane ------------------------------------------
+function previewOpen(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const url = parsePreviewInput(str(p.url, 'url', { min: 1, max: 2048 }));
+  if (!url) bad('only http://localhost:<port>, http://127.0.0.1:<port> and http://[::1]:<port> can be previewed');
+  return { url };
+}
+function previewBounds(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const n = (v, name) => { if (!Number.isFinite(v) || v < 0 || v > 20000) bad(`${name} is out of range`); return Math.round(v); };
+  if (typeof p.visible !== 'boolean') bad('visible must be true or false');
+  return { visible: p.visible, x: n(p.x ?? 0, 'x'), y: n(p.y ?? 0, 'y'), width: n(p.width ?? 0, 'width'), height: n(p.height ?? 0, 'height') };
+}
+function previewNav(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  return { action: oneOf(p.action, ['back', 'forward', 'reload', 'stop'], 'action') };
+}
+function runCommand(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  if (typeof p.command !== 'string') bad('command must be a string');
+  const r = checkCommand(p.command);
+  if (!r.ok) bad(r.error);
+  return { command: r.command };
+}
+
+// -- connections: GitHub (gh) and Azure DevOps ---------------------------------------------
+function envName(v, name) {
+  const s = str(v, name, { max: 64 });
+  if (s !== '' && !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(s)) bad(`${name} must be an environment variable name`);
+  return s;
+}
+function plainLine(v, name, max) {
+  const s = str(v, name, { max });
+  if (/[\u0001-\u001f]/.test(s)) bad(`${name} has control characters`);
+  return s.trim();
+}
+const BRANCH_RE = /^[A-Za-z0-9._/@+-]{1,200}$/;
+function branchName(v, name) {
+  const s = str(v, name, { min: 1, max: 200 });
+  if (!BRANCH_RE.test(s) || s.startsWith('-')) bad(`${name} is not a valid branch name`);
+  return s;
+}
+/** `gh_pr_create`: one-line title, body text, draft flag and an optional base branch. Creating the PR is always user-initiated. */
+function ghPrCreate(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const title = str(p.title, 'title', { min: 1, max: 256 });
+  if (/[\u0000-\u001f]/.test(title) || !title.trim()) bad('title must be one line of text');
+  const body = str(p.body ?? '', 'body', { max: 20000 });
+  if (p.draft !== undefined && typeof p.draft !== 'boolean') bad('draft must be true or false');
+  const out = { ...rootOnly({ root: p.root }), title: title.trim(), body, draft: p.draft === true };
+  if (p.base !== undefined && p.base !== null && p.base !== '') out.base = branchName(p.base, 'base');
+  return out;
+}
+function adoWorkItem(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const n = typeof p.id === 'string' && /^#?[0-9]{1,10}$/.test(p.id.trim()) ? Number(p.id.trim().replace('#', '')) : p.id;
+  if (!Number.isInteger(n) || n < 1 || n > 2000000000) bad('id must be a work item number');
+  return { work_item_id: n };
+}
+function adoPrStatus(p) {
+  if (p === undefined || p === null) return {};
+  if (!isObj(p)) bad('payload must be an object');
+  const out = rootOnly({ root: p.root });
+  if (p.repo !== undefined && p.repo !== null && p.repo !== '') out.repo = plainLine(p.repo, 'repo', 200);
+  if (p.branch !== undefined && p.branch !== null && p.branch !== '') out.branch = branchName(p.branch, 'branch');
+  return out;
+}
+
+// -- compare, auto-review, scheduled tasks -------------------------------------------------
+const COMPARE_BACKENDS = ['claude', 'codex', 'kiro', 'api'];
+function compare(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const text = str(p.text, 'text', { min: 1, max: MAX_TEXT });
+  if (!text.trim()) bad('text is empty');
+  if (!Array.isArray(p.targets) || p.targets.length < 2 || p.targets.length > 3) bad('targets must be 2 or 3 entries');
+  const targets = p.targets.map((t) => {
+    if (!isObj(t)) bad('each target must be an object');
+    const out = { backend: oneOf(t.backend, COMPARE_BACKENDS, 'backend') };
+    const model = str(t.model, 'model', { max: 100, optional: true });
+    if (model && model.trim()) {
+      if (/[\u0001-\u001f]/.test(model)) bad('model has control characters');
+      out.model = model.trim();
+    }
+    return out;
+  });
+  return { text, targets };
+}
+
+function autoReview(p) {
+  if (!isObj(p) || typeof p.enabled !== 'boolean') bad('enabled must be true or false');
+  return { enabled: p.enabled };
+}
+
+const SCHEDULE_BACKENDS = ['claude', 'codex', 'kiro', 'api'];
+const SCHEDULE_ACCESS = ['read', 'edit']; // yolo is never allowed in an unattended run
+const MAX_SCHEDULES = 20;
+const SCHEDULE_ID = /^[0-9a-f-]{8,40}$/;
+function scheduleId(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const id = str(p.id, 'id', { min: 8, max: 40 });
+  if (!SCHEDULE_ID.test(id)) bad('id has a bad format');
+  return { id };
+}
+function schedule(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const title = str(p.title, 'title', { min: 1, max: 80 });
+  if (/[\u0000-\u001f]/.test(title) || !title.trim()) bad('title has bad characters');
+  const prompt = str(p.prompt, 'prompt', { min: 1, max: 20000 });
+  if (!prompt.trim()) bad('prompt is empty');
+  const out = {
+    title: title.trim(), prompt, root: folder(p.root, 'root'),
+    backend: oneOf(p.backend, SCHEDULE_BACKENDS, 'backend'), access: oneOf(p.access ?? 'read', SCHEDULE_ACCESS, 'access'),
+    mode: oneOf(p.mode, ['days', 'hours'], 'mode'), enabled: p.enabled !== false,
+  };
+  if (out.mode === 'days') {
+    if (!Array.isArray(p.days) || !p.days.length || p.days.length > 7 || !p.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)) bad('days must list weekdays 0 to 6');
+    out.days = [...new Set(p.days)].sort((a, b) => a - b);
+    out.time = str(p.time, 'time', { min: 5, max: 5 });
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(out.time)) bad('time must look like 09:30');
+  } else {
+    if (!Number.isInteger(p.everyHours) || p.everyHours < 1 || p.everyHours > 168) bad('everyHours must be a whole number from 1 to 168');
+    out.everyHours = p.everyHours;
+  }
+  if (p.id !== undefined && p.id !== null) out.id = scheduleId({ id: p.id }).id;
+  return out;
+}
+
+module.exports = { ValidationError, reviewFile, reviewComments, agentRef, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS, rewind, textOnly, REWIND_MODES, previewOpen, previewBounds, previewNav, runCommand, ghPrCreate, adoWorkItem, adoPrStatus, compare, autoReview, schedule, scheduleId, MAX_SCHEDULES };

@@ -62,7 +62,7 @@ def parse_status(text: str) -> list[dict]:
         letter = "?" if xy == "??" else next((c for c in (xy[0], xy[1]) if c not in " "), "M")
         if "U" in xy or xy in ("AA", "DD"):
             letter = "U"
-        item = {"path": path, "letter": letter, "status": STATUS_WORDS.get(letter, "modified")}
+        item = {"path": path, "letter": letter, "status": STATUS_WORDS.get(letter, "modified"), "staged": xy[0] not in " ?" and xy[1] == " "}
         if old:
             item["old"] = old
         out.append(item)

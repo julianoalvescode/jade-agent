@@ -6,9 +6,15 @@ Requests (one JSON object per line, `id` is echoed in the `reply`):
   uplinks {root}   doctor {root}   history {session_id?}   changes {file?}   ls {depth?}   context   shutdown
   rename_session {session_id, title}   delete_session {session_id}   pin_session {session_id, pinned}   (serve_shell.py)
   memory_list   memory_search   skills_list   skill_read   (desktop pages: serve_pages.py)
+  review_comment_send {comments}   file_accept {file}   file_reject {file}   agent_merge {agent_id}   agent_discard {agent_id}   board
+  (review: serve_review.py; events file_review and agent_review)
+  checkpoints   rewind {checkpoint, mode}   steer {text}   side_ask {text}   (run control: serve_control.py)
+  gh_status   gh_checks   gh_pr_create   ado_status   ado_work_item   ado_my_items   ado_pr_status   (Connections: serve_connect.py)
+  compare {text, targets}   set_auto_review {enabled}   (serve_auto.py)   start_session also takes tags: ["scheduled"]
 Events: reply, uplinks, session, phase, text_delta, tool_call, diff, approval_request, usage, critique, verdict,
         status, error, doctor, history, done, agents_plan, agent_start, agent_text, agent_tool, agent_done, agents_done
-        (sub-agents, parallel mode only; see agents.py).
+        (sub-agents, parallel mode only; see agents.py), checkpoint, rewound, side_text, side_done (serve_control.py),
+        file_review, agent_review (serve_review.py), compare_done, auto_review (serve_auto.py).
 Nothing but protocol lines is ever written to stdout.
 """
 from __future__ import annotations
@@ -30,8 +36,12 @@ from . import flows
 from . import serve_panel
 from . import tools as toolmod
 from .safety import redact
+from .serve_control import ControlMixin
 from .serve_shell import ShellRequests, pinned_ids
 from .serve_pages import PagesMixin
+from .serve_review import ReviewRequests
+from .serve_connect import ConnectMixin
+from .serve_auto import AutoMixin
 from .ui import PHASES
 
 ACCESS = ("read", "edit", "yolo")
@@ -102,7 +112,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ShellRequests, PagesMixin):
+class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider
@@ -119,6 +129,7 @@ class Server(ShellRequests, PagesMixin):
 
     # -- output ---------------------------------------------------------
     def emit(self, event: dict) -> None:
+        self.track(event)
         line = json.dumps(scrub(event), ensure_ascii=False)
         with self.lock:
             self.out.write(line + "\n")
@@ -141,6 +152,8 @@ class Server(ShellRequests, PagesMixin):
         choices = ["y", "n", "a"] if "[a]lways" in prompt else (["y", "n"] if "[y]es" in prompt else None)
         self.emit({"event": "approval_request", "approval_id": aid, "prompt": prompt.strip(" >"), "choices": choices,
                    **({"agent_id": agent_id} if agent_id else {})})
+        if self.auto_review and choices:
+            self.start_auto_review(aid, prompt.strip(" >"), q)
         try:
             return str(q.get())
         finally:
@@ -247,7 +260,8 @@ class Server(ShellRequests, PagesMixin):
                 except (OSError, ValueError):
                     continue
                 out.append({"id": p.stem, "title": d.get("title", ""), "status": d.get("status", ""), "project": d.get("project", ""),
-                            "cost": d.get("cost_estimate_usd", 0), "time": d.get("time", ""), "pinned": p.stem in pins})
+                            "cost": d.get("cost_estimate_usd", 0), "time": d.get("time", ""), "pinned": p.stem in pins,
+                            "tags": d.get("tags", [])})
             self.emit({"event": "history", "sessions": out})
         self.reply(rid)
 
@@ -277,6 +291,10 @@ class Server(ShellRequests, PagesMixin):
         if access == "yolo" and not rt.bridge:
             raise ValueError("yolo is only for claude, codex and kiro backends")
         rt.agents_mode, rt.agents_max = amode, amax
+        tags = req.get("tags", [])
+        if not isinstance(tags, list) or any(t not in ("scheduled",) for t in tags):
+            raise ValueError("tags may only contain scheduled")
+        rt.tags = list(dict.fromkeys(tags))
         self.rt = rt
         brief = rt.start_memory(req.get("title") or f"{root.name} session") if req.get("memory", True) else ""
         rt.build_agent(brief)
@@ -305,11 +323,18 @@ class Server(ShellRequests, PagesMixin):
         if not getattr(rt, "first_task", None):
             rt.first_task = text
         rt.sess.readonly = team
+        self.steer_text = ""
+        self.record_checkpoint(rt, text)
 
         def work():
             final = {"event": "done", "status": "error", "text": "", "detail": ""}
             try:
                 res = agentmod.run_turn(rt, prefix + text, self.emit, self.ask, self._set_par)
+                while res.status == "interrupted":  # a bridge steer stops the CLI turn; resume the same thread with the correction
+                    again = self.take_steer(rt, text)
+                    if again is None:
+                        break
+                    res = agentmod.run_turn(rt, again, self.emit, self.ask, self._set_par)
                 rt.last_status = res.status
                 final = {"event": "done", "status": res.status, "text": res.text, "detail": res.detail}
             except Exception as e:
@@ -318,6 +343,9 @@ class Server(ShellRequests, PagesMixin):
                 final["detail"] = str(e)
             finally:
                 rt.sess.readonly = False
+                getattr(rt.agent, "notes", []).clear()
+                self.steer_text = ""
+                rt.agent.steering = False
                 rt.show_hud()
                 self.running = False  # cleared before `done`, so the app can start the next request at once
                 self.emit(final)
@@ -361,6 +389,7 @@ class Server(ShellRequests, PagesMixin):
         self.reply(rid)
 
     def do_cancel(self, rid, req):
+        self.steer_text = ""
         if self.rt and self.rt.agent:
             self.rt.agent.cancel()
         if self.par is not None:

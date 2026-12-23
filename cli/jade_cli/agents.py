@@ -8,6 +8,7 @@ Events (via `emit`): agents_plan, agent_start, agent_text, agent_tool, agent_don
 """
 from __future__ import annotations
 
+import copy
 import json
 import re
 import subprocess
@@ -199,6 +200,8 @@ class _Run:
     def __init__(self, n: int, spec: dict):
         self.id = f"a{n}"
         self.label, self.task, self.write = spec["label"], spec["task"], spec["write"]
+        # compare: its own AI and model, and the whole task as written
+        self.backend, self.model, self.raw = spec.get("backend"), spec.get("model") or "", bool(spec.get("raw"))
         self.agent = None
         self.cancelled = False
         self.done = threading.Event()
@@ -207,8 +210,8 @@ class _Run:
 class Parallel:
     """Runs one plan. `emit(event)` gets every event; `ask(prompt, agent_id)` answers approvals."""
 
-    def __init__(self, rt, emit, ask):
-        self.rt, self.emit, self.ask = rt, emit, ask
+    def __init__(self, rt, emit, ask, compare: bool = False):
+        self.rt, self.emit, self.ask, self.compare = rt, emit, ask, compare
         self.runs: dict[str, _Run] = {}
         self.cancelled = False
         self.lock = threading.Lock()
@@ -235,7 +238,9 @@ class Parallel:
     def run(self, specs: list[dict]) -> list[dict]:
         runs = [_Run(n, s) for n, s in enumerate(specs, 1)]
         self.runs = {r.id: r for r in runs}
-        self.emit({"event": "agents_plan", "agents": [{"agent_id": r.id, "label": r.label, "task": r.task, "write": r.write} for r in runs]})
+        self.emit({"event": "agents_plan", **({"compare": True} if self.compare else {}),
+                   "agents": [{"agent_id": r.id, "label": r.label, "task": r.task, "write": r.write,
+                               **({"backend": r.backend, "model": r.model} if r.backend else {})} for r in runs]})
         results: dict[str, dict] = {}
 
         def work(r):
@@ -257,6 +262,8 @@ class Parallel:
     def _access(self, r: _Run) -> str:
         rt = self.rt
         session = "yolo" if rt.yolo else ("edit" if rt.sess.auto else "read")
+        if self.compare and session == "yolo":
+            session = "edit"  # compared runs always keep their approvals
         return session if r.write and session != "read" and not rt.sess.readonly else "read"
 
     def _one(self, r: _Run) -> dict:
@@ -285,11 +292,27 @@ class Parallel:
             started = True
             sess = toolmod.Session(workdir, rt.cfg, console, rt.memory, lambda p, a=r.id: self.ask(p, a),
                                    auto=access in ("edit", "yolo"), readonly=readonly)
-            r.agent = self._make_agent(sess, workdir, access)
+            r.agent = self._make_agent(sess, workdir, access, r)
             if r.cancelled:
                 res = Result("interrupted", detail="cancelled by user")
             else:
-                res = r.agent.run(SUB_HEADER.format(label=r.label) + r.task)
+                # A cancel can land after the check above but before the backend process exists, and a run resets the
+                # backend's own cancel flag when it starts. Keep re-sending the cancel until the run returns.
+                finished = threading.Event()
+
+                def watch(agent=r.agent):
+                    while not finished.wait(0.1):
+                        if r.cancelled:
+                            try:
+                                agent.cancel()
+                            except Exception:  # a stop must never break the agent thread
+                                pass
+
+                threading.Thread(target=watch, daemon=True).start()
+                try:
+                    res = r.agent.run(r.task if r.raw else SUB_HEADER.format(label=r.label) + r.task)
+                finally:
+                    finished.set()
             status = "interrupted" if r.cancelled or res.status == "interrupted" else ("done" if res.status == "done" else "error")
             if status == "error" or (status == "interrupted" and res.detail):
                 detail = "; ".join(x for x in (detail, res.detail or "; ".join(console.notes[-2:])) if x)
@@ -305,15 +328,23 @@ class Parallel:
         self.emit(res_ev)
         return {**res_ev, "label": r.label, "write": r.write, "worktree": str(workdir) if files or (r.write and workdir != rt.root) else ""}
 
-    def _make_agent(self, sess, workdir: Path, access: str):
+    def _make_agent(self, sess, workdir: Path, access: str, r: _Run | None = None):
         rt = self.rt
         budget = Budget(rt.budget.max_tokens, rt.budget.max_cost)
-        if rt.bridge:
-            b = backmod.make(rt.backend_name, rt.cfg, workdir, access)
-            b.model = rt.bridge.model
+        own = r.backend if r and r.backend else None
+        name = own or rt.backend_name
+        if name != "api" and (own or rt.bridge):
+            b = backmod.make(name, rt.cfg, workdir, access)
+            b.model = r.model if own else rt.bridge.model
             return BridgeSession(b, sess, compact_system(workdir, ""), budget, hud=None, yolo=access == "yolo")
+        provider = rt.provider
+        if provider is None:
+            raise ValueError("no API key for the api backend")
+        if own and r.model:
+            provider = copy.copy(provider)
+            provider.model = r.model
         system = skills_mod.build_system(workdir, f"## Session\nProject: {workdir.name}\nSub-agent: yes")
-        return Agent(rt.provider, sess, system, budget, int(rt.cfg.get("max_iterations", 25)), hud=None)
+        return Agent(provider, sess, system, budget, int(rt.cfg.get("max_iterations", 25)), hud=None)
 
 
 def followup_prompt(results: list[dict]) -> str:
