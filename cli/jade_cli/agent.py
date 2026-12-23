@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from dataclasses import dataclass, field
 
@@ -56,6 +57,11 @@ class Agent:
         self.usage = Usage()
         self.transcript: list = []
         self.price = cfgmod.price_for(sess.cfg, provider.model)
+        self.cancelled = threading.Event()
+
+    def cancel(self) -> None:
+        """Stop after the current model call returns (the API call itself cannot be aborted)."""
+        self.cancelled.set()
 
     # -- accounting -----------------------------------------------------
     @property
@@ -82,12 +88,16 @@ class Agent:
     # -- loop -----------------------------------------------------------
     def run(self, task: str) -> Result:
         con = self.sess.console
+        self.cancelled.clear()
         self.messages.append({"role": "user", "content": task})
         self._log("user", task)
         failures: dict[str, int] = {}
         tools = toolmod.schemas(self.sess.readonly)
         try:
             for _ in range(self.max_iterations):
+                if self.cancelled.is_set():
+                    con.status("warn", "cancelled")
+                    return Result("interrupted", detail="cancelled by user")
                 why = self.over_budget()
                 if why:
                     con.status("warn", why)
@@ -113,7 +123,10 @@ class Agent:
                 results = []
                 for tu in uses:
                     args = tu.get("input") or {}
-                    con.write(con.c("magenta", "» ", bold=True) + con.c("cyan", tu["name"]) + con.c("gray", " " + redact(toolmod.args_json(args))[:120]))
+                    if hasattr(con, "tool_call"):
+                        con.tool_call(tu["name"], redact(toolmod.args_json(args))[:300])
+                    else:
+                        con.write(con.c("magenta", "» ", bold=True) + con.c("cyan", tu["name"]) + con.c("gray", " " + redact(toolmod.args_json(args))[:120]))
                     text, is_err = toolmod.execute(self.sess, tu["name"], args)
                     key = tu["name"] + toolmod.args_json(args)
                     if is_err:

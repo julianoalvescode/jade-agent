@@ -106,7 +106,7 @@ def t_search(sess, pattern: str, path: str = ".", max_results: int = 100) -> str
     if rg:
         try:
             p = subprocess.run([rg, "-n", "--no-heading", "-g", "!.env*", "-g", "!.git", "-m", "20", "--", pattern, str(base)],
-                               capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace")
+                               capture_output=True, stdin=subprocess.DEVNULL, text=True, timeout=30, encoding="utf-8", errors="replace")
             lines = p.stdout.splitlines()[:max_results]
             return "\n".join(lines) or "(no matches)"
         except (OSError, subprocess.TimeoutExpired):
@@ -190,7 +190,7 @@ def t_run_command(sess, command: str, timeout: int = 120) -> str:
 
 def _git(sess, *args: str) -> str:
     try:
-        p = subprocess.run(["git", *args], cwd=str(sess.root), capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace")
+        p = subprocess.run(["git", *args], cwd=str(sess.root), capture_output=True, stdin=subprocess.DEVNULL, text=True, timeout=30, encoding="utf-8", errors="replace")
     except (OSError, subprocess.TimeoutExpired) as e:
         raise ToolError(f"git failed: {e}")
     return (p.stdout + p.stderr)[:MAX_OUT] or "(clean)"

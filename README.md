@@ -11,7 +11,7 @@ data, queues) with a focus on quality, scalability, security, performance and
 UI/UX — with real context from Jira, Confluence, GitHub and Figma, spec-driven by
 OpenSpec, and evidence criterion by criterion.
 
-<sub>Version 2.2.0 · Claude Code · Codex · Cursor · Copilot · Windsurf · Gemini CLI · Cline · Kiro</sub>
+<sub>Version 2.3.0 · Claude Code · Codex · Cursor · Copilot · Windsurf · Gemini CLI · Cline · Kiro</sub>
 
 **[Documentation site →](https://julianoalvescode.github.io/jade-agent/)**
 
@@ -33,6 +33,7 @@ Jade is one engineering playbook delivered two ways:
 | **(a) Install the skills into my AI client** and keep using that client as usual | Python 3.10+, Git, one supported client | 2 min |
 | **(b) Use the `jade` CLI with the AI I already log in to** (Claude Code, Codex or Kiro), no API key | Python 3.10+, Git, that CLI logged in | 3 min |
 | **(c) Use the `jade` CLI with an API key** (Anthropic or OpenAI) | Python 3.10+, Git, `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | 3 min |
+| **(d) Use Jade Desktop**, a Windows app with a chat window | Python 3.10+, one AI logged in | 2 min |
 
 Start with the clone (all paths):
 
@@ -89,6 +90,7 @@ Everything about the CLI (PATH, picker, logins, permissions, costs, troubleshoot
 | --- | --- |
 | Install skills in a client, update, uninstall, set up connectors | [docs/install.md](docs/install.md) |
 | Use the `jade` CLI | [docs/cli.md](docs/cli.md) |
+| Use Jade Desktop (Windows app) | [docs/desktop.md](docs/desktop.md) |
 | Connect Jira, Confluence, GitHub, Figma | [docs/connectors.md](docs/connectors.md) |
 | See the site | [julianoalvescode.github.io/jade-agent](https://julianoalvescode.github.io/jade-agent/) |
 | Understand the design | [ADR 0001](docs/adr/0001-jade-cli.md), [ADR 0002](docs/adr/0002-bridge-backends.md) |
@@ -233,6 +235,14 @@ simulating approval.
 ![Jade CLI bridged to Codex](docs/assets/cli-bridge.png)
 
 Setup, logins, permissions and troubleshooting: [docs/cli.md](docs/cli.md) · [ADR 0001](docs/adr/0001-jade-cli.md) · [ADR 0002 (backends)](docs/adr/0002-bridge-backends.md)
+
+## Jade Desktop
+
+A Windows app with a chat window, like the Claude or ChatGPT desktop apps, on the same engine as the CLI. It uses your Claude Code, Codex or Kiro login, or an API key; shows the UPLINKS picker, the team lifecycle stepper, tool calls, diffs with Approve and Reject, and the team verdict. Hardened Electron (sandbox, context isolation, strict CSP, no remote content, auto-update off).
+
+![Jade Desktop](docs/assets/desktop-verdict.png)
+
+Download `Jade Setup <version>.exe` (per-user installer) or `Jade <version>.exe` (portable) from [GitHub Releases](https://github.com/julianoalvescode/jade-agent/releases), install Python 3.10+, log in to one AI and run it. The build is unsigned for now: SmartScreen asks you to confirm. Build from source: `cd desktop && npm ci && npm run build:win`. Details: [docs/desktop.md](docs/desktop.md) · [ADR 0003](docs/adr/0003-jade-desktop.md)
 
 ## Install in your project
 

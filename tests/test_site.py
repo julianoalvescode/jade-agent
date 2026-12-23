@@ -26,8 +26,16 @@ class SiteTests(unittest.TestCase):
                      "--max-cost", "Windows PowerShell", "macOS and Linux"):
             self.assertIn(text, HTML, text)
         self.assertIn('href="#cli">CLI</a>', HTML)  # nav link
-        self.assertIn('href="#cli">Get the CLI</a>', HTML)  # announce bar and hero
-        self.assertGreaterEqual(HTML.count("Get the CLI"), 2)
+        self.assertIn('href="#cli">Get the CLI</a>', HTML)  # hero
+        self.assertIn('href="#desktop">Get the app</a>', HTML)  # announce bar
+
+    def test_desktop_section(self):
+        for text in ('id="desktop"', "Jade Desktop", "Python 3.10+", "SmartScreen", "github.com/julianoalvescode/jade-agent/releases",
+                     "Is there a desktop app?", 'href="#desktop">Desktop</a>', "docs/desktop.md"):
+            self.assertIn(text, HTML, text)
+        img = re.search(r'<img src="(assets/desktop-[^"]+)" alt="([^"]+)"', HTML)
+        self.assertIsNotNone(img)
+        self.assertTrue((ROOT / "site" / img.group(1)).is_file())
 
     def test_faq_answers_the_api_key_login_and_approval_questions(self):
         for q in ("Does Jade need an API key?", "Does Jade read my Claude or ChatGPT login?", "Who approves edits?"):

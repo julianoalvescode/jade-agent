@@ -57,6 +57,8 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("task", nargs="+")
     t = sub.add_parser("team", parents=[com], help="critical team critique only, no edits")
     t.add_argument("task", nargs="+")
+    sv = sub.add_parser("serve", parents=[com], help="machine mode for Jade Desktop: JSON lines on stdin/stdout")
+    sv.add_argument("--jsonl", action="store_true", required=True, help="speak JSON lines (the only supported protocol)")
     sub.add_parser("doctor", parents=[com], help="check the environment")
     sub.add_parser("skills", parents=[com], help="list installed skills and triggers")
     m = sub.add_parser("memory", parents=[com], help="jade-memory: brief|search|list|stats")
@@ -96,7 +98,7 @@ def find_root(arg: str | None) -> Path:
     if arg:
         return Path(arg).resolve()
     try:
-        p = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=10)
+        p = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, stdin=subprocess.DEVNULL, text=True, timeout=10)
         if p.returncode == 0 and p.stdout.strip():
             return Path(p.stdout.strip()).resolve()
     except (OSError, subprocess.TimeoutExpired):
@@ -106,7 +108,7 @@ def find_root(arg: str | None) -> Path:
 
 def git_branch(root: Path) -> str:
     try:
-        p = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=str(root), capture_output=True, text=True, timeout=10)
+        p = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=str(root), capture_output=True, stdin=subprocess.DEVNULL, text=True, timeout=10)
         return p.stdout.strip() or "-"
     except (OSError, subprocess.TimeoutExpired):
         return "-"
@@ -558,6 +560,10 @@ def main(argv=None, provider=None, input_fn=None, out=None) -> int:
     if args.version:
         print(f"jade {__version__}")
         return 0
+    if args.cmd == "serve":
+        from .serve import main as serve_main
+
+        return serve_main(args)
     console = Console(out=out, plain=True if getattr(args, "plain", False) else None, anim=not getattr(args, "no_anim", False))
     input_fn = input_fn or input
     cmd = args.cmd

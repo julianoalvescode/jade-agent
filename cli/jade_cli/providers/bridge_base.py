@@ -86,7 +86,7 @@ def kill_tree(proc: subprocess.Popen) -> None:
         return
     try:
         if os.name == "nt":
-            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, timeout=10)
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, stdin=subprocess.DEVNULL, timeout=10)
         else:
             proc.terminate()
             try:
@@ -166,17 +166,28 @@ class Backend:
     def parse(self, obj: dict, t: Turn) -> None:  # pragma: no cover
         raise NotImplementedError
 
+    _proc = None
+    _cancelled = False
+
+    def cancel(self) -> None:
+        """Kill the running backend process tree (called from another thread)."""
+        self._cancelled = True
+        if self._proc is not None:
+            kill_tree(self._proc)
+
     def run(self, prompt: str, system: str, session_id: str, sink) -> TurnResult:
         cmd = self.locate()
         if not cmd:
             return TurnResult("error", error=f"{self.label} not found; install it and run: {self.login_cmd}")
         args, stdin_text = self.build(prompt, system, session_id)
         t = Turn(sink=sink, session_id=session_id)
+        self._cancelled = False
         try:
             proc = subprocess.Popen([*cmd, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                     cwd=str(self.root), env=child_env(), encoding="utf-8", errors="replace", bufsize=1)
         except OSError as e:
             return TurnResult("error", error=f"could not start {self.label}: {redact(str(e))}")
+        self._proc = proc
         err_buf: list[str] = []
 
         def drain():
@@ -226,6 +237,8 @@ class Backend:
                     pipe.close()
                 except (OSError, ValueError):
                     pass
+        if self._cancelled:
+            return TurnResult("interrupted", t.text, t.session_id, t.model, t.usage, "cancelled by user")
         if timed_out.is_set():
             return TurnResult("timeout", t.text, t.session_id, t.model, t.usage, f"{self.label} timed out after {self.timeout}s")
         err = t.error

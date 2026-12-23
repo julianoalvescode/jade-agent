@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Jade</title>
+  <link rel="stylesheet" href="assets/fonts.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#composer-input">Skip to the message box</a>
+
+
+  <div class="app" id="app">
+    <aside class="side" aria-label="Sidebar">
+      <div class="brand"><p class="wordmark" aria-label="Jade Agent" translate="no"><span>Jade</span><span>Agent</span></p></div>
+      <button class="btn btn-primary side-new" id="new-chat" type="button"><span aria-hidden="true">+</span> New chat</button>
+      <div class="side-block">
+        <p class="side-label" id="project-label">Project</p>
+        <button class="project" id="project" type="button" aria-describedby="project-label"><span class="project-name" id="project-name">Choose a folder</span><span class="project-path" id="project-path"></span></button>
+      </div>
+      <div class="side-block side-grow">
+        <p class="side-label" id="history-label">Sessions</p>
+        <ul class="history" id="history" aria-labelledby="history-label"></ul>
+      </div>
+      <button class="side-link" id="open-settings" type="button"><span aria-hidden="true">&#x2699;</span> Settings</button>
+    </aside>
+
+    <main class="main" id="main">
+      <header class="top">
+        <button class="chip" id="backend-chip" type="button" aria-haspopup="dialog" title="Choose the AI">
+          <span class="dot" id="backend-dot" aria-hidden="true"></span><span id="backend-name">Choose an AI</span>
+        </button>
+        <span class="meta" id="model-meta" title="Model"><span class="meta-label">model</span> <span id="model-name">-</span></span>
+        <div class="access" role="radiogroup" aria-label="Permission mode">
+          <button type="button" role="radio" class="access-btn" data-access="read" aria-checked="true" title="Read and plan only">plan</button>
+          <button type="button" role="radio" class="access-btn" data-access="edit" aria-checked="false" title="May edit files in the project">auto</button>
+          <button type="button" role="radio" class="access-btn access-yolo" data-access="yolo" aria-checked="false" title="No approvals and no sandbox">yolo</button>
+        </div>
+        <span class="meta" id="usage-meta" title="Usage reported by the AI"><span class="meta-label">tok</span> <span id="usage-text">0 in &#xb7; 0 out</span></span>
+        <span class="meta" id="memory-meta" title="Project memory"><span class="meta-label">mem</span> <span id="memory-state">off</span></span>
+      </header>
+
+      <ol class="stepper" id="stepper" aria-label="Team lifecycle"></ol>
+
+      <section class="chat" id="chat" aria-label="Conversation" aria-live="polite" aria-relevant="additions" tabindex="-1">
+        <div class="empty" id="empty">
+          <img src="assets/jade-avatar.svg" alt="" width="120" height="160">
+          <h1>Your AI, Jade&#x2019;s team</h1>
+          <p>Pick a project folder and an AI, then ask. Jade runs the team lifecycle and proves every criterion.</p>
+        </div>
+      </section>
+
+      <form class="composer" id="composer" autocomplete="off">
+        <div class="attachments" id="attachments" aria-label="Attached file paths"></div>
+        <label class="sr-only" for="composer-input">Message</label>
+        <textarea id="composer-input" rows="1" placeholder="Ask Jade&#x2026; (Enter to send, Shift+Enter for a new line)" maxlength="200000"></textarea>
+        <div class="composer-row">
+          <button class="icon-btn" id="attach" type="button" title="Attach file paths (only the path is sent)"><span aria-hidden="true">&#x1f4ce;</span><span class="sr-only">Attach file paths</span></button>
+          <label class="team-toggle"><input type="checkbox" id="team-only"> Critique only</label>
+          <span class="composer-hint" id="composer-hint"></span>
+          <button class="btn btn-ghost" id="stop" type="button" hidden>Stop</button>
+          <button class="btn btn-primary" id="send" type="submit">Send</button>
+        </div>
+      </form>
+    </main>
+  </div>
+
+  <dialog class="modal" id="uplinks-modal" aria-labelledby="uplinks-title">
+    <form method="dialog" class="modal-body" id="uplinks-form">
+      <p class="label">Uplinks</p>
+      <h2 id="uplinks-title" class="modal-title">Which AI should Jade use?</h2>
+      <p class="modal-lead"><span id="uplinks-scan">Checking your AIs&#x2026;</span></p>
+      <div class="uplinks" id="uplinks" role="radiogroup" aria-labelledby="uplinks-title"></div>
+      <p class="uplink-msg" id="uplinks-msg" role="status"></p>
+      <label class="check"><input type="checkbox" id="uplinks-remember"> Remember this choice</label>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" type="button" id="uplinks-rescan">Scan again</button>
+        <button class="btn btn-primary" type="submit" id="uplinks-ok" value="ok">Use this AI</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal modal-danger" id="yolo-modal" aria-labelledby="yolo-title">
+    <form method="dialog" class="modal-body">
+      <h2 id="yolo-title" class="modal-title">Turn on yolo?</h2>
+      <p>The AI will run tools <strong>without approvals and without a sandbox</strong>. It can delete files, push code and call the network on its own.</p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" value="cancel" autofocus>Keep plan</button>
+        <button class="btn btn-danger" value="yes">Yes, I understand</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal modal-wide" id="settings-modal" aria-labelledby="settings-title">
+    <form method="dialog" class="modal-body">
+      <h2 id="settings-title" class="modal-title">Settings</h2>
+      <dl class="facts" id="settings-facts"></dl>
+      <div class="settings-row">
+        <button class="btn btn-ghost" type="button" id="pick-python">Choose python.exe&#x2026;</button>
+        <button class="btn btn-ghost" type="button" id="restart-engine">Restart engine</button>
+        <button class="btn btn-ghost" type="button" id="run-doctor">Run doctor</button>
+      </div>
+      <div class="doctor" id="doctor"></div>
+      <p class="muted small">Logins: <code>claude auth login</code> &#xb7; <code>codex login</code> &#xb7; <code>kiro-cli login</code>. API keys are read only from your environment and never shown here.</p>
+      <div class="modal-actions"><button class="btn btn-primary" value="close">Close</button></div>
+    </form>
+  </dialog>
+
+  <div class="setup" id="setup" hidden>
+    <div class="setup-card" role="alertdialog" aria-labelledby="setup-title" aria-describedby="setup-text">
+      <h2 id="setup-title">Jade needs Python 3.10+</h2>
+      <p id="setup-text">The Jade engine runs on Python. Install it, then press Try again. If it is installed in a custom place, choose its <code>python.exe</code>.</p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" type="button" id="setup-download">Download Python</button>
+        <button class="btn btn-ghost" type="button" id="setup-pick">Choose python.exe&#x2026;</button>
+        <button class="btn btn-primary" type="button" id="setup-retry">Try again</button>
+      </div>
+      <p class="setup-detail" id="setup-detail"></p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="markdown.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

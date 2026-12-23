@@ -157,7 +157,7 @@ def spec_cli(root: Path, *args: str) -> tuple[int, str]:
     if not exe:
         return 127, "openspec CLI not installed"
     try:
-        p = subprocess.run([exe, *args], cwd=str(root), capture_output=True, text=True, timeout=60, encoding="utf-8", errors="replace")
+        p = subprocess.run([exe, *args], cwd=str(root), capture_output=True, stdin=subprocess.DEVNULL, text=True, timeout=60, encoding="utf-8", errors="replace")
         return p.returncode, redact(p.stdout + p.stderr)
     except (OSError, subprocess.TimeoutExpired) as e:
         return 1, str(e)
