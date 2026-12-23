@@ -163,4 +163,49 @@ function settings(p) {
   return out;
 }
 
-module.exports = { ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, BACKENDS, ACCESS };
+// -- pages: memory, skills and UI preferences ----------------------------------------
+const MEMORY_KINDS = ['project', 'decision', 'lesson', 'glossary', 'question', 'flow', 'handoff', 'example'];
+const UI_SETTINGS = {
+  fontSize: (v) => oneOf(v, ['s', 'm', 'l'], 'fontSize'),
+  density: (v) => oneOf(v, ['compact', 'comfortable'], 'density'),
+  reduceMotion: (v) => { if (typeof v !== 'boolean') bad('reduceMotion must be true or false'); return v; },
+  rememberChoice: (v) => { if (typeof v !== 'boolean') bad('rememberChoice must be true or false'); return v; },
+  defaultAccess: (v) => oneOf(v, ['read', 'edit'], 'defaultAccess'), // yolo is never a default: it always needs the confirm modal
+};
+
+function memoryList(p) {
+  if (p === undefined || p === null) return {};
+  if (!isObj(p)) bad('payload must be an object');
+  const out = rootOnly({ root: p.root });
+  const kind = oneOf(p.kind || undefined, MEMORY_KINDS, 'kind', true);
+  if (kind) out.kind = kind;
+  if (p.all === true) out.all = true;
+  return out;
+}
+
+function memorySearch(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const out = memoryList({ root: p.root, kind: p.kind });
+  out.query = str(p.query, 'query', { min: 1, max: 300 });
+  if (!out.query.trim()) bad('query is empty');
+  return out;
+}
+
+function skillRead(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const name = str(p.name, 'name', { min: 1, max: 64 });
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) bad('name has a bad format');
+  return { ...rootOnly({ root: p.root }), name };
+}
+
+function uiSettings(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const out = {};
+  for (const [k, val] of Object.entries(p)) {
+    if (!Object.prototype.hasOwnProperty.call(UI_SETTINGS, k)) bad(`unknown setting: ${k.slice(0, 30)}`);
+    out[k] = UI_SETTINGS[k](val);
+  }
+  return out;
+}
+
+module.exports = { ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, UI_SETTINGS, BACKENDS, ACCESS };

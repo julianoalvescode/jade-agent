@@ -38,6 +38,9 @@ function writeSettings(patch) {
   return next;
 }
 
+// UI preferences only (the renderer may read and write these keys, nothing else in the file)
+const uiSettings = () => { const all = readSettings(); return Object.fromEntries(Object.keys(v.UI_SETTINGS).filter((k) => k in all).map((k) => [k, all[k]])); };
+
 // -- engine ------------------------------------------------------------------
 function enginePath() {
   // packaged: resources/engine/cli; dev: the repo's cli/ folder
@@ -93,7 +96,7 @@ function handle(channel, fn) {
 function registerIpc() {
   handle('jade:status', async () => ({
     engine: engine && engine.ready ? 'ready' : (engineError === 'python-missing' ? 'python-missing' : (engine ? 'starting' : 'stopped')),
-    python: python ? python.version : null, version: app.getVersion(), home: app.getPath('home'),
+    python: python ? python.version : null, pythonCmd: python ? [python.cmd, ...python.args].join(' ') : null, version: app.getVersion(), home: app.getPath('home'),
     lastRoot: readSettings().lastRoot || null, platform: process.platform, dev: DEV,
   }));
   handle('jade:restartEngine', async () => { if (engine) await engine.stop(); return startEngine(); });
@@ -174,6 +177,12 @@ function registerIpc() {
     await shell.openExternal(url);
     return true;
   });
+  handle('jade:memoryList', async (p) => call('memory_list', v.memoryList(p), 60000));
+  handle('jade:memorySearch', async (p) => call('memory_search', v.memorySearch(p), 60000));
+  handle('jade:skillsList', async (p) => call('skills_list', v.rootOnly(p), 30000));
+  handle('jade:skillRead', async (p) => call('skill_read', v.skillRead(p), 30000));
+  handle('jade:settingsGet', async () => uiSettings());
+  handle('jade:settingsSet', async (p) => { writeSettings(v.uiSettings(p)); return uiSettings(); });
   handle('jade:copy', async (p) => {
     if (!p || typeof p.text !== 'string' || p.text.length > 500000) throw new v.ValidationError('text must be a string');
     clipboard.writeText(p.text);
@@ -257,6 +266,30 @@ function seedSessions() {
   });
   fs.writeFileSync(path.join(cfg, 'sessions_meta.json'), JSON.stringify({ pinned: [ids[2]] }));
 }
+// pages tour: seeds two memory entries (through the real memory script), then shows Memory, Skills and Settings
+async function tourPages(js, until, shot) {
+  if (TOUR_ROOT && python) {
+    const script = path.join(__dirname, '..', '..', 'skills', 'jade-memory', 'scripts', 'memory.py');
+    const add = (kind, title, body) => { try { require('node:child_process').execFileSync(python.cmd, [...python.args, script, 'add', kind, title, '--body', body, '--source', 'tour'], { cwd: TOUR_ROOT, stdio: 'ignore', timeout: 20000 }); } catch { /* the page then shows its empty state */ } };
+    add('decision', 'Keep the engine stdlib-only', 'The desktop app talks to a Python engine over JSON lines. No third-party Python packages, so the installer stays small and the supply chain short.');
+    add('lesson', 'Run the doctor before blaming the AI', 'Most failed sessions came from a missing login or an old Python, not from the model.');
+  }
+  await js("window.jadeApp.openPage('memory')");
+  await until("document.querySelectorAll('.mem-card').length >= 1", 30000);
+  await shot('pages-memory');
+  await js("window.jadeApp.openPage('skills')");
+  await until("document.querySelectorAll('.skill-card').length >= 1", 30000);
+  await shot('pages-skills');
+  await js("window.jadeApp.openPage('settings', { tab: 'engine' })");
+  await until("document.querySelector('.tab-panel .set-actions')", 10000);
+  await js("document.querySelectorAll('.tab-panel .set-actions .btn')[2].click()");
+  await until("document.querySelectorAll('.doctor tbody tr').length > 3", 60000);
+  await shot('5-settings');
+  await js("window.jadeApp.openPage('settings', { tab: 'appearance' })");
+  await shot('pages-appearance');
+  await js("window.jadeApp.closePage()");
+}
+
 async function tour() {
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -347,13 +380,9 @@ async function tour() {
     await js("window.jadeApp.handleEvent({ event: 'done', status: 'done', text: '', detail: '' })");
     await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
     await js("Array.from(document.querySelectorAll('.msg-jade')).pop().querySelector('.msg-actions').style.opacity = '1'");
-    await shot('chat-3-options');    await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
-    await js("document.getElementById('open-settings').click()");
-    await until("document.getElementById('settings-modal').open", 10000);
-    await js("document.getElementById('run-doctor').click()");
-    await until("document.querySelectorAll('#doctor tr').length > 3", 60000);
-    await shot('5-settings');
-    await js("document.getElementById('settings-modal').close()");
+    await shot('chat-3-options');
+    await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+    await tourPages(js, until, shot);
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');

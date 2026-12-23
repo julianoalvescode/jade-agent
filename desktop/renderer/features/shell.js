@@ -426,6 +426,9 @@
       list.push({ label: 'Permission mode: ' + nice, group: 'Mode', hint: s.access === mode ? 'current' : '', run: () => a.setAccess(mode) });
     });
     list.push({ label: 'Open Settings', group: 'App', hint: '', run: () => a.openSettings() });
+    [['memory', 'Memory'], ['skills', 'Skills'], ['chat', 'Chat']].forEach(([page, nice]) => {
+      list.push({ label: 'Open ' + nice, group: 'App', hint: '', run: () => { if (hooks.openPage) hooks.openPage(page); } });
+    });
     list.push({ label: 'Toggle sidebar', group: 'View', hint: MOD + '+B', run: toggleSidebar });
     list.push({ label: 'Toggle right panel', group: 'View', hint: '', run: () => hooks.emit('panel:toggle') });
     list.push({ label: 'Show notifications', group: 'View', hint: '', run: () => openPop() });
