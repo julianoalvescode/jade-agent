@@ -12,6 +12,7 @@ const PRELOAD = read('src/preload.js');
 const HTML = read('renderer/index.html');
 const APP = read('renderer/app.js');
 const MD = read('renderer/markdown.js');
+const CHAT = read('renderer/features/chat.js');
 const PKG = JSON.parse(read('package.json'));
 
 test('BrowserWindow is hardened', () => {
@@ -48,13 +49,13 @@ test('CSP is strict and nothing loads from the network', () => {
 });
 
 test('the renderer never uses innerHTML or eval', () => {
-  for (const [name, src] of [['app.js', APP], ['markdown.js', MD]]) {
+  for (const [name, src] of [['app.js', APP], ['markdown.js', MD], ['features/chat.js', CHAT]]) {
     assert.ok(!/\.innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/.test(src), name);
   }
 });
 
 test('sources are clean UTF-8 without BOM or mojibake', () => {
-  const files = ['src/main.js', 'src/preload.js', 'renderer/index.html', 'renderer/app.js', 'renderer/styles.css', 'renderer/markdown.js', 'renderer/halftone.js', 'scripts/prepare-assets.js', 'scripts/make-icons.js', 'scripts/smoke.js'];
+  const files = ['src/main.js', 'src/preload.js', 'renderer/index.html', 'renderer/app.js', 'renderer/styles.css', 'renderer/markdown.js', 'renderer/features/chat.js', 'renderer/features/chat.css', 'renderer/halftone.js', 'scripts/prepare-assets.js', 'scripts/make-icons.js', 'scripts/smoke.js'];
   for (const f of files) {
     const t = read(f);
     assert.ok(!t.startsWith('\ufeff'), f + ' has a BOM');

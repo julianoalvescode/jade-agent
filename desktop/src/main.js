@@ -23,6 +23,8 @@ let win = null;
 let engine = null;
 let python = null;
 let engineError = null;
+const pickedFiles = new Set();
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 // -- settings (no secrets live here) ------------------------------------------
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
@@ -116,7 +118,20 @@ function registerIpc() {
   });
   handle('jade:pickFiles', async () => {
     const r = await dialog.showOpenDialog(win, { title: 'Attach file paths (only the path is sent)', properties: ['openFile', 'multiSelections'] });
-    return r.canceled ? [] : r.filePaths.slice(0, 20);
+    if (r.canceled) return [];
+    const picked = r.filePaths.slice(0, 20);
+    picked.forEach((f) => pickedFiles.add(path.resolve(f)));
+    return picked;
+  });
+  handle('jade:imageData', async (p) => {
+    // thumbnails for files the user picked in this session only; local read, returned as a data: URL (no network)
+    const file = path.resolve(v.imagePath(p));
+    if (!pickedFiles.has(file)) throw new Error('That file was not attached in this session.');
+    const st = fs.statSync(file);
+    if (!st.isFile() || st.size > MAX_IMAGE_BYTES) throw new Error('Image is missing or larger than 5 MB.');
+    const ext = path.extname(file).slice(1).toLowerCase();
+    const mime = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }[ext];
+    return `data:${mime};base64,${fs.readFileSync(file).toString('base64')}`;
   });
   handle('jade:pickPython', async () => {
     const r = await dialog.showOpenDialog(win, { title: process.platform === 'win32' ? 'Choose python.exe' : 'Choose python3', properties: ['openFile'], filters: process.platform === 'win32' ? [{ name: 'Python', extensions: ['exe'] }] : [] });
@@ -218,7 +233,32 @@ async function tour() {
       done += 1;
       await shot(done === 1 ? '3-chat-answer' : '4-phases-verdict');
     }
+    // chat experience: sample events through the real renderer code (no engine run)
+    await js("document.querySelector('.access-btn[data-access=\"read\"]').click()");
+    const icon = path.join(__dirname, '..', 'build', 'icon.png');
+    if (fs.existsSync(icon)) pickedFiles.add(path.resolve(icon));
+    await js(`(() => { const a = window.jadeApp; a.addUser('Bump the version and check the attached icon.', [${JSON.stringify(icon)}]); a.state.busy = true; a.renderTop(); })()`);
+    for (const [name, detail] of [['read_file', 'VERSION'], ['grep', 'version in desktop/package.json'], ['edit_file', 'desktop/package.json'], ['run_tests', 'npm test']]) {
+      await js(`window.jadeApp.handleEvent({ event: 'tool_call', name: ${JSON.stringify(name)}, detail: ${JSON.stringify(detail)} })`);
+      await sleep(350);
+    }
+    await js("Array.from(document.querySelectorAll('.tgroup-head')).pop().click()");
+    await js("window.jadeApp.sendText('Also update the changelog.', [])");
     await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+    await shot('chat-1-tools-queue');
+    await js("document.querySelector('.pending-note .act').click()");
+    const lines = ['--- a/desktop/package.json', '+++ b/desktop/package.json', '@@ -1,6 +1,6 @@', ' {', '   "name": "jade-desktop",', '-  "version": "2.3.0",', '+  "version": "2.4.0",', '   "private": true,'];
+    for (let i = 0; i < 14; i += 1) lines.push(i % 3 === 0 ? `+  "extra${i}": true,` : `   "key${i}": ${i},`);
+    await js(`window.jadeApp.handleEvent({ event: 'diff', name: 'desktop/package.json', lines: ${JSON.stringify(lines)}, truncated: 12 })`);
+    await js("window.jadeApp.handleEvent({ event: 'approval_request', approval_id: 9999, prompt: 'Run npm test in the project? [y]es [n]o', choices: ['y', 'a', 'n'] })");
+    await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+    await shot('chat-2-diff-approval');
+    await js("window.jadeApp.handleEvent({ event: 'text_delta', text: 'Version is now 2.4.0 and the tests ran.\\n\\n```js\\nconsole.log(\"2.4.0\");\\n```\\n\\nWhat next?\\n[OPTIONS: Update the changelog | Open a PR | Run the E2E tests]' })");
+    await sleep(300);
+    await js("window.jadeApp.handleEvent({ event: 'done', status: 'done', text: '', detail: '' })");
+    await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+    await js("Array.from(document.querySelectorAll('.msg-jade')).pop().querySelector('.msg-actions').style.opacity = '1'");
+    await shot('chat-3-options');    await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
     await js("document.getElementById('open-settings').click()");
     await until("document.getElementById('settings-modal').open", 10000);
     await js("document.getElementById('run-doctor').click()");

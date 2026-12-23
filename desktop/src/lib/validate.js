@@ -89,6 +89,14 @@ function history(p) {
   return { session_id: id };
 }
 
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp)$/i;
+function imagePath(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const path = folder(p.path, 'path');
+  if (!IMAGE_EXT.test(path)) bad('path is not an image');
+  return path;
+}
+
 const SETTINGS_KEYS = { pythonPath: (v) => str(v, 'pythonPath', { max: 1024 }), lastRoot: (v) => folder(v, 'lastRoot') };
 function settings(p) {
   if (!isObj(p)) bad('payload must be an object');
@@ -100,4 +108,4 @@ function settings(p) {
   return out;
 }
 
-module.exports = { ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, settings, BACKENDS, ACCESS };
+module.exports = { ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, settings, imagePath, BACKENDS, ACCESS };
