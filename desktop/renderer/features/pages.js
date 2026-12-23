@@ -360,7 +360,7 @@
   }
 
   // -- Settings ----------------------------------------------------------------------------------
-  const TABS = [['general', 'General'], ['appearance', 'Appearance'], ['engine', 'Engine'], ['connections', 'Connections'], ['security', 'Security'], ['about', 'About']];
+  const TABS = [['general', 'General'], ['appearance', 'Appearance'], ['engine', 'Engine'], ['connections', 'Connections'], ['mcp', 'MCP servers'], ['security', 'Security'], ['about', 'About']];
   let tab = 'general';
   let doctorRows = null;
   let doctorBox = null;
@@ -398,7 +398,7 @@
       btns.forEach((t, i) => { const on = TABS[i][0] === id; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
       panel.setAttribute('aria-labelledby', 'tab-' + id);
       panel.textContent = '';
-      ({ general: tabGeneral, appearance: tabAppearance, engine: tabEngine, connections: (p) => { if (J.connect) J.connect.renderSettings(p); }, security: tabSecurity, about: tabAbout })[id](panel);
+      ({ general: tabGeneral, appearance: tabAppearance, engine: tabEngine, connections: (p) => { if (J.connect) J.connect.renderSettings(p); }, mcp: (p) => { if (J.mcp) J.mcp.renderInto(p); else p.appendChild(el('p', 'muted', 'The MCP servers module did not load.')); }, security: tabSecurity, about: tabAbout })[id](panel);
     }
     select(tab);
   }
