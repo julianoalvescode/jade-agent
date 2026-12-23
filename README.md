@@ -11,7 +11,7 @@ data, queues) with a focus on quality, scalability, security, performance and
 UI/UX — with real context from Jira, Confluence, GitHub and Figma, spec-driven by
 OpenSpec, and evidence criterion by criterion.
 
-<sub>Version 2.1.0 · Claude Code · Codex · Cursor · Copilot · Windsurf · Gemini CLI · Cline</sub>
+<sub>Version 2.2.0 · Claude Code · Codex · Cursor · Copilot · Windsurf · Gemini CLI · Cline</sub>
 
 **[Documentation site →](https://julianoalvescode.github.io/jade-agent/)**
 
@@ -149,6 +149,19 @@ It coordinates the community skill [`contract-first`](https://skills.sh/affaan-m
 Stacks: Java/Spring Boot, Node (Express, NestJS, Fastify), REST + OpenAPI/Swagger,
 GraphQL. Back end unreachable → `BLOCKED` with the possible checks, without
 simulating approval.
+
+## Jade CLI
+
+`jade` is a standalone terminal agent (Python stdlib only) that runs Jade's flows with your own API key: memory, OpenSpec, the critical team lifecycle and the quality gate, in a cyberpunk terminal UI.
+
+```bash
+scripts/jade doctor        # Windows: scripts\jade.cmd doctor
+scripts/jade run "fix the label on the Position column"
+```
+
+![Jade CLI](docs/assets/cli-boot.png)
+
+Docs: [docs/cli.md](docs/cli.md) · [ADR](docs/adr/0001-jade-cli.md)
 
 ## Install in your project
 
