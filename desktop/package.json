@@ -1,0 +1,56 @@
+{
+  "name": "jade-desktop",
+  "productName": "Jade",
+  "version": "2.3.0",
+  "description": "Jade Desktop: a chat window for Jade's engine, with the Claude Code, Codex or Kiro login you already have.",
+  "author": "Jade",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "dev": "node scripts/prepare-assets.js && electron . --dev",
+    "start": "node scripts/prepare-assets.js && electron .",
+    "prepare:assets": "node scripts/prepare-assets.js",
+    "test": "node --test test/",
+    "smoke": "node scripts/prepare-assets.js && node scripts/smoke.js",
+    "build:win": "node scripts/prepare-assets.js && electron-builder --win nsis portable --x64",
+    "build:mac": "node scripts/prepare-assets.js && electron-builder --mac",
+    "build:linux": "node scripts/prepare-assets.js && electron-builder --linux"
+  },
+  "devDependencies": {
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/inter": "5.3.2",
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "dev.jade.desktop",
+    "productName": "Jade",
+    "copyright": "Jade",
+    "asar": true,
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["src/**/*", "renderer/**/*", "package.json"],
+    "extraResources": [
+      { "from": "../cli", "to": "engine/cli", "filter": ["**/*", "!**/__pycache__/**", "!**/*.pyc"] },
+      { "from": "../skills", "to": "engine/skills", "filter": ["**/*", "!**/__pycache__/**", "!**/*.pyc"] }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Jade Setup ${version}.exe",
+      "shortcutName": "Jade"
+    },
+    "portable": { "artifactName": "Jade ${version}.exe" },
+    "mac": { "category": "public.app-category.developer-tools", "icon": "build/icon.png", "target": ["dmg"] },
+    "linux": { "category": "Development", "icon": "build/icon.png", "target": ["AppImage"], "maintainer": "Jade" },
+    "publish": null
+  }
+}

@@ -262,6 +262,13 @@ h1, h2, h3, p { margin: 0; }
 .modes li { display: grid; grid-template-columns: 96px 1fr; gap: 16px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
 .danger { padding: 0 8px; margin-right: 8px; background: #fff; color: #0b0b1f; border-radius: 4px; font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; }
 
+/* Desktop section */
+.shot { margin: 64px 0 0; }
+.shot img { width: 100%; height: auto; max-width: 1040px; margin-inline: auto; border: 2px solid var(--blue); border-radius: 16px; box-shadow: 0 48px 96px rgba(31, 31, 255, 0.25); }
+.shot figcaption { max-width: 1040px; margin: 16px auto 0; font-size: 14px; color: var(--muted); }
+#desktop .cards { margin-top: 64px; }
+#desktop .card h3 { font-size: 32px; }
+
 /* Responsive */
 @media (max-width: 1100px) {
   .app-body { grid-template-columns: 208px 1fr; }

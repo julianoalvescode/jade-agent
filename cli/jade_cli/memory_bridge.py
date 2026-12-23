@@ -33,7 +33,7 @@ class Memory:
     def _run(self, argv: list[str]) -> tuple[int, str]:
         timeout = 60
         try:
-            p = subprocess.run(argv, cwd=str(self.root), capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+            p = subprocess.run(argv, cwd=str(self.root), capture_output=True, stdin=subprocess.DEVNULL, text=True, timeout=timeout, encoding="utf-8", errors="replace")
             return p.returncode, redact((p.stdout or "") + (p.stderr or ""))
         except (OSError, subprocess.TimeoutExpired) as e:
             return 1, f"memory error: {e}"

@@ -1,0 +1,22 @@
+'use strict';
+// The only bridge between the sandboxed page and the main process. A small, fixed list of calls; no Node access.
+const { contextBridge, ipcRenderer } = require('electron');
+
+const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'startSession', 'send', 'approve', 'cancel', 'setBackend',
+  'setAccess', 'rememberBackend', 'pickFolder', 'pickFiles', 'pickPython', 'openExternal', 'copy', 'capture'];
+
+const api = {};
+for (const name of INVOKE) api[name] = (payload) => ipcRenderer.invoke('jade:' + name, payload);
+
+function listen(channel) {
+  return (fn) => {
+    if (typeof fn !== 'function') return () => {};
+    const wrapped = (_event, data) => fn(data);
+    ipcRenderer.on(channel, wrapped);
+    return () => ipcRenderer.removeListener(channel, wrapped);
+  };
+}
+api.onEvent = listen('jade:event');
+api.onEngine = listen('jade:engine');
+
+contextBridge.exposeInMainWorld('jade', Object.freeze(api));

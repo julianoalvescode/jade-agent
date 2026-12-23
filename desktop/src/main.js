@@ -1,0 +1,257 @@
+'use strict';
+// Jade Desktop main process. Owns the engine, every OS action and all validation. The renderer is sandboxed.
+const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, clipboard, nativeTheme } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { Engine, findPython } = require('./lib/engine');
+const v = require('./lib/validate');
+const { allowExternal, isOwnPage } = require('./lib/urlallow');
+const { redact, scrub } = require('./lib/redact');
+
+const DEV = process.argv.includes('--dev');
+const SHOT_DIR = (process.argv.find((a) => a.startsWith('--capture-dir=')) || '').slice('--capture-dir='.length) || null;
+const RENDERER = path.join(__dirname, '..', 'renderer', 'index.html');
+const RENDERER_URL = pathToFileURL(RENDERER).toString();
+
+app.setAppUserModelId('dev.jade.desktop');
+nativeTheme.themeSource = 'dark';
+// Single instance: a second launch focuses the first window.
+if (!app.requestSingleInstanceLock()) app.quit();
+
+let win = null;
+let engine = null;
+let python = null;
+let engineError = null;
+
+// -- settings (no secrets live here) ------------------------------------------
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+function readSettings() {
+  try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; }
+}
+function writeSettings(patch) {
+  const next = { ...readSettings(), ...patch };
+  fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
+  fs.writeFileSync(settingsFile(), JSON.stringify(next, null, 2));
+  return next;
+}
+
+// -- engine ------------------------------------------------------------------
+function enginePath() {
+  // packaged: resources/engine/cli; dev: the repo's cli/ folder
+  const packed = path.join(process.resourcesPath || '', 'engine', 'cli');
+  return app.isPackaged && fs.existsSync(packed) ? packed : path.join(__dirname, '..', '..', 'cli');
+}
+
+function send(channel, payload) {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, scrub(payload));
+}
+
+async function startEngine() {
+  engineError = null;
+  python = findPython(readSettings().pythonPath || null);
+  if (!python) { engineError = 'python-missing'; send('jade:engine', { state: 'python-missing' }); return false; }
+  const home = app.getPath('home');
+  engine = new Engine({ enginePath: enginePath(), python, cwd: home });
+  engine.on('event', (ev) => send('jade:event', ev));
+  engine.on('exit', ({ code, stderr }) => {
+    send('jade:engine', { state: 'stopped', code, detail: redact(String(stderr || '').trim().split('\n').slice(-3).join('\n')) });
+    engine = null;
+  });
+  try {
+    const ready = await engine.start();
+    send('jade:engine', { state: 'ready', version: ready.version, python: python.version });
+    return true;
+  } catch (e) {
+    engineError = String(e.message || e);
+    send('jade:engine', { state: 'failed', detail: redact(engineError) });
+    engine = null;
+    return false;
+  }
+}
+
+async function call(type, payload, timeoutMs) {
+  if (!engine) throw new Error('The Jade engine is not running.');
+  const reply = await engine.request(type, payload, timeoutMs);
+  return scrub(reply);
+}
+
+// -- IPC: one handler per action, payload validated first ---------------------
+function handle(channel, fn) {
+  ipcMain.handle(channel, async (event, payload) => {
+    if (!win || event.sender !== win.webContents || !isOwnPage(event.senderFrame.url, RENDERER_URL)) throw new Error('blocked sender');
+    try {
+      return { ok: true, value: await fn(payload) };
+    } catch (e) {
+      return { ok: false, error: redact(e instanceof v.ValidationError ? `invalid request: ${e.message}` : String(e.message || e)) };
+    }
+  });
+}
+
+function registerIpc() {
+  handle('jade:status', async () => ({
+    engine: engine && engine.ready ? 'ready' : (engineError === 'python-missing' ? 'python-missing' : (engine ? 'starting' : 'stopped')),
+    python: python ? python.version : null, version: app.getVersion(), home: app.getPath('home'),
+    lastRoot: readSettings().lastRoot || null, platform: process.platform, dev: DEV,
+  }));
+  handle('jade:restartEngine', async () => { if (engine) await engine.stop(); return startEngine(); });
+  handle('jade:uplinks', async (p) => call('uplinks', v.rootOnly(p), 60000));
+  handle('jade:doctor', async (p) => call('doctor', v.rootOnly(p), 60000));
+  handle('jade:history', async (p) => call('history', v.history(p), 30000));
+  handle('jade:startSession', async (p) => {
+    const req = v.startSession(p);
+    if (!fs.existsSync(req.root) || !fs.statSync(req.root).isDirectory()) throw new Error('That folder does not exist.');
+    writeSettings({ lastRoot: req.root });
+    return call('start_session', req, 120000);
+  });
+  handle('jade:send', async (p) => call('send', v.send(p), 30000));
+  handle('jade:approve', async (p) => call('approve', v.approve(p)));
+  handle('jade:cancel', async () => call('cancel', {}));
+  handle('jade:setBackend', async (p) => call('set_backend', v.backend(p), 120000));
+  handle('jade:setAccess', async (p) => call('set_access', v.access(p)));
+  handle('jade:rememberBackend', async (p) => call('remember_backend', v.remember(p)));
+  handle('jade:pickFolder', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Choose a project folder', properties: ['openDirectory'], defaultPath: readSettings().lastRoot || app.getPath('home') });
+    return r.canceled ? null : r.filePaths[0];
+  });
+  handle('jade:pickFiles', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Attach file paths (only the path is sent)', properties: ['openFile', 'multiSelections'] });
+    return r.canceled ? [] : r.filePaths.slice(0, 20);
+  });
+  handle('jade:pickPython', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Choose python.exe', properties: ['openFile'], filters: process.platform === 'win32' ? [{ name: 'Python', extensions: ['exe'] }] : [] });
+    if (r.canceled) return null;
+    const s = v.settings({ pythonPath: r.filePaths[0] });
+    writeSettings(s);
+    return s.pythonPath;
+  });
+  handle('jade:openExternal', async (p) => {
+    const url = allowExternal(p && p.url);
+    if (!url) throw new Error('This link is not on the allowlist.');
+    await shell.openExternal(url);
+    return true;
+  });
+  handle('jade:copy', async (p) => {
+    if (!p || typeof p.text !== 'string' || p.text.length > 500000) throw new v.ValidationError('text must be a string');
+    clipboard.writeText(p.text);
+    return true;
+  });
+  handle('jade:capture', async (p) => {
+    // debug only: saves a PNG of the window for docs and evidence (enabled with --capture-dir=<folder>)
+    if (!SHOT_DIR) throw new Error('capture is off');
+    const name = String(p && p.name || '');
+    if (!/^[a-z0-9-]{1,40}$/.test(name)) throw new v.ValidationError('bad name');
+    const img = await win.webContents.capturePage();
+    fs.mkdirSync(SHOT_DIR, { recursive: true });
+    const file = path.join(SHOT_DIR, name + '.png');
+    fs.writeFileSync(file, img.toPNG());
+    return file;
+  });
+}
+
+// -- window and hardening ------------------------------------------------------
+function harden() {
+  const ses = session.defaultSession;
+  ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+  ses.setPermissionCheckHandler(() => false);
+  ses.webRequest.onBeforeRequest((details, cb) => {
+    // only the app's own files load; everything else (http, https, ws) is cancelled
+    const ok = details.url.startsWith('file:') || details.url.startsWith('devtools:') || details.url.startsWith('data:image/');
+    cb({ cancel: !ok });
+  });
+  app.on('web-contents-created', (_e, contents) => {
+    contents.setWindowOpenHandler(({ url }) => {
+      const safe = allowExternal(url);
+      if (safe) shell.openExternal(safe);
+      return { action: 'deny' };
+    });
+    contents.on('will-navigate', (e, url) => { if (!isOwnPage(url, RENDERER_URL)) e.preventDefault(); });
+    contents.on('will-redirect', (e, url) => { if (!isOwnPage(url, RENDERER_URL)) e.preventDefault(); });
+    contents.on('will-attach-webview', (e) => e.preventDefault());
+  });
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1280, height: 820, minWidth: 880, minHeight: 600, show: false, backgroundColor: '#07071a', title: 'Jade',
+    icon: path.join(__dirname, '..', 'build', 'icon.png'), autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true,
+      webSecurity: true, allowRunningInsecureContent: false, webviewTag: false, spellcheck: false, devTools: DEV,
+      navigateOnDragDrop: false,
+    },
+  });
+  win.once('ready-to-show', () => win.show());
+  if (SHOT_DIR) win.webContents.on('console-message', (e) => console.log('[renderer]', e.level, e.message));
+  win.loadFile(RENDERER);
+  win.on('closed', () => { win = null; });
+}
+
+// -- evidence tour (only with --capture-dir and --tour): drives the real UI and saves screenshots -------------------
+const TOUR_ROOT = (process.argv.find((a) => a.startsWith('--tour-root=')) || '').slice('--tour-root='.length) || null;
+const TOUR_BACKEND = (process.argv.find((a) => a.startsWith('--tour-backend=')) || '').slice('--tour-backend='.length) || 'codex';
+const TOUR_PROMPTS = [
+  'Reply with exactly: JADE ONLINE',
+  'Do a tiny read-only team check of the VERSION file in this repo. Print each marker alone on its own line, with no code fences: '
+  + 'first JADE-PHASE: 0, then JADE-PHASE: 3, then one JADE-CRITIQUE line with a JSON object answering "Does the rule make sense?" and '
+  + '"How do we prove it?", then JADE-PHASE: 7, then one JADE-VERDICT line with a JSON array of two rows (role, question, verdict, evidence, '
+  + 'state) using PASS and N/A. Then one short sentence.',
+];
+async function tour() {
+  const js = (code) => win.webContents.executeJavaScript(code, true);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (expr, ms = 120000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await js(expr)) return true; await sleep(300); } return false; };
+  const shot = async (name) => { await sleep(400); const img = await win.webContents.capturePage(); fs.mkdirSync(SHOT_DIR, { recursive: true }); fs.writeFileSync(path.join(SHOT_DIR, name + '.png'), img.toPNG()); console.log('[tour] saved', name); };
+  try {
+    if (TOUR_ROOT) writeSettings({ lastRoot: TOUR_ROOT });
+    await until("document.querySelectorAll('#uplinks .uplink').length >= 5", 60000);
+    await shot('1-uplinks');
+    await js(`(() => { const b = document.querySelector('#uplinks .uplink[data-name="${TOUR_BACKEND}"]'); b && b.click(); document.getElementById('uplinks-ok').click(); })()`);
+    await until("document.getElementById('backend-dot').classList.contains('on')", 60000);
+    let done = 0;
+    for (const p of TOUR_PROMPTS) {
+      await js(`(() => { const i = document.getElementById('composer-input'); i.value = ${JSON.stringify(p)}; document.getElementById('composer').requestSubmit(); })()`);
+      await sleep(1500);
+      if (done === 0) await shot('2-streaming');
+      await until("document.getElementById('send').disabled === false", 300000);
+      done += 1;
+      await shot(done === 1 ? '3-chat-answer' : '4-phases-verdict');
+    }
+    await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+    await js("document.getElementById('open-settings').click()");
+    await until("document.getElementById('settings-modal').open", 10000);
+    await js("document.getElementById('run-doctor').click()");
+    await until("document.querySelectorAll('#doctor tr').length > 3", 60000);
+    await shot('5-settings');
+    await js("document.getElementById('settings-modal').close()");
+    await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
+    await until("document.getElementById('yolo-modal').open", 5000);
+    await shot('6-yolo-confirm');
+    await js("document.getElementById('yolo-modal').close('cancel')");
+  } catch (e) {
+    console.error('[tour] failed', e);
+  }
+  if (process.argv.includes('--tour-quit')) app.quit();
+}
+
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+
+app.whenReady().then(async () => {
+  Menu.setApplicationMenu(DEV ? Menu.getApplicationMenu() : null);
+  harden();
+  registerIpc();
+  createWindow();
+  if (SHOT_DIR && TOUR_ROOT) writeSettings({ lastRoot: TOUR_ROOT });
+  const ok = await startEngine();
+  if (ok && SHOT_DIR && process.argv.includes('--tour')) setTimeout(tour, 1500);
+});
+
+let quitting = false;
+app.on('before-quit', async (e) => {
+  if (quitting || !engine) return;
+  e.preventDefault();
+  quitting = true;
+  try { await engine.stop(); } catch { /* exiting anyway */ }
+  app.quit();
+});
+app.on('window-all-closed', () => app.quit());

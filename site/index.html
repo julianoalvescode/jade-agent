@@ -20,8 +20,8 @@
   <a class="skip-link" href="#main">Skip to content</a>
 
   <div class="announce">
-    <p>Jade 2.2: the <span translate="no">jade</span> CLI</p>
-    <a class="announce-btn" href="#cli">Get the CLI</a>
+    <p>Jade 2.3: Jade Desktop for Windows</p>
+    <a class="announce-btn" href="#desktop">Get the app</a>
   </div>
 
   <header class="site-header">
@@ -31,6 +31,7 @@
         <li><a href="#roles">Roles</a></li>
         <li><a href="#surfaces">Surfaces</a></li>
         <li><a href="#cli">CLI</a></li>
+        <li><a href="#desktop">Desktop</a></li>
         <li class="nav-m"><a href="#install">Install</a></li>
         <li class="nav-m"><a href="#faq">FAQ</a></li>
         <li class="nav-m"><a href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
@@ -290,6 +291,12 @@
             <p>No client at all: a terminal app with the same flows, memory and team panels. It drives the Claude Code, Codex or Kiro you already logged in to, with no API key.</p>
             <a class="link-arrow" href="#cli">See the CLI <span aria-hidden="true">↓</span></a>
           </li>
+          <li class="card card-wide">
+            <p class="eyebrow">New in 2.3</p>
+            <h3>Jade Desktop</h3>
+            <p>A Windows app with a chat window, like the Claude desktop app: pick your AI, watch the team lifecycle, approve diffs and read the team verdict.</p>
+            <a class="link-arrow" href="#desktop">See the app <span aria-hidden="true">↓</span></a>
+          </li>
         </ul>
 
         <div class="install" id="install">
@@ -408,6 +415,24 @@ bash /path/to/jade-agent/scripts/jade</code></pre></div></li>
       </div>
     </section>
 
+    <section class="section" id="desktop" aria-labelledby="desktop-title">
+      <div class="container">
+        <p class="eyebrow">New in 2.3</p>
+        <h2 class="display" id="desktop-title">Jade Desktop</h2>
+        <p class="lead">The same engine as the CLI in a chat window for Windows. It uses the Claude Code, Codex or Kiro you already logged in to, or an API key. The look of this page, the AI picker, the lifecycle stepper and the team verdict, in an app that installs per user without admin.</p>
+        <figure class="shot">
+          <img src="assets/desktop-verdict.png" alt="Jade Desktop window: Codex online in plan mode, the lifecycle stepper at 7 Close, a tool call, the team critique and a team verdict table with PASS and N/A." width="1264" height="781" loading="lazy">
+          <figcaption>A real run on Codex in plan mode.</figcaption>
+        </figure>
+        <ul class="cards">
+          <li class="card"><p class="eyebrow">Get it</p><h3>Two files</h3><p><code>Jade Setup &lt;version&gt;.exe</code> installs for your user only. <code>Jade &lt;version&gt;.exe</code> is portable. Both on <a href="https://github.com/julianoalvescode/jade-agent/releases">GitHub Releases</a>.</p></li>
+          <li class="card"><p class="eyebrow">Needs</p><h3>Python 3.10+</h3><p>The engine runs on Python. Log in to one AI (<code>claude auth login</code>, <code>codex login</code> or <code>kiro-cli login</code>) and start the app.</p></li>
+          <li class="card"><p class="eyebrow">Hardened</p><h3>Locked down</h3><p>Sandboxed page, context isolation, strict CSP, no remote content, links through an allowlist, keys never shown. Auto-update is off.</p></li>
+        </ul>
+        <p class="hint">The build is not signed yet, so Windows SmartScreen asks you to confirm (More info, then Run anyway). Full guide: <a href="https://github.com/julianoalvescode/jade-agent/blob/main/docs/desktop.md">desktop guide</a>.</p>
+      </div>
+    </section>
+
     <section class="section" id="evidence" aria-labelledby="evidence-title">
       <div class="container split">
         <div>
@@ -439,6 +464,10 @@ bash /path/to/jade-agent/scripts/jade</code></pre></div></li>
           <details>
             <summary>Does Jade read my Claude or ChatGPT login?</summary>
             <p>No. Jade never opens another app’s tokens, cookies or credential files and calls no private endpoint. She runs the official CLIs in their documented headless modes and asks each one for its own login status. Detection never sends a prompt.</p>
+          </details>
+          <details>
+            <summary>Is there a desktop app?</summary>
+            <p>Yes. Jade Desktop is a Windows app (installer or portable <code>.exe</code>) with a chat window on the same engine as the CLI. It needs Python 3.10+ and one AI you are logged in to. Download it from GitHub Releases; the build is unsigned for now, so SmartScreen asks you to confirm.</p>
           </details>
           <details>
             <summary>Who approves edits?</summary>
@@ -476,11 +505,12 @@ bash /path/to/jade-agent/scripts/jade</code></pre></div></li>
   <footer class="site-footer">
     <div class="container">
       <div class="footer-meta">
-        <p>Jade 2.2.0 · the agent that thinks like a team</p>
+        <p>Jade 2.3.0 · the agent that thinks like a team</p>
         <ul>
           <li><a href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
           <li><a href="https://github.com/julianoalvescode/jade-agent/blob/main/README.md">README</a></li>
           <li><a href="https://github.com/julianoalvescode/jade-agent/blob/main/docs/cli.md">CLI guide</a></li>
+          <li><a href="https://github.com/julianoalvescode/jade-agent/blob/main/docs/desktop.md">Desktop guide</a></li>
           <li><a href="https://github.com/julianoalvescode/jade-agent/blob/main/docs/connectors.md">Connectors</a></li>
           <li><a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a></li>
         </ul>

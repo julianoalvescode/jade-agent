@@ -1,0 +1,104 @@
+# Jade Desktop
+
+Jade Desktop is a Windows app with a chat window, like the Claude or ChatGPT desktop apps, with the same fonts and colors as the docs site. It runs the same engine as the [`jade` CLI](cli.md) and uses the AI you already log in to (Claude Code, Codex or Kiro), or an API key.
+
+![Jade Desktop with a team verdict](assets/desktop-verdict.png)
+
+## 1. Install
+
+1. Install **Python 3.10 or newer** from [python.org](https://www.python.org/downloads/). On Windows tick "Add python.exe to PATH" (the `py` launcher also works).
+2. Download from [GitHub Releases](https://github.com/julianoalvescode/jade-agent/releases):
+   - `Jade Setup <version>.exe`: installs for your user only (no admin), adds a Start menu shortcut and an uninstaller.
+   - `Jade <version>.exe`: portable, runs without installing.
+3. Run it. The build is **not signed yet**, so Windows SmartScreen shows "Windows protected your PC". Click **More info**, then **Run anyway**. Check the file came from the Releases page of this repository first.
+
+The app carries its own copy of the engine (`cli/`) and Jade's skills, so no repo clone is needed.
+
+## 2. Log in to an AI
+
+Jade drives the official CLIs you are logged in to. It never reads their tokens or credential files.
+
+| AI | Log in | Check |
+| --- | --- | --- |
+| Claude Code | `claude auth login` | `claude auth status` |
+| Codex | `codex login` | `codex login status` |
+| Kiro | `kiro-cli login` | `kiro-cli whoami` |
+| API key | set `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` in your user environment, then restart Jade | Settings > Run doctor |
+
+## 3. Use it
+
+![UPLINKS picker](assets/desktop-uplinks.png)
+
+- **Project:** pick a folder in the sidebar. Jade works only inside it.
+- **UPLINKS:** at start and on every new chat, Jade lists each AI as `ONLINE`, `OFFLINE` (with its login command), `NOT INSTALLED` or `DETECTED` (Gemini CLI, not driven yet). Arrow keys move, Enter picks. Tick "Remember this choice" to skip the question next time. The chip in the top bar reopens it.
+- **Chat:** Enter sends, Shift+Enter makes a new line, **Stop** (or Esc) cancels. The paperclip attaches file **paths** (the file is not uploaded; the AI reads it in the project). "Critique only" runs the team critique with read-only access.
+- **Lifecycle:** the stepper shows `0 CONTEXT 360` to `7 CLOSE`. Tool calls, the team critique and the team verdict (PASS, FAIL, BLOCKED, NOT RUN, N/A) appear as cards.
+- **History:** past sessions (redacted) are in the sidebar; opening one shows it read-only.
+
+### Permission modes
+
+| Mode | Claude Code | Codex | Kiro | API key |
+| --- | --- | --- | --- | --- |
+| `plan` (default) | `--permission-mode plan` | `-s read-only` | `--trust-tools=fs_read` | every edit and command asks you |
+| `auto` | `acceptEdits` | `-s workspace-write` | `fs_read,fs_write` | edits are approved, commands still ask |
+| `yolo` (red confirm) | `bypassPermissions` | `--dangerously-bypass-approvals-and-sandbox` | `--trust-all-tools` | not allowed |
+
+With an API key Jade shows the diff of each edit with **Approve** and **Reject**. Delete, push, network and install commands always ask and never offer "always".
+
+## 4. Settings
+
+Settings shows the Jade, engine and Python versions, the current AI, mode and project, and a **Run doctor** table (Python, Git, keys present, skills, memory, OpenSpec and every AI). **Choose python.exe** saves a custom Python path; **Restart engine** reloads it. Auto-update is off. Settings are stored in `%APPDATA%\Jade\settings.json` (only the Python path and the last project). The engine keeps its config and history in `%APPDATA%\jade\`.
+
+If Python is missing, Jade shows a setup screen with a download link, a "Choose python.exe" button and "Try again".
+
+## 5. Security model
+
+| Area | What Jade does |
+| --- | --- |
+| Renderer | `contextIsolation`, `sandbox`, no `nodeIntegration`, no `webview`, no `remote` module |
+| Bridge | a preload exposes a frozen list of calls; every payload is validated in the main process, and calls from any other frame are refused |
+| Content | strict CSP (`default-src 'none'`, scripts and styles only from the app), fonts bundled, every network request from the page is cancelled |
+| Model output | rendered by a small markdown renderer that builds DOM nodes with `textContent`; raw HTML shows as text; only `https` links, opened in your browser through an allowlist |
+| Navigation | `window.open` and navigation to anything but the app page are blocked; permissions (camera, mic, notifications…) are denied |
+| Secrets | API keys never reach the renderer; key-like text is redacted in the engine and again in the main process |
+| Processes | the engine runs as `python -m jade_cli serve --jsonl` with list arguments (no shell); Stop kills the backend process tree |
+| Updates | off; nothing is downloaded at run time |
+
+## 6. Build from source
+
+Requirements: Node.js 22.12+ and npm, Python 3.10+.
+
+```powershell
+cd desktop
+npm ci
+npm test               # validation, allowlist, redaction, JSONL, markdown, hardening checks, engine round trip
+npm run smoke          # real Electron window against the fake Codex from ../tests (no network, no login)
+npm run dev            # run from source with DevTools
+npm run build:win      # dist\Jade Setup <version>.exe and dist\Jade <version>.exe
+```
+
+`npm run build:mac` and `npm run build:linux` are configured but not verified. `scripts/prepare-assets.js` copies the bundled fonts (Barlow Condensed, Inter and JetBrains Mono from `@fontsource`, each with its SIL Open Font License file) and draws the icon from `site/jade-avatar.svg`. Electron and electron-builder are pinned exact in `package.json` with the lockfile committed; they are the only npm dependencies in the repository.
+
+**Evidence screenshots.** Any build accepts `--capture-dir=<folder> --tour --tour-root=<project> [--tour-backend=codex] [--tour-quit]`: it drives the real UI (uplinks, two prompts, settings, yolo confirm) and saves PNGs. It sends real prompts to the chosen AI.
+
+### Release (manual)
+
+1. Bump `VERSION`, `desktop/package.json`, `skills-lock.json`, README and the site footer.
+2. `npm ci && npm test && npm run build:win` on Windows.
+3. Create a GitHub Release and upload `Jade Setup <version>.exe` and `Jade <version>.exe` with their SHA-256 hashes (`Get-FileHash`).
+
+### Signing later
+
+Get a code-signing certificate (OV or EV, or Azure Trusted Signing), then set `CSC_LINK` (path or base64 of the `.pfx`) and `CSC_KEY_PASSWORD` in the build environment, or configure `win.azureSignOptions`. electron-builder signs the installer, the uninstaller and the app automatically. SmartScreen reputation still builds up over downloads.
+
+## 7. Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| "Jade needs Python 3.10+" | install Python, or Settings > Choose python.exe, then Try again |
+| An AI shows OFFLINE | run its login command in a terminal, then press Scan again |
+| SmartScreen blocks the app | More info > Run anyway (unsigned build) |
+| The engine stopped | Settings > Restart engine; the last lines of its error are shown in the chat |
+| Nothing happens after Stop with an API key | the current model call finishes first, then the task stops |
+
+Design decisions: [ADR 0003](adr/0003-jade-desktop.md).

@@ -488,7 +488,7 @@ class CommandTests(Base):
         self.assertNotIn("sk-", out)
         with mock.patch("builtins.print") as pr:
             self.assertEqual(app.main(["--version"]), 0)
-        self.assertIn("2.2.0", pr.call_args[0][0])
+        self.assertIn(__import__("jade_cli").__version__, pr.call_args[0][0])
 
     def test_run_without_key_fails_cleanly(self):
         for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "JADE_API_KEY"):

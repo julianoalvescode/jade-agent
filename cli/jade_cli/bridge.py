@@ -83,6 +83,9 @@ class Sink:
         self.break_line()
         self.tools += 1
         c = self.console
+        if hasattr(c, "tool_call"):
+            c.tool_call(f"{self.label.lower()}:{name}", detail)
+            return
         c.write(c.c("magenta", "» ", bold=True) + c.c("cyan", f"{self.label.lower()}:{name}") + (c.c("gray", " " + detail) if detail else ""))
 
 
@@ -141,6 +144,9 @@ class BridgeSession:
 
     def _log(self, role: str, content) -> None:
         self.transcript.append({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "role": role, "content": redact(json.dumps(content, default=str))[:20000]})
+
+    def cancel(self) -> None:
+        self.backend.cancel()
 
     def reset(self) -> None:
         self.session_id = ""
