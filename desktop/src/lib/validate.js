@@ -89,6 +89,38 @@ function history(p) {
   return { session_id: id };
 }
 
+// Side panel: a relative path inside the project (never absolute, never `..`), a tree depth, and an optional file to diff.
+function relPath(v, name, optional = false) {
+  const s = str(v, name, { min: 1, max: 1024, optional });
+  if (s === undefined) return undefined;
+  if (/[\u0001-\u001f]/.test(s)) bad(`${name} has control characters`);
+  if (/^([\\/]|[A-Za-z]:)/.test(s)) bad(`${name} must be relative`);
+  if (s.split(/[\\/]/).includes('..')) bad(`${name} must stay inside the project`);
+  return s;
+}
+
+function changes(p) {
+  if (p === undefined || p === null) return {};
+  if (!isObj(p)) bad('payload must be an object');
+  const file = relPath(p.file, 'file', true);
+  return file ? { file } : {};
+}
+
+function ls(p) {
+  if (p === undefined || p === null) return { depth: 1 };
+  if (!isObj(p)) bad('payload must be an object');
+  const depth = p.depth === undefined ? 1 : p.depth;
+  if (depth !== 1 && depth !== 2) bad('depth must be 1 or 2');
+  return { depth };
+}
+
+function showFolder(p) {
+  if (p === undefined || p === null) return {};
+  if (!isObj(p)) bad('payload must be an object');
+  const file = relPath(p.file, 'file', true);
+  return file ? { file } : {};
+}
+
 const SETTINGS_KEYS = { pythonPath: (v) => str(v, 'pythonPath', { max: 1024 }), lastRoot: (v) => folder(v, 'lastRoot') };
 function settings(p) {
   if (!isObj(p)) bad('payload must be an object');
@@ -100,4 +132,4 @@ function settings(p) {
   return out;
 }
 
-module.exports = { ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, settings, BACKENDS, ACCESS };
+module.exports = { ValidationError, startSession, send, approve, backend, remember, access, rootOnly, history, settings, changes, ls, showFolder, BACKENDS, ACCESS };

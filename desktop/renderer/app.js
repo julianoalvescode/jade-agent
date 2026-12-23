@@ -17,6 +17,15 @@
     attachments: [], answer: null, answerText: '', phase: null, history: [], engine: 'starting', pendingNewChat: false,
   };
 
+  // -- hook for feature modules (renderer/features/*.js). Additive: other areas may already have defined jadeApp. --
+  const hub = window.jadeApp = window.jadeApp || {};
+  if (!hub.on) {
+    const subs = {};
+    hub.on = (name, fn) => { (subs[name] = subs[name] || []).push(fn); };
+    hub.emit = (name, data) => { (subs[name] || []).forEach((fn) => { try { fn(data); } catch (e) { console.warn('jadeApp listener failed:', name); } }); };
+  }
+  hub.getState = () => ({ root: state.root, backend: state.backend, access: state.access, session: state.session, busy: state.busy, attachments: state.attachments.slice() });
+
   // -- small helpers ---------------------------------------------------------
   function toast(text) {
     const t = $('toast');
@@ -36,6 +45,7 @@
   function copyText(text, btn) {
     call('copy', { text }).then(() => { if (btn) { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1600); } }).catch((e) => toast(e.message));
   }
+  hub.toast = toast;
   function wireLinks(root) {
     root.querySelectorAll('a[data-href]').forEach((a) => a.addEventListener('click', (ev) => {
       ev.preventDefault();
@@ -76,6 +86,7 @@
     }
     $('send').disabled = state.busy;
     $('stop').hidden = !state.busy;
+    hub.emit('state');
     $('composer-hint').textContent = state.busy ? 'Jade is working…' : (state.root ? '' : 'Choose a project folder first.');
   }
 
@@ -127,6 +138,7 @@
     state.answer = null;
     state.phase = null;
     renderStepper();
+    hub.emit('chat:clear');
   }
   function addUser(text) {
     const wrap = el('div', 'msg msg-user');
@@ -430,6 +442,7 @@
   function renderAttachments() {
     const box = $('attachments');
     box.textContent = '';
+    hub.emit('state');
     state.attachments.forEach((p, i) => {
       const a = el('span', 'att', p);
       const x = el('button', '', '×');
