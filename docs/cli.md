@@ -281,6 +281,26 @@ Usage page (sidebar): tokens and cost per AI for today, the last 7 days and 14 d
 ### `jade app`
 
 Drives the running desktop app: `jade app open <folder>`, `jade app new-chat --prompt "..." [--root F] [--backend N]`, `jade app workspace new <name>`, `jade app preview <url>`, `jade app status` (`--json` for raw output; exit 2 = app not reachable). The app listens on 127.0.0.1 only and writes `<config>/app-channel.json` with a random per-run token (mode 0600 on POSIX; on Windows the file sits in your profile folder). Requests need the token, a `127.0.0.1:<port>` Host and no `Origin`; ten bad tokens lock it for 30 seconds. Each action passes the same validators as the buttons (the folder must exist, previews are local addresses only).
+### Nano bots
+
+A nano bot is a tiny helper with one job: a name, an element icon, a short instruction, and the AI it uses. The AI is any CLI Jade can drive (Claude Code, Codex, Kiro, Gemini, Copilot, OpenCode, Aider, Goose, Amp, Qwen, Grok or the Custom CLI), with an optional model and an optional saved account from the Usage page. Leave the AI empty to use the one Jade would pick. A bot runs through the same backend code as a chat: your own login, an argument list, no token is read. The API-key backend is not offered for bots.
+
+Five starter bots are created on first use and can be edited or deleted: Fixer (edits files), Test writer (edits files), Docs (edits files), Reviewer (read only) and Translator (read only). Restore starter bots adds back the ones you deleted and leaves the ones you changed.
+
+A task is a prompt for one bot in one project folder, from a quick prompt, the chat draft or a ticket (a reference plus the text you paste). It goes queued, running, then done, failed or cancelled. At most 1 to 4 tasks run at once (default 2, set on the page); the rest wait in order. Each task keeps its output, the AI's error, the time it took and the tokens or credits the CLI reported (an estimate is marked). Cancel stops the CLI process tree. Retry makes a new task with the same bot, prompt and folder. Tasks are saved in `nano.json` in the config folder (last 100); a task whose app stopped shows as failed.
+
+A bot with Edit access changes files in the project folder itself, not in a worktree, so keep the cap low when two bots may touch the same files. Read-only bots use the CLI's plan mode.
+
+```text
+jade nano list                                  the bots
+jade nano add Linter --backend codex --access read --instruction "List style problems in the file I name."
+jade nano run fixer fix the failing date test   run now, wait, print the answer (exit 0 done, 1 failed)
+jade nano status [--json]                       the latest tasks
+jade nano remove Linter
+```
+
+Engine requests (JSON lines, see `cli/jade_cli/serve_nano.py`): `nano_state`, `nano_save`, `nano_delete`, `nano_restore_presets`, `nano_settings`, `nano_run`, `nano_cancel`, `nano_retry`, `nano_clear`; every task change is a `nano_task` event.
+
 ## Limits
 
 - Gemini CLI is detected only. Estimated costs only; prices are yours to maintain. No web tools, no MCP client, no deploys. Windows cannot enforce 0600 on the key file.

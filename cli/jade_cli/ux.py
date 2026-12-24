@@ -37,6 +37,7 @@ COMMANDS: list[tuple[str, str, str, str, list[str]]] = [
     ("model", "AI and models", "providers and models: list, use, test, route", "jade model [list|use|test|route] ...", ["jade model list", "jade model use anthropic/claude-sonnet-4-5", "jade model route subagents openai/gpt-4o-mini"]),
     ("pace", "AI and models", "make the weekly limit last: today's allowance, status, projection", "jade pace [status|plan|set] ...", ["jade pace", "jade pace plan claude:work max5x --tokens 2000000", "jade pace set reserve 15"]),
     ("usage", "AI and models", "usage in percent of each limit, with the pacing status", "jade usage [--json]", ["jade usage"]),
+    ("nano", "Work", "tiny helper bots that run small tasks on any AI", "jade nano list|add|run|status|remove", ["jade nano list", "jade nano run fixer fix the failing date test", "jade nano add Linter --backend codex --access read"]),
     ("config", "AI and models", "show or change the saved settings", "jade config get|set|path [key] [value]", ["jade config set backend claude", "jade config path"]),
     ("memory", "Memory and learning", "jade-memory: brief, search, list, stats", "jade memory brief|search|list|stats [words]", ['jade memory search "checkout rounding"']),
     ("search", "Memory and learning", "search earlier sessions", "jade search <words> [--all] [--project NAME] [--since DATE]", ['jade search "retry uploader" --since 2026-11-01']),

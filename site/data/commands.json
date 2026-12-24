@@ -79,6 +79,17 @@
       ]
     },
     {
+      "name": "nano",
+      "group": "Work",
+      "summary": "tiny helper bots that run small tasks on any AI",
+      "usage": "jade nano list|add|run|status|remove",
+      "examples": [
+        "jade nano list",
+        "jade nano run fixer fix the failing date test",
+        "jade nano add Linter --backend codex --access read"
+      ]
+    },
+    {
       "name": "config",
       "group": "AI and models",
       "summary": "show or change the saved settings",

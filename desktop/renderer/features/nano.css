@@ -1,0 +1,62 @@
+/* Jade Desktop: the Nano bots page. Theme variables only. */
+.nano-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.nano-grow { flex: 1 1 auto; }
+.nano-h { font-size: 15px; font-weight: 600; margin: 20px 0 10px; color: var(--strong); }
+.nano-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.nano-card { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "icon text" "icon acts"; gap: 4px 12px; padding: 14px; background: var(--bg-card); border: 1px solid var(--line); border-radius: 10px; }
+.nano-card > .nano-el { grid-area: icon; align-self: start; }
+.nano-ctext { grid-area: text; min-width: 0; }
+.nano-cacts { grid-area: acts; display: flex; gap: 6px; margin-top: 8px; }
+.nano-chead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nano-cname { color: var(--strong); }
+.nano-cai { margin: 2px 0 6px; }
+.nano-cins { margin: 0; font-size: 13px; color: var(--text); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.nano-badge { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.nano-badge.is-edit { color: var(--warning); border-color: var(--warning); }
+.nano-el { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--chip); flex: none; }
+.nano-task .nano-el { width: 30px; height: 30px; }
+.nano-tone-warning { color: var(--warning); }
+.nano-tone-danger { color: var(--danger); }
+.nano-tone-info { color: var(--info); }
+.nano-tone-success { color: var(--success); }
+.nano-tone-muted { color: var(--muted); }
+.nano-tone-link { color: var(--link); }
+.nano-thd { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.nano-thd .nano-h { margin: 20px 12px 10px 0; }
+.nano-seg { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.nano-chip { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px; padding: 3px 12px; font: inherit; font-size: 12px; cursor: pointer; }
+.nano-chip:hover { background: var(--chip-hover); color: var(--text); }
+.nano-chip[aria-checked="true"] { background: var(--chip); color: var(--strong); border-color: var(--link); }
+.nano-chip:focus-visible, .nano-elpick:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.nano-tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.nano-task { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 12px 14px; background: var(--bg-card); border: 1px solid var(--line); border-radius: 10px; border-left-width: 3px; }
+.nano-st-running { border-left-color: var(--info); }
+.nano-st-done { border-left-color: var(--success); }
+.nano-st-failed { border-left-color: var(--danger); }
+.nano-st-cancelled { border-left-color: var(--warning); }
+.nano-st-queued { border-left-color: var(--dot-idle); }
+.nano-tmain { display: flex; gap: 12px; min-width: 0; }
+.nano-ttext { min-width: 0; }
+.nano-thead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nano-pill { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.nano-tprompt { margin: 2px 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nano-tacts { display: flex; gap: 6px; align-items: flex-start; flex-wrap: wrap; justify-content: flex-end; }
+.nano-result { grid-column: 1 / -1; }
+.nano-pre { margin: 6px 0 0; padding: 10px; background: var(--code-bg); border-radius: 8px; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word; font: 12px/1.5 var(--font-mono); color: var(--text); }
+.nano-err { color: var(--danger); font-size: 13px; margin: 6px 0 0; }
+.nano-empty { padding: 12px 0; }
+.nano-danger { color: var(--danger); }
+.nano-cap { width: auto; }
+.nano-dialog { background: var(--bg-alt); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 20px; width: min(560px, 92vw); }
+.nano-dialog::backdrop { background: var(--scrim); }
+.nano-dtitle { margin: 0 0 6px; font-size: 17px; color: var(--strong); }
+.nano-field { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+.nano-flabel { font-size: 12px; color: var(--muted); }
+.nano-input { background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; }
+.nano-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.nano-ta { resize: vertical; min-height: 80px; }
+.nano-actions { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
+.nano-elpick { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.nano-elpick[aria-checked="true"] { background: var(--chip); border-color: var(--link); }
+.nano-elpick .nano-el { background: transparent; width: auto; height: auto; }
+@media (prefers-reduced-motion: no-preference) { .nano-card, .nano-task { transition: border-color 0.15s ease; } }
