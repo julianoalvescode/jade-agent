@@ -52,14 +52,16 @@
     avatar.src = window.JADE_AVATAR;
   });
 
-  // The wide banner shows the gem as tall as the box, with a smaller, fainter one on each side.
+  // The wide banner keeps the classic hooded art (window.JADE_BANNER), cropped on the face and hood like the site.
+  const banner = new Image();
+  const bannerReady = new Promise((resolve) => {
+    if (!window.JADE_BANNER) { resolve(false); return; }
+    banner.onload = () => resolve(true); banner.onerror = () => resolve(false);
+    banner.src = window.JADE_BANNER;
+  });
   const drawAvatar = (c, w, h) => {
-    const { x, y, size } = FACE_CROP, side = h * 0.6;
-    c.globalAlpha = 0.45;
-    c.drawImage(avatar, x, y, size, size, w / 2 - h * 0.5 - side * 1.1, (h - side) / 2, side, side);
-    c.drawImage(avatar, x, y, size, size, w / 2 + h * 0.5 + side * 0.1, (h - side) / 2, side, side);
-    c.globalAlpha = 1;
-    c.drawImage(avatar, x, y, size, size, (w - h) / 2, 0, h, h);
+    const iw = 600, ih = 800, sh = iw * (h / w), sy = 190;
+    c.drawImage(banner, 0, sy, iw, Math.min(sh, ih - sy), 0, 0, w, h);
   };
 
   const render = async (el) => {
@@ -69,7 +71,7 @@
     const cell = Number(el.dataset.cell) || (box.width > 400 ? 6 : 4);
     const cols = Math.round(box.width / cell), rows = Math.round(box.height / cell);
     try {
-      if (!(await ready)) throw new Error('avatar');
+      if (!(await bannerReady)) throw new Error('banner');
       halftone(canvas, sample(cols, rows, drawAvatar), cols, rows, box.width / cols);
       el.classList.remove('no-canvas');
     } catch {
