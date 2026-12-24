@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const SIZES = process.env.RESP_SIZES ? process.env.RESP_SIZES.split(',').map((s) => s.split('x').map(Number)) : [[880, 600], [1024, 700], [1280, 800], [1440, 900], [1920, 1080]]; // RESP_SIZES=1024x700 for a quick run
-const PAGES = ['chat', 'code', 'board', 'connections', 'mcp', 'schedules', 'gateway', 'reports', 'recall', 'workspaces', 'usage', 'studio', 'devices', 'remote', 'bots', 'sessions', 'shortcuts', 'memory', 'skills', 'settings'];
+const PAGES = ['chat', 'code', 'board', 'connections', 'mcp', 'schedules', 'gateway', 'reports', 'recall', 'workspaces', 'usage', 'studio', 'devices', 'remote', 'bots', 'sessions', 'shortcuts', 'memory', 'skills', 'api', 'settings'];
 const SHOT_PAGES = ['chat', 'code', 'board', 'settings', 'gateway'];
 // extra passes: browser zoom 125% and 150% (Electron zoom factor) and the S / L app font size, on the pages most likely to break
 const ZOOMS = [{ size: [1280, 800], zoom: 1.25 }, { size: [1280, 800], zoom: 1.5 }, { size: [880, 600], zoom: 1.25 }];

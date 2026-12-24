@@ -88,9 +88,31 @@ Jade drives the official CLIs you are logged in to. It never reads their tokens 
 | Quick entry and capture | Ctrl+Alt+Space prompt window, attach a screenshot of a screen or window | anywhere |
 | Remote, phone, bots | projects on SSH hosts, LAN phone companion paired by QR, bots that take tasks from Telegram, e-mail or a schedule | Remote and Bots pages |
 | Nano bots | tiny helper bots (name, element icon, short instruction, any AI and model you pick): hand one a small task from a quick prompt, the chat draft or a ticket, run several at once, see status, output, usage, cancel and retry; starter bots Fixer, Test writer, Docs, Reviewer, Translator | Nano bots page, command palette, jade nano |
+| API client | a built-in HTTP client for back-end projects: import OpenAPI / Swagger, a Postman collection or a cURL command, or scan the routes in the source; environments with masked secrets; response viewer and history | API page (shown when a back end is detected, always in the command palette) |
 | Devices | Android emulator pane (iOS Simulator on macOS), opt-in computer use with approval per action | Devices page |
 | `jade app` | drive the running app from the terminal | `jade app ...` |
 | Memory, Skills, Settings | project memory, skill viewer, tabs General / Appearance / Engine / Security / Connections / About | pages |
+
+### API client
+
+The **API** page is a small Postman inside Jade, for testing the endpoints of a back-end repository. The sidebar link (under **More**) shows when Jade finds a back end in the open project: an OpenAPI or Swagger file, Spring Boot or Quarkus, Express, Fastify or Nest, FastAPI, Flask or Django, ASP.NET, or Go. For any other project the page is still one command-palette entry away ("API client").
+
+| Part | What it does |
+| --- | --- |
+| Endpoints | import an OpenAPI or Swagger file (JSON or YAML) from a file, from this project, from a URL or pasted; import a Postman collection (v2.1); paste a cURL command into the builder; **Scan project** reads route annotations and decorators (Spring, JAX-RS, Nest, Express, FastAPI, Flask, Django, ASP.NET, Go) as a best effort. Endpoints are grouped by tag or controller and show a method chip. |
+| Request builder | method, URL with `{{variables}}` and `{path}` parameters, query rows, headers, auth (none, bearer, basic, API key in a header or in the query) and a body (JSON with validation and pretty print, form, raw). **Copy as cURL** exports the request with credentials as placeholders. |
+| Environments | per project (for example local, dev, uat), each with variables. A variable marked **Secret** is stored encrypted by the operating system keychain and is never shown again. |
+| Response viewer | status, time, size, redirects, a collapsible JSON tree, raw text, headers, copy. The last 100 requests are kept as history. |
+| Ask Jade | **Ask Jade about this response** and **Generate test** send the request and the response to the chat with credentials hidden. A generated test goes through the normal approval flow in your repository's own test framework. |
+| Options | timeout, largest answer kept, follow redirects, verify TLS (on by default, with a warning when off). They apply to the whole project. |
+
+How it stays safe:
+
+- Requests are sent by the main process, never by the page, and only when you press **Send**. Nothing is sent when you import, scan or open a request.
+- Secret values (environment secrets and typed credentials) live only in the encrypted store. They are not written to the project, to Jade's request files, to history or to a log, and they are removed from anything sent to the chat or exported. A header such as `Authorization` typed by hand is hidden in history. Without a keyring (some Linux setups) secrets cannot be saved; you can still type a value for one send.
+- Saved requests, environments and history are kept per project under Jade's own data folder (`api/` inside the app data folder), not in the repository. Use **Export saved** to write a Postman collection yourself; credentials are not included.
+- The answer is cut at a size limit (5 MB by default) and flagged. Redirects are followed up to 10 times and the `Authorization` header is dropped when a redirect leaves the host.
+- The route scan uses regular expressions, not a parser: a route built at run time is not found. Import an OpenAPI file when you have one.
 
 ### Permission modes
 

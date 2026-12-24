@@ -23,7 +23,7 @@ function prepare(req, vars, authValue) {
   const missing = new Set();
   const sub = (t) => { const r = substitute(t, vars); r.missing.forEach((m) => missing.add(m)); return r.text; };
   let auth = '';
-  if (req.auth.type !== 'none') auth = typeof authValue === 'string' && authValue !== '' ? authValue : (req.auth.value ? sub(req.auth.value) : '');
+  if (req.auth.type !== 'none') auth = typeof authValue === 'string' && authValue !== '' ? sub(authValue) : (req.auth.value ? sub(req.auth.value) : '');
   const keyName = sub(req.auth.keyName);
   const extra = req.auth.type === 'apikey' && req.auth.keyIn === 'query' && keyName && auth ? `${encodeURIComponent(keyName)}=${encodeURIComponent(auth)}` : '';
   const built = buildUrl(req, vars, extra);
