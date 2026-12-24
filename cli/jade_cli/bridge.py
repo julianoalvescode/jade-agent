@@ -10,6 +10,7 @@ from . import tools as toolmod
 from .agent import Budget, Result
 from .providers.base import Usage
 from .providers.bridge_base import Backend
+from . import usage as usagemod
 from .safety import redact
 from .skills import find_skill, parse_frontmatter
 
@@ -30,7 +31,7 @@ You are running inside `jade`, a terminal UI that streams your answer. Be Jade: 
 _MARK = re.compile(r"^\s*JADE-(PHASE|CRITIQUE|VERDICT):\s*(.*)$")
 
 
-def compact_system(root: Path, brief: str = "", limit: int = 9000) -> str:
+def compact_system(root: Path, brief: str = "", limit: int = 9000, extra: str = "") -> str:
     """Jade static prefix + lifecycle summary + bridge rules + memory brief. Short enough for any command line."""
     p = find_skill(root, "jade-workflow")
     prefix = ""
@@ -40,7 +41,7 @@ def compact_system(root: Path, brief: str = "", limit: int = 9000) -> str:
         prefix = (m.group(1) if m else body[:2500]).strip()
     mem = f"\n\n<active_memory>\n{redact(brief)[:3000]}\n</active_memory>" if brief.strip() else ""
     text = "# Jade\n" + prefix + "\n\n" + BRIDGE_RULES + mem
-    return text[:limit]
+    return text[:limit] + extra  # `extra`: the project knowledge block, which has its own size limit
 
 
 class Sink:
@@ -183,6 +184,11 @@ class BridgeSession:
         self.usage.add(Usage(int(u.get("in_tokens", 0)), int(u.get("out_tokens", 0))))
         self.api_cost += float(u.get("cost_usd", 0))
         self.credits += float(u.get("credits", 0))
+        try:  # what Jade measured, for the Usage page; a read-only config folder must never fail a turn
+            usagemod.record(self.backend.name, getattr(self.backend, "account_name", ""), res.model or self.provider.model, int(u.get("in_tokens", 0)),
+                            int(u.get("out_tokens", 0)), float(u.get("cost_usd", 0)), res.estimated, res.limits)
+        except OSError:
+            pass
         self._log("assistant", res.text)
         if self.hud:
             self.hud(self.state())

@@ -9,14 +9,12 @@ const { redact } = require('./lib/redact');
 const MAX_MESSAGES = 30;
 
 function register({ handle, send, readSettings, writeSettings, safeStorage, crypto, getPython, enginePath, home, folderExists, makeProc, deliver }) {
-  const store = createStore({
-    read: readSettings, write: writeSettings,
-    crypto: crypto || {
+  const cr = crypto || {
       available: () => safeStorage.isEncryptionAvailable() && !(process.platform === 'linux' && typeof safeStorage.getSelectedStorageBackend === 'function' && safeStorage.getSelectedStorageBackend() === 'basic_text'),
       encrypt: (s) => safeStorage.encryptString(s).toString('base64'),
       decrypt: (b) => safeStorage.decryptString(Buffer.from(b, 'base64')),
-    },
-  });
+  };
+  const store = createStore({ read: readSettings, write: writeSettings, crypto: cr });
   const live = { state: 'stopped', bot: '', detail: '', pending: [], messages: [], errors: 0 };
   let proc = null;
   const run = deliver || deliverOnce;
@@ -25,7 +23,9 @@ function register({ handle, send, readSettings, writeSettings, safeStorage, cryp
   const changed = () => send('jade:event', { event: 'gateway_update', gateway: snapshot() });
   const lastRoot = () => readSettings().lastRoot || '';
 
+  const listeners = [];
   function onEvent(ev) {
+    listeners.forEach((fn) => { try { fn(ev); } catch { /* a listener must not stop the gateway */ } }); // Bots reads `gateway_task` here
     if (ev.event === 'gateway_status') {
       live.state = ev.state === 'running' ? 'running' : (ev.state === 'error' ? 'error' : 'stopped');
       live.bot = ev.bot || live.bot;
@@ -112,6 +112,9 @@ function register({ handle, send, readSettings, writeSettings, safeStorage, cryp
 
   return {
     store, deliverTo, start, stop, snapshot,
+    onEvent: (fn) => { listeners.push(fn); },
+    /** The same safeStorage wrapper the gateway uses, for other main-process secret stores (Bots mail passwords). */
+    cryptoFor: () => cr,
     running: () => !!(proc && proc.running),
     /** App quit: stop the process (it saves the chat transcripts) but keep "start with the app" as it was. */
     shutdown: async () => { if (proc) await proc.stop(); },

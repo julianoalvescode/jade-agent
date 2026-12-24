@@ -35,7 +35,7 @@ Jade drives the official CLIs you are logged in to. It never reads their tokens 
 - **Lifecycle:** the stepper shows `0 CONTEXT 360` to `7 CLOSE`. Tool calls, the team critique and the team verdict (PASS, FAIL, BLOCKED, NOT RUN, N/A) appear as cards.
 - **History:** past sessions (redacted) are in the sidebar; opening one shows it read-only.
 
-### Everything in the app (2.5.0)
+### Everything in the app (2.6.0)
 
 | Area | What you get | Where |
 | --- | --- | --- |
@@ -67,6 +67,17 @@ Jade drives the official CLIs you are logged in to. It never reads their tokens 
 | Models | OpenRouter, OpenAI-compatible endpoints, Ollama, Gemini, Anthropic, OpenAI; sub-agent routes; cheap helper model | model chip, Settings > Models, `/model` |
 | Runtime | run the API agent's commands in Docker or over SSH, `jade script`, export trajectories, CLI autocomplete | Settings > Engine, Reports, `jade export` |
 | Sessions | live session kept when you open another; "Continue" an old one; saved after every answer | sidebar |
+| Code editor | Monaco in an isolated frame: explorer, tabs, find/replace, IntelliSense for JS/TS, Ctrl+P, search in files, diff vs HEAD, "Ask Jade about this selection" | Code page or side panel |
+| Projects rail | projects in groups, each with its worktrees and chats, status, changed files, ahead/behind; New workspace in one click | right side (left in Settings) |
+| Workspaces | one git worktree + branch + chat per task; merge, PR, archive; multi-repo parents; split panes; Ctrl+E jump; drag files into the prompt | Workspaces page, rail |
+| Any CLI agent | Gemini CLI, OpenCode, Copilot CLI, Aider, Goose, Amp, Qwen Code, Grok, plus a Custom CLI template | UPLINKS picker, `--backend` |
+| Usage and accounts | tokens and cost per day/week, plan limits where the CLI shows them, several accounts per CLI | Usage page |
+| Studio | design mode in the preview, previews of images / PDF / Markdown / CSV / JSON, dictation, themes, sandboxed plugins | Studio page, preview |
+| Projects knowledge, artifacts, branches | per-project instructions and files, artifact panel for HTML / SVG / diagrams, branch a chat by editing a message | Projects rail, side panel, messages |
+| Quick entry and capture | Ctrl+Alt+Space prompt window, attach a screenshot of a screen or window | anywhere |
+| Remote, phone, bots | projects on SSH hosts, LAN phone companion paired by QR, bots that take tasks from Telegram, e-mail or a schedule | Remote and Bots pages |
+| Devices | Android emulator pane (iOS Simulator on macOS), opt-in computer use with approval per action | Devices page |
+| `jade app` | drive the running app from the terminal | `jade app ...` |
 | Memory, Skills, Settings | project memory, skill viewer, tabs General / Appearance / Engine / Security / Connections / About | pages |
 
 ### Permission modes
@@ -123,7 +134,7 @@ The workflow `.github/workflows/desktop-build.yml` builds Windows, macOS and Lin
 
 1. Bump `VERSION`, `desktop/package.json`, `skills-lock.json`, README and the site footer, and merge to `main`.
 2. The push to `main` starts the release by itself: a `plan` job reads the version in `desktop/package.json`, and if the tag `desktop-v<version>` does not exist yet it builds all three systems and the `release` job creates the tag at that commit and publishes. If the tag exists, nothing is built. Two more ways to start it:
-   - push a tag that matches the app version: `git tag desktop-v2.5.0` then `git push origin desktop-v2.5.0`;
+   - push a tag that matches the app version: `git tag desktop-v2.6.0` then `git push origin desktop-v2.6.0`;
    - or open Actions > **Build Jade Desktop** > **Run workflow** on `main`, tick **release** (and **prerelease** if you want). Use this to refill a release whose build failed.
 3. The tag must equal `desktop-v<desktop/package.json version>`, so a wrong tag fails before anything is published. Running it again for the same tag replaces the files.
 4. Only the `release` job has `contents: write`. Pull requests that touch `desktop/` or `cli/` still run the three builds and keep the files as run artifacts for 14 days.

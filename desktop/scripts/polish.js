@@ -1,0 +1,23 @@
+'use strict';
+// Layout audit only (no long tour): node scripts/polish.js <folder for the screenshots and polish-report.json>
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const electron = require('electron');
+const ROOT = path.resolve(__dirname, '..');
+const REPO = path.resolve(ROOT, '..');
+const out = path.resolve(process.argv[2] || path.join(ROOT, 'polish-out'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'jade-polish-'));
+const cfg = path.join(tmp, 'cfg'); const project = path.join(tmp, 'project');
+fs.mkdirSync(cfg); fs.mkdirSync(project);
+fs.writeFileSync(path.join(project, 'README.md'), '# Demo\n');
+const FAKE = path.join(REPO, 'tests', 'fake_backend.py');
+fs.writeFileSync(path.join(cfg, 'config.json'), JSON.stringify({ backends: { claude: { path: FAKE }, codex: { path: FAKE }, kiro: { path: FAKE } } }));
+const env = { ...process.env, JADE_CONFIG_DIR: cfg, FAKE_KIND: 'codex', FAKE_LOG: path.join(tmp, 'fake.log'), FAKE_LOGGED: '1', FAKE_MODE: 'ok' };
+delete env.ELECTRON_RUN_AS_NODE;
+const child = spawn(electron, ['.', `--capture-dir=${out}`, '--tour-polish', `--tour-root=${project}`, '--tour-backend=codex', `--user-data-dir=${path.join(tmp, 'ud')}`], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+child.stdout.on('data', (d) => { const s = String(d); if (/\[tour\]|\[polish\]/.test(s)) process.stdout.write(s); });
+child.stderr.on('data', (d) => { if (/\[tour\] failed/.test(String(d))) process.stdout.write(d); });
+const timer = setTimeout(() => { console.error('polish: timeout'); child.kill(); }, 300000);
+child.on('exit', (code) => { clearTimeout(timer); try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* best effort */ } process.exit(code || 0); });

@@ -1,6 +1,6 @@
 'use strict';
 // The only bridge between the sandboxed page and the main process. A small, fixed list of calls; no Node access.
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'startSession', 'send', 'approve', 'cancel', 'setBackend',
   'setAccess', 'rememberBackend', 'pickFolder', 'pickFiles', 'pickPython', 'openExternal', 'copy', 'capture', 'imageData',
@@ -12,10 +12,23 @@ const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'star
   'recallSearch', 'recallSummary', 'recallRebuild', 'recallSet',
   'gatewayState', 'gatewaySave', 'gatewayStart', 'gatewayStop', 'gatewayPair', 'gatewayUnpair', 'gatewayTest',
   'modelsState', 'modelsSave', 'modelsList', 'modelsTest', 'modelsPick', 'modelsRoutes',
-  'runtimeGet', 'runtimeSet', 'runtimeTest', 'exportSessions'];
+  'runtimeGet', 'runtimeSet', 'runtimeTest', 'exportSessions',
+  'editorTree', 'editorFiles', 'editorRead', 'editorWrite', 'editorCreate', 'editorRename', 'editorDelete', 'editorStat', 'editorSearch', 'editorHead', 'workspaceBranches', 'workspaceCreate', 'workspaceList', 'workspaceMerge', 'workspaceArchive', 'workspaceDeleteBranch', 'workspacePr', 'workspaceTouch', 'reposStatus', 'dropPrepare', 'dropCopy', 'projectsGet', 'projectsDispatch', 'projectsTree', 'projectReveal', 'agentsInfo', 'usage', 'accountSave', 'accountRemove', 'accountDefault', 'setAccount', 'customCliSave', 'customCliClear', 'customCliTest', 'appReply'];
+const DEVICES = ['devicesState', 'devicesStart', 'devicesStop', 'devicesShot', 'devicesInput', 'devicesInstall', 'devicesIos', 'computerState', 'computerSet', 'computerSources', 'computerPick', 'computerStop', 'computerShot'];
+INVOKE.push(...DEVICES);
 
 const LEARN = ['learnCandidates', 'learnEdit', 'learnApprove', 'learnReject', 'skillPatchList', 'skillPatchApprove', 'skillPatchReject', 'memorySuggest', 'memorySave', 'profileGet', 'profileSet', 'learnSettings'];
 INVOKE.push(...LEARN);
+const REMOTE = ['remoteState', 'remoteSshConfig', 'remoteHostSave', 'remoteHostRemove', 'remoteCheck', 'remoteInstall', 'remoteOpen', 'remoteClose', 'remoteProjectRemove',
+  'companionState', 'companionStart', 'companionStop', 'companionPair', 'companionRevoke', 'companionRevokeAll',
+  'botsState', 'botsRuleSave', 'botsRuleDelete', 'botsRuleToggle', 'botsMailSave', 'botsMailCheck', 'botsPollNow', 'botsRunNow'];
+INVOKE.push(...REMOTE);
+const STUDIO = ['studioDesign', 'fileOpen', 'fileBounds', 'fileClose', 'dictateStatus', 'dictateTranscribe', 'themesState', 'themesSelect', 'themesImport', 'themesExport', 'themesDelete', 'pluginsList', 'pluginsEnable'];
+INVOKE.push(...STUDIO);
+
+const CLAUDE = ['knowledgeGet', 'knowledgeAction', 'knowledgeAddFiles', 'artifactPut', 'artifactSave', 'branchFork', 'branchSwitch', 'sessionsOverview', 'sessionSummary', 'sessionMessage', 'sessionArchive',
+  'shortcutsGet', 'shortcutsSet', 'quickOpen', 'captureSources', 'capturePick', 'captureSave'];
+INVOKE.push(...CLAUDE);
 
 const api = {};
 for (const name of INVOKE) api[name] = (payload) => ipcRenderer.invoke('jade:' + name, payload);
@@ -28,9 +41,14 @@ function listen(channel) {
     return () => ipcRenderer.removeListener(channel, wrapped);
   };
 }
+// the real path of a File the user dropped (the page itself cannot read it); an empty string when the File is not on disk
+api.pathForFile = (file) => { try { return webUtils.getPathForFile(file) || ''; } catch { return ''; } };
 api.onEvent = listen('jade:event');
 api.onEngine = listen('jade:engine');
 api.onPreview = listen('jade:preview');
 api.onTerm = listen('jade:term');
+api.onAppAction = listen('jade:appaction');
+api.onDevices = listen('jade:devices');
+api.onQuick = listen('jade:quick'); // a prompt typed in the quick-entry window
 
 contextBridge.exposeInMainWorld('jade', Object.freeze(api));

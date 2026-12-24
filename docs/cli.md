@@ -221,6 +221,48 @@ The backend runs its tools itself, so Jade maps its own levels to each CLI's per
 
 Design decisions: [ADR 0001](adr/0001-jade-cli.md) and [ADR 0002](adr/0002-bridge-backends.md).
 
+## 13. More agent CLIs, accounts, usage and `jade app`
+
+### Bring your own agent
+
+Besides Claude Code, Codex and Kiro, Jade drives these CLIs in their documented non-interactive mode. Jade never reads their tokens or files; it starts the program (argument list, no shell) and shows what it prints. Pick one in the UPLINKS table (numbers 6 to 13 are the new ones; Gemini keeps number 4) or with `--backend <name>`.
+
+| Name | CLI call (docs) | Plan | Auto | YOLO |
+| --- | --- | --- | --- | --- |
+| `gemini` | `gemini -p ... --output-format json`, task on stdin ([headless](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/headless.md)) | `--approval-mode plan` | `auto_edit` (edits only; shell needs approval, so it is refused headless) | `yolo` |
+| `qwen` | `qwen -p ... --output-format json` ([headless](https://qwenlm.github.io/qwen-code-docs/en/users/features/headless/)) | `--approval-mode plan` | `auto-edit` | `yolo` (no sandbox) |
+| `opencode` | `opencode run --standalone "task"` ([commands](https://opencode.ai/docs/cli/commands/)) | no flag: asks are rejected when nobody can answer | same (no edit-only switch; allow edits in `opencode.json`) | `--auto` |
+| `copilot` | `copilot -p "task" --silent --no-ask-user` ([programmatic](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-programmatic-reference)) | no `--allow-tool` | `--allow-tool=write` | `--yolo` |
+| `aider` | `aider --message-file F --no-stream --no-pretty` ([options](https://aider.chat/docs/config/options.html)) | `--dry-run` | `--yes-always`, no auto-commit | same as Auto (`--yes-always` is the only switch) |
+| `goose` | `goose run --no-session -i -`, task on stdin ([running tasks](https://goose-docs.ai/docs/guides/running-tasks)) | `GOOSE_MODE=approve` (unapproved tools refused when not interactive) | same | `GOOSE_MODE=auto` |
+| `amp` | `amp -x`, task on stdin ([execute mode](https://ampcode.com/docs/cli/execute-mode)) | Amp's own rules: a tool needing approval fails the run | same | not offered (the bypass flag is not in Amp's own docs) |
+| `grok` | `grok -p "task" --output-format plain` ([headless](https://docs.grok.com/build/cli/headless-scripting)) | `--deny Bash --deny Edit` | allow Edit/Read/Grep, deny Bash | `--always-approve` |
+| `custom` | your template, below | your `access_args.read` | `access_args.edit` | only if `access_args.yolo` is set |
+
+Cursor Agent CLI is not added: its documentation now redirects to Grok Build, and its print mode is documented to write files even without `--force`, so Jade could not promise a read-only plan mode. Use the Custom CLI for it.
+
+Login: these CLIs have no documented "am I logged in" command, so the table shows UNKNOWN unless a key variable is set (only its presence is checked). Jade passes the environment through to them (it removes `JADE_API_KEY`); the first run reports a missing login. Each turn is a fresh process: Jade sends the last turns itself (up to 12,000 characters). Tokens are Jade's estimate (characters / 4, shown as `est.`) when the CLI prints none.
+
+### Custom CLI
+
+`backends.custom` in `config.json`, or Usage > Custom CLI in the desktop app:
+
+```json
+{"command": "my-agent", "args": ["--print", "{prompt}"], "output": "jsonl", "field": "data.text", "where": "type=msg",
+ "join": "line", "cwd": "", "env": {"MY_MODE": "headless"}, "access_args": {"read": ["--read-only"], "edit": ["--write"]}}
+```
+
+`{prompt}` inside an argument passes the task there; without it the task is written to stdin. `output` is `text`, `jsonl` (each JSON line, `field` is a dotted path, `where` is `path=value`) or `json` (one object). `env` names that look like secrets are refused: set secrets in your shell. YOLO stays off until `access_args.yolo` exists.
+
+### Accounts and usage
+
+`backends.<cli>.accounts` maps a name to a config folder; the CLI is started with that folder in its documented variable: `CLAUDE_CONFIG_DIR` (Claude Code), `CODEX_HOME` (Codex), `COPILOT_HOME` (Copilot CLI). Log in once per folder (`CLAUDE_CONFIG_DIR=<folder> claude auth login`). `backends.<cli>.account` is the default; the Usage page switches the open chat without logging out (a new conversation starts, threads belong to one login).
+
+Usage page (sidebar): tokens and cost per AI for today, the last 7 days and 14 daily bars, from `usage.jsonl` in the config folder (one line per turn, no prompt text). Plan limits show only where the CLI prints them: Claude Code's `rate_limit_event` is kept in `limits.json`; every other CLI shows "not exposed by this CLI". API-key sessions come from the saved history.
+
+### `jade app`
+
+Drives the running desktop app: `jade app open <folder>`, `jade app new-chat --prompt "..." [--root F] [--backend N]`, `jade app workspace new <name>`, `jade app preview <url>`, `jade app status` (`--json` for raw output; exit 2 = app not reachable). The app listens on 127.0.0.1 only and writes `<config>/app-channel.json` with a random per-run token (mode 0600 on POSIX; on Windows the file sits in your profile folder). Requests need the token, a `127.0.0.1:<port>` Host and no `Origin`; ten bad tokens lock it for 30 seconds. Each action passes the same validators as the buttons (the folder must exist, previews are local addresses only).
 ## Limits
 
 - Gemini CLI is detected only. Estimated costs only; prices are yours to maintain. No web tools, no MCP client, no deploys. Windows cannot enforce 0600 on the key file.

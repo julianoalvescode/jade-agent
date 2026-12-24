@@ -14,7 +14,7 @@
 
   const REPO = 'https://github.com/julianoalvescode/jade-agent';
   const PAGES = ['chat', 'memory', 'skills', 'board', 'settings', 'connections'];
-  const NICE = { claude: 'Claude Code', codex: 'Codex', kiro: 'Kiro', api: 'API key', auto: 'Ask me every time' };
+  const NICE = { claude: 'Claude Code', codex: 'Codex', kiro: 'Kiro', api: 'API key', auto: 'Ask me every time', gemini: 'Gemini CLI', opencode: 'OpenCode', copilot: 'Copilot CLI', aider: 'Aider', goose: 'Goose', amp: 'Amp', qwen: 'Qwen Code', grok: 'Grok Build', custom: 'Custom CLI' };
   const DEFAULT_PREFS = { fontSize: 'm', density: 'comfortable', reduceMotion: false, rememberChoice: false, defaultAccess: 'read', agentsMode: 'single', agentsMax: 3 };
 
   let prefs = { ...DEFAULT_PREFS };
@@ -458,7 +458,7 @@
   function tabGeneral(p) {
     const sel = el('select', 'field');
     sel.setAttribute('aria-label', 'Default AI');
-    ['auto', 'claude', 'codex', 'kiro', 'api'].forEach((n) => { const o = el('option', '', NICE[n]); o.value = n; sel.appendChild(o); });
+    ['auto', 'claude', 'codex', 'kiro', 'gemini', 'opencode', 'copilot', 'aider', 'goose', 'amp', 'qwen', 'grok', 'custom', 'api'].forEach((n) => { const o = el('option', '', NICE[n]); o.value = n; sel.appendChild(o); });
     sel.value = appState().saved || 'auto';
     sel.addEventListener('change', () => call('rememberBackend', { backend: sel.value }).then(() => toast('Default AI saved.')).catch((e) => { toast(e.message); sel.value = appState().saved || 'auto'; }));
     p.appendChild(row('Default AI', 'The AI Jade picks for a new chat. \u201cAsk me every time\u201d shows the picker instead.', sel));
@@ -471,6 +471,7 @@
       seg('Maximum parallel agents', [['2', '2'], ['3', '3'], ['4', '4']], String(prefs.agentsMax), (v) => savePrefs({ agentsMax: Number(v) }))));
     p.appendChild(row('Language', 'The interface is in English.', el('p', 'set-static', 'English')));
     if (J.learn) J.learn.settingsRows().forEach((r) => p.appendChild(r)); // learning loop settings (features/learn.js)
+    if (J.projects && J.projects.settingRows) J.projects.settingRows().forEach((r) => p.appendChild(r)); // Projects rail: side, density (features/projects.js)
   }
 
   function tabAppearance(p) {

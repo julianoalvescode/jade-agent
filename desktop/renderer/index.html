@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; frame-src jade-editor://app jade-artifact://a; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Jade</title>
   <link rel="stylesheet" href="assets/fonts.css">
@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="features/shell.css">
   <link rel="stylesheet" href="features/panel.css">
   <link rel="stylesheet" href="features/pages.css">
+  <link rel="stylesheet" href="features/editor.css">
   <link rel="stylesheet" href="features/thinking.css">
   <link rel="stylesheet" href="features/agents.css">
   <link rel="stylesheet" href="features/review.css">
@@ -20,11 +21,19 @@
   <link rel="stylesheet" href="features/auto.css">
   <link rel="stylesheet" href="features/mcp.css">
   <link rel="stylesheet" href="features/gateway.css">
+<link rel="stylesheet" href="features/remote.css">
 <link rel="stylesheet" href="features/models.css">
+  <link rel="stylesheet" href="features/studio.css">
+  <link rel="stylesheet" href="features/devices.css">
   <link rel="stylesheet" href="features/reports.css">
   <link rel="stylesheet" href="features/recall.css">
+<link rel="stylesheet" href="features/anyagent.css">
   <link rel="stylesheet" href="features/learn.css">
+  <link rel="stylesheet" href="features/split.css">
+  <link rel="stylesheet" href="features/workspaces.css">
 <link rel="stylesheet" href="features/runtime.css">
+  <link rel="stylesheet" href="features/polish.css">
+<link rel="stylesheet" href="features/claude.css">
 </head>
 <body>
   <a class="skip" href="#composer-input">Skip to the message box</a>
@@ -46,13 +55,22 @@
         <button class="side-link" data-page="chat" type="button" aria-current="page" title="Chat" aria-label="Chat"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Chat</span></button>
         <button class="side-link" data-page="memory" type="button" title="Memory" aria-label="Memory"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Memory</span></button>
         <button class="side-link" data-page="skills" type="button" title="Skills" aria-label="Skills"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Skills</span></button>
+        <button class="side-link" data-page="code" type="button" title="Code" aria-label="Code"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Code</span></button>
         <button class="side-link" data-page="board" type="button" title="Board" aria-label="Board"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Board</span></button>
         <button class="side-link" data-page="connections" type="button" title="Connections" aria-label="Connections"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Connections</span></button>
         <button class="side-link" data-page="mcp" type="button" title="MCP servers" aria-label="MCP servers"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">MCP</span></button>
         <button class="side-link" data-page="schedules" type="button" title="Schedules" aria-label="Schedules"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Schedules</span></button>
         <button class="side-link" data-page="gateway" type="button" title="Gateway" aria-label="Gateway"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Gateway</span></button>
-        <button class="side-link" data-page="reports" type="button" title="Reports" aria-label="Reports"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Reports</span></button>
+        <button class="side-link" data-page="remote" type="button" title="Remote hosts and phone" aria-label="Remote hosts and phone"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Remote</span></button>
+<button class="side-link" data-page="bots" type="button" title="Bots" aria-label="Bots"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Bots</span></button>
+<button class="side-link" data-page="reports" type="button" title="Reports" aria-label="Reports"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Reports</span></button>
+        <button class="side-link" data-page="workspaces" type="button" title="Workspaces" aria-label="Workspaces"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Workspaces</span></button>
         <button class="side-link" data-page="recall" type="button" title="Search sessions" aria-label="Search sessions"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Search</span></button>
+        <button class="side-link" data-page="usage" type="button" title="Usage and accounts" aria-label="Usage and accounts"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Usage</span></button>
+        <button class="side-link" data-page="studio" type="button" title="Studio" aria-label="Studio"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Studio</span></button>
+          <button class="side-link" data-page="devices" type="button" title="Devices" aria-label="Devices"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Devices</span></button>
+          <button class="side-link" data-page="sessions" type="button" title="Sessions" aria-label="Sessions"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Sessions</span></button>
+          <button class="side-link" data-page="shortcuts" type="button" title="Shortcuts" aria-label="Shortcuts"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Shortcuts</span></button>
         <button class="side-link" id="open-settings" data-page="settings" type="button" title="Settings" aria-label="Settings"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Settings</span></button>
       </nav>
     </aside>
@@ -108,7 +126,7 @@
       <form class="composer" id="composer" autocomplete="off">
         <div class="attachments" id="attachments" aria-label="Attached file paths"></div>
         <label class="sr-only" for="composer-input">Message</label>
-        <textarea id="composer-input" rows="1" placeholder="Ask Jade&#x2026; (Enter to send, Shift+Enter for a new line)" maxlength="200000"></textarea>
+        <textarea id="composer-input" rows="1" placeholder="Message Jade&#x2026;" title="Enter to send, Shift+Enter for a new line" maxlength="200000"></textarea>
         <div class="composer-row">
           <button class="icon-btn" id="attach" type="button" title="Attach file paths (only the path is sent)"><span aria-hidden="true">&#x1f4ce;</span><span class="sr-only">Attach file paths</span></button>
           <label class="team-toggle"><input type="checkbox" id="team-only"> Critique only</label>
@@ -174,6 +192,8 @@
   <script src="features/shell.js"></script>
   <script src="features/panel.js"></script>
   <script src="features/pages.js"></script>
+  <script src="editor/core.js"></script>
+  <script src="features/editor.js"></script>
   <script src="features/thinking.js"></script>
   <script src="features/agents.js"></script>
   <script src="features/review.js"></script>
@@ -183,11 +203,40 @@
   <script src="features/auto.js"></script>
   <script src="features/mcp.js"></script>
   <script src="features/gateway.js"></script>
+<script src="features/remote.js"></script>
+<script src="features/bots.js"></script>
 <script src="features/models.js"></script>
   <script src="report-core.js"></script>
   <script src="features/reports.js"></script>
   <script src="features/recall.js"></script>
+<script src="features/anyagent.js"></script>
   <script src="features/learn.js"></script>
 <script src="features/runtime.js"></script>
+  <script src="features/layout-core.js"></script>
+  <script src="features/split.js"></script>
+  <script src="features/workspaces.js"></script>
+  <script src="features/jump.js"></script>
+  <script src="features/workspaces-drop.js"></script>
+  <script src="features/projects-core.js"></script>
+  <script src="features/projects.js"></script>
+  <script src="studio-core.js"></script>
+  <script src="features/studio.js"></script>
+  <script src="features/studio-view.js"></script>
+  <script src="features/studio-page.js"></script>
+  <script src="devices-core.js"></script>
+  <script src="features/devices.js"></script>
+  <script src="features/branches-core.js"></script>
+  <script src="features/branches.js"></script>
+  <script src="features/artifacts-core.js"></script>
+  <script src="features/artifacts.js"></script>
+  <script src="features/knowledge.js"></script>
+  <script src="features/sessions-core.js"></script>
+  <script src="features/sessions-page.js"></script>
+  <script src="features/shortcuts-core.js"></script>
+  <script src="features/shortcuts.js"></script>
+  <script src="features/capture-core.js"></script>
+  <script src="features/capture.js"></script>
+  <script src="features/quick.js"></script>
+  <script src="features/sidenav.js"></script>
 </body>
 </html>

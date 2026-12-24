@@ -63,11 +63,11 @@ class PanelAndDefaultTests(Base):
         self.assertIn("*[2]", out)  # default marker
         self.assertTrue(all(len(ln) <= 100 for ln in out.splitlines()))
 
-    def test_gemini_detected_and_api_online_rows(self):
+    def test_gemini_installed_and_api_online_rows(self):
         backends.render_panel(self.con, infos(gemini=True, api=True))
         out = self.out.getvalue()
-        self.assertIn("DETECTED", out)
-        self.assertIn("not supported yet", out)
+        self.assertIn("UNKNOWN", out)  # installed, login not readable: usable, the first run reports the real state
+        self.assertNotIn("not supported yet", out)
         self.assertNotIn("sk-", out)
 
     def test_default_rules(self):
@@ -79,7 +79,7 @@ class PanelAndDefaultTests(Base):
         self.assertEqual(d(infos(codex=(True, False), kiro=(False, None)), None), None)  # nothing online
         self.assertEqual(d(infos(codex=(False, None), kiro=(False, None), api=True), None), "api")  # api is last
         self.assertEqual(d(infos(codex=(True, None), kiro=(False, None)), None), "codex")  # unreadable status still usable
-        self.assertEqual(d(infos(), "gemini"), "codex")  # gemini is never a default
+        self.assertEqual(d(infos(), "gemini"), "codex")  # gemini is not installed here: the saved pick is skipped
 
     def test_summary_line(self):
         line = backends.summary_line(infos())
@@ -121,7 +121,7 @@ class PickTests(Base):
         out = self.out.getvalue()
         self.assertIn("not installed", out)
         self.assertIn("Install it, then log in with: kiro-cli login", out)
-        self.assertIn("detected only", out)
+        self.assertIn("Gemini Cli is not installed", out)
         self.assertIn(backends.API_HINT, out)
         self.assertEqual(res[0], "codex")
 
@@ -252,7 +252,7 @@ class DetectTests(Base):
         t = time.time()
         got = backends.detect(self.cfg, self.root)
         elapsed = time.time() - t
-        self.assertEqual([i.name for i in got], ["claude", "codex", "kiro", "gemini", "api"])
+        self.assertEqual([i.name for i in got], backends.SLOTS)
         self.assertLess(elapsed, 3.5)  # serial would be about 6 s
 
     def test_slow_cli_times_out_to_unknown_not_offline(self):
@@ -329,7 +329,7 @@ class DocsTests(unittest.TestCase):
         for word in ("claude-code", "codex", "cursor", "github-copilot", "windsurf", "gemini-cli", "cline", "universal", "--replace",
                      ".jade/backups", "otherRepositories", "boards", "docs", "pipelines", "observability", "openspec init", "claude mcp add"):
             self.assertIn(word, inst, word)
-        for word in ("Which path is for me?", "docs/install.md", "docs/cli.md", "2.5.0", "julianoalvescode.github.io/jade-agent", "cli-picker.png"):
+        for word in ("Which path is for me?", "docs/install.md", "docs/cli.md", "2.6.0", "julianoalvescode.github.io/jade-agent", "cli-picker.png"):
             self.assertIn(word, readme, word)
 
     def test_every_documented_installer_target_exists(self):

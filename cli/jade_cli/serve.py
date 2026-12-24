@@ -14,6 +14,8 @@ Requests (one JSON object per line, `id` is echoed in the `reply`):
   compare {text, targets}   set_auto_review {enabled}   (serve_auto.py)   start_session also takes tags: ["scheduled" | "telegram"]
   recall_search {query, limit?, project?, backend?, since?, until?}   recall_summary {session_id | hits, query?}   recall_rebuild   set_recall {enabled}   (serve_recall.py)
   runtime_test {runtime}   export_sessions {format, from, to, ids, path}   (serve_runtime.py)   start_session also takes runtime: {kind, image, host, path}
+  editor_search {query, regex, case, word, include, limit}   editor_head {file}   (serve_editor.py)
+  agents_info   usage {days?, weeks?}   account_save/account_remove/account_default   set_account {account}   custom_cli_save/clear/test   (serve_agents.py)
   mcp_catalog   mcp_test {server}   (serve_mcp.py)   start_session also takes mcp_servers: [{id, transport, command, args, url, env, headers, enabled, write}]
 Events: reply, uplinks, session, phase, text_delta, tool_call, diff, approval_request, usage, critique, verdict,
         status, error, doctor, history, done, agents_plan, agent_start, agent_text, agent_tool, agent_done, agents_done
@@ -54,6 +56,12 @@ from .serve_services import ServicesMixin
 from .serve_recall import RecallMixin
 from .serve_learn import LearnMixin
 from .serve_runtime import RuntimeMixin, parse_runtime
+from .serve_editor import EditorMixin
+from .serve_remote import RemoteMixin
+from .serve_bots import BotsMixin
+from .serve_workspaces import WorkspacesMixin
+from .serve_agents import AgentsMixin
+from .serve_claude import ClaudeMixin, clean_context
 from .ui import PHASES
 
 ACCESS = ("read", "edit", "yolo")
@@ -124,7 +132,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin, RuntimeMixin):
+class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin, RuntimeMixin, EditorMixin, WorkspacesMixin, AgentsMixin, RemoteMixin, BotsMixin, ClaudeMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider
@@ -242,7 +250,8 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
             word, _color, note = backmod.status_of(i)
             rows.append({"slot": n, "name": i.name, "label": i.label, "installed": i.installed, "version": backmod._ver(i.version) if i.installed and i.name != "api" else "",
                          "logged_in": i.logged_in, "status": word, "note": note, "login_cmd": i.login_cmd if i.name != "api" else backmod.API_HINT,
-                         "usable": i.usable and i.name != "gemini", "spends": backmod.KIND.get(i.name, "")})
+                         "usable": i.usable, "spends": backmod.KIND.get(i.name, ""), "modes": backmod.mode_notes(i.name),
+                         "accounts": sorted(backmod.accounts_of(cfg, i.name)) if i.name in backmod.BACKENDS else []})
         self.emit({"event": "uplinks", "uplinks": rows, "default": backmod.default_pick(infos, saved), "saved": saved})
         self.reply(rid)
 
@@ -277,7 +286,7 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
                     continue
                 out.append({"id": p.stem, "title": d.get("title", ""), "status": d.get("status", ""), "project": d.get("project", ""),
                             "cost": d.get("cost_estimate_usd", 0), "time": d.get("time", ""), "pinned": p.stem in pins,
-                            "tags": d.get("tags", []), "live": p.stem == live})
+                            "tags": d.get("tags", []), "live": p.stem == live, "root": d.get("root", "")})
             self.emit({"event": "history", "sessions": out})
         self.reply(rid)
 
@@ -311,14 +320,14 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
                 backend = resume["backend"]
         self.close_session("replaced")
         args = SimpleNamespace(root=str(root), backend=backend, model=req.get("model") or None, auto=access == "edit", yolo=access == "yolo",
-                               no_picker=True, title=req.get("title") or None, max_tokens=int(req.get("max_tokens") or 0),
+                               no_picker=True, title=req.get("title") or None, account=self.parse_account(req, backend), max_tokens=int(req.get("max_tokens") or 0),
                                max_cost=float(req.get("max_cost") or 0.0), provider=req.get("provider") or None, base_url=req.get("base_url") or None)
         rt = Runtime(args, self.console, self.ask, self.provider)
         rt.keys, rt.routes = keys, routes
         if not rt.ensure_provider():
             raise ValueError("no usable backend (see the status events)")
         if access == "yolo" and not rt.bridge:
-            raise ValueError("yolo is only for claude, codex and kiro backends")
+            raise ValueError("yolo is only for the bridge CLIs (not the API key backend)")
         rt.agents_mode, rt.agents_max = amode, amax
         if runtime is not None:
             rt.cfg["runtime"] = runtime
@@ -327,8 +336,10 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
             raise ValueError("tags may only contain scheduled or telegram")
         rt.tags = list(dict.fromkeys(tags))
         rt.recall = self.recall_on
+        rt.project_context = clean_context(req.get('project_context'))  # the project's instructions and knowledge files, from the app
         self.rt = rt
         rt.history_id = req["resume"] if resume else flows.new_session_id()  # a continued session keeps writing its own file
+        rt.sess.history_id = rt.history_id
         brief = rt.start_memory(req.get("title") or f"{root.name} session") if req.get("memory", True) else ""
         rt.build_agent(brief)
         if resume:
@@ -382,6 +393,8 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
         rt.sess.readonly = team
         self.steer_text = ""
         self.record_checkpoint(rt, text)
+        self.branch_mark(rt)  # serve_claude.py: where this message starts (so it can be edited into a branch) and the session inbox
+        prefix = getattr(self, 'pending_inbox', '') + prefix
 
         def work():
             final = {"event": "done", "status": "error", "text": "", "detail": ""}
@@ -468,7 +481,7 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
         if self._busy():
             raise ValueError("a task is running")
         if access == "yolo" and not rt.bridge:
-            raise ValueError("yolo is only for claude, codex and kiro backends")
+            raise ValueError("yolo is only for the bridge CLIs (not the API key backend)")
         rt.yolo = access == "yolo"
         rt.sess.auto = access == "edit"
         if rt.bridge:
@@ -481,8 +494,8 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
 
         rt = self._need_session()
         name = req.get("backend")
-        if name not in backmod.SLOTS or name == "gemini":
-            raise ValueError("backend must be claude, codex, kiro or api")
+        if name not in backmod.SLOTS:
+            raise ValueError("backend must be one of " + ", ".join(backmod.SLOTS))
         if self._busy():
             raise ValueError("a task is running")
         old = (rt.backend_name, rt.bridge, rt.agent)
@@ -505,8 +518,8 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
 
     def do_remember_backend(self, rid, req):
         name = req.get("backend")
-        if name not in (*backmod.SLOTS, "auto") or name == "gemini":
-            raise ValueError("backend must be claude, codex, kiro, api or auto")
+        if name not in (*backmod.SLOTS, "auto"):
+            raise ValueError("backend must be one of " + ", ".join(backmod.SLOTS) + " or auto")
         cfgmod.set_value("backend", name)
         self.reply(rid)
 

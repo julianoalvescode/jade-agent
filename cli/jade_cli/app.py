@@ -27,6 +27,12 @@ from .providers import PROVIDERS, ProviderError, make_provider
 from .safety import redact
 from .ui import PHASES, Console
 
+
+def knowledge_block(rt) -> str:
+    """The project's instructions and knowledge files (sent by the desktop app), as one block for the system prompt."""
+    text = getattr(rt, "project_context", "") or ""
+    return f"\n\n<project_knowledge>\n{redact(text)}\n</project_knowledge>" if text else ""
+
 SLASH_HELP = [
     ("/help", "this list"), ("/model [provider/id|list|test]", "show, list or switch the model (no restart)"), ("/phase [0-7]", "show or set the lifecycle phase"),
     ("/team <task>", "critique only, no edits"), ("/gate", "quality gate matrix of this session"), ("/memory [cmd]", "memory brief|search|list|stats"),
@@ -45,7 +51,7 @@ def _common() -> argparse.ArgumentParser:
     p.add_argument("--max-tokens", dest="max_tokens", type=int, default=s, help="stop after this many tokens (in+out)")
     p.add_argument("--max-cost", dest="max_cost", type=float, default=s, help="stop at this estimated USD cost")
     p.add_argument("--auto", action="store_true", default=s, help="auto-approve file edits (commands and external actions still ask)")
-    p.add_argument("--backend", choices=backmod.CHOICES, default=s, help="claude|codex|kiro use your existing login (no API key); api uses an API key")
+    p.add_argument("--backend", choices=backmod.CHOICES, default=s, help="claude|codex|kiro|gemini|opencode|copilot|aider|goose|amp|qwen|grok|custom use the CLI's own login or key; api uses an API key")
     p.add_argument("--no-picker", dest="no_picker", action="store_true", default=s, help="do not ask which AI to use at startup")
     p.add_argument("--title", default=s, help="title for the memory handoff and history (default: the first task line)")
     p.add_argument("--yolo", action="store_true", default=s, help="bridge backends: run tools WITHOUT approval or sandbox (dangerous)")
@@ -92,6 +98,9 @@ def build_parser() -> argparse.ArgumentParser:
     from .gateway_cmd import add_parser as add_gateway
 
     add_gateway(sub, com)
+    from .app_cmd import add_parser as add_app
+
+    add_app(sub, com)
     from .export_cmd import add_parser as add_export
     from .script_cmd import add_parser as add_script
 
@@ -164,6 +173,7 @@ class Runtime:
         self.last_status = "done"
         self.last_text = ""
         self.agents_mode, self.agents_max = "single", agentmod.DEFAULT_MAX
+        self.account = (getattr(args, "account", None) or None)  # a named login of the chosen CLI (backends.<name>.accounts)
         self.history_id = None  # set by the desktop engine: the history file this live session keeps rewriting
 
     def attach_runtime(self, bridge: bool) -> None:
@@ -242,13 +252,10 @@ class Runtime:
         if name == "api":
             self.backend_name, self.bridge = "api", None
             return True
-        if name == "gemini":
-            self.console.status("err", "gemini bridge is not supported yet (headless flags not verified). Use claude, codex, kiro or api.")
-            return False
         if name not in backmod.BACKENDS:
             self.console.status("err", f"unknown backend '{name}'")
             return False
-        b = backmod.make(name, self.cfg, self.root, "yolo" if self.yolo else ("edit" if self.sess.auto else "read"))
+        b = backmod.make(name, self.cfg, self.root, "yolo" if self.yolo else ("edit" if self.sess.auto else "read"), getattr(self, "account", None))
         if not b.locate():
             self.console.status("err", f"{b.label} is not installed (or not found). Install it, or set backends.{name}.path, or use --backend api.")
             return False
@@ -300,11 +307,11 @@ class Runtime:
         self.brief = brief
         self.attach_runtime(bridge=bool(self.bridge))
         if self.bridge:
-            self.agent = BridgeSession(self.bridge, self.sess, compact_system(self.root, brief), self.budget, hud=None, yolo=self.yolo)
+            self.agent = BridgeSession(self.bridge, self.sess, compact_system(self.root, brief, extra=knowledge_block(self)), self.budget, hud=None, yolo=self.yolo)
             agentmod.apply_mode(self)
             return
         where = f"\n{self.sess.runtime.describe()}" if self.sess.runtime else ""
-        dyn = f"## Session\nProject: {self.root.name}\nBranch: {git_branch(self.root)}{where}\n\n<active_memory>\n{redact(brief)[:3500]}\n</active_memory>"
+        dyn = f"## Session\nProject: {self.root.name}\nBranch: {git_branch(self.root)}{where}\n\n<active_memory>\n{redact(brief)[:3500]}\n</active_memory>{knowledge_block(self)}"
         system = skills_mod.build_system(self.root, dyn)
         self.agent = Agent(self.provider, self.sess, system, self.budget, int(self.cfg.get("max_iterations", 25)), hud=self.show_hud)
         agentmod.apply_mode(self)
@@ -688,6 +695,10 @@ def main(argv=None, provider=None, input_fn=None, out=None) -> int:
         from .serve import main as serve_main
 
         return serve_main(args)
+    if args.cmd == "app":
+        from .app_cmd import cmd_app
+
+        return cmd_app(args)
     if args.cmd == "gateway":
         from .gateway_cmd import cmd_gateway
 

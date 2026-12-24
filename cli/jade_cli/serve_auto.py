@@ -186,7 +186,7 @@ def review_call(rt, prompt: str) -> str:
     if helper is not None:
         return helper.stream([{"text": REVIEW_SYSTEM, "cache": False}], [{"role": "user", "content": prompt}], []).text
     if rt.bridge:
-        b = backmod.make(rt.backend_name, rt.cfg, rt.root, "read")
+        b = backmod.make(rt.backend_name, rt.cfg, rt.root, "read", getattr(rt, "account", None))
         b.model, b.timeout = rt.bridge.model, 90
         res = b.run(prompt, REVIEW_SYSTEM, "", _Quiet())
         if res.status != "done":

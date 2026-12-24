@@ -12,7 +12,7 @@
   'use strict';
 
   const DEBOUNCE_MS = 300;
-  const BACKENDS = [['', 'Any AI'], ['claude', 'Claude Code'], ['codex', 'Codex'], ['kiro', 'Kiro'], ['api', 'API key']];
+  const BACKENDS = [['', 'Any AI'], ['claude', 'Claude Code'], ['codex', 'Codex'], ['kiro', 'Kiro'], ['gemini', 'Gemini CLI'], ['opencode', 'OpenCode'], ['copilot', 'Copilot CLI'], ['aider', 'Aider'], ['goose', 'Goose'], ['amp', 'Amp'], ['qwen', 'Qwen Code'], ['grok', 'Grok Build'], ['custom', 'Custom CLI'], ['api', 'API key']];
 
   /** [{text, mark}] pieces of a snippet, from the [start, end] ranges the engine sends. Out-of-range or overlapping ranges are ignored. */
   function segments(text, marks) {

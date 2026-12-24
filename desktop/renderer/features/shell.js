@@ -423,7 +423,7 @@
       { label: 'New chat', group: 'Chat', hint: '', icon: 'chat', run: () => a.newChat() },
       { label: 'Choose the AI\u2026', group: 'AI', run: () => a.chooseAI() },
     ];
-    [['claude', 'Claude Code'], ['codex', 'Codex'], ['kiro', 'Kiro'], ['api', 'API key']].forEach(([name, nice]) => {
+    [['claude', 'Claude Code'], ['codex', 'Codex'], ['kiro', 'Kiro'], ['gemini', 'Gemini CLI'], ['opencode', 'OpenCode'], ['copilot', 'Copilot CLI'], ['aider', 'Aider'], ['goose', 'Goose'], ['amp', 'Amp'], ['qwen', 'Qwen Code'], ['grok', 'Grok Build'], ['custom', 'Custom CLI'], ['api', 'API key']].forEach(([name, nice]) => {
       list.push({ label: 'Use ' + nice, group: 'AI', hint: s.backend === name ? 'current' : '', run: () => a.useBackend(name) });
     });
     [['read', 'plan (read only)'], ['edit', 'auto (edits files)'], ['yolo', 'yolo (no approvals)']].forEach(([mode, nice]) => {
@@ -433,9 +433,10 @@
       list.push({ label: 'Agents: ' + mode, group: 'Agents', hint: hooks.agents && hooks.agents.mode() === mode ? 'current' : '', run: () => a.setAgents(mode) });
     });
     list.push({ label: 'Open Settings', group: 'App', hint: '', icon: 'settings', run: () => a.openSettings() });
-    [['memory', 'Memory'], ['skills', 'Skills'], ['board', 'Board'], ['connections', 'Connections'], ['mcp', 'MCP servers'], ['schedules', 'Schedules'], ['gateway', 'Gateway'], ['reports', 'Reports'], ['recall', 'Search sessions'], ['chat', 'Chat']].forEach(([page, nice]) => {
+    [['memory', 'Memory'], ['skills', 'Skills'], ['board', 'Board'], ['connections', 'Connections'], ['mcp', 'MCP servers'], ['schedules', 'Schedules'], ['gateway', 'Gateway'], ['reports', 'Reports'], ['recall', 'Search sessions'], ['usage', 'Usage and accounts'], ['devices', 'Devices'], ['remote', 'Remote hosts and phone'], ['bots', 'Bots'], ['chat', 'Chat']].forEach(([page, nice]) => {
       list.push({ label: 'Open ' + nice, group: 'App', hint: '', icon: page, run: () => { if (hooks.openPage) hooks.openPage(page); } });
     });
+    if (hooks.editor && hooks.editor.paletteActions) hooks.editor.paletteActions().forEach((a) => list.push(a));
     if (hooks.control) {
       list.push({ label: 'Rewind\u2026', group: 'Chat', hint: 'Esc Esc', run: () => hooks.control.openRewind() });
       list.push({ label: 'Side question', group: 'Chat', hint: 'Ctrl+Shift+Enter', run: () => hooks.control.openSide() });
@@ -444,6 +445,7 @@
       list.push({ label: 'Compare on\u2026 (run the message on 2 or 3 AIs)', group: 'Chat', hint: '', run: () => hooks.auto.openCompare() });
       list.push({ label: 'Auto-review safe steps: ' + (hooks.auto.autoReview() ? 'turn off' : 'turn on'), group: 'Mode', hint: hooks.auto.autoReview() ? 'on' : 'off', run: () => hooks.auto.setAutoReview(!hooks.auto.autoReview()) });
     }
+    (hooks.paletteSources || []).forEach((src) => { try { list.push(...src()); } catch (e) { /* one source must not break the palette */ } });
     list.push({ label: 'Toggle sidebar', group: 'View', hint: MOD + '+B', run: toggleSidebar });
     list.push({ label: 'Toggle right panel', group: 'View', hint: '', run: () => hooks.emit('panel:toggle') });
     list.push({ label: 'Show notifications', group: 'View', hint: '', run: () => openPop() });
@@ -513,7 +515,7 @@
     body.appendChild(el('p', 'label', 'Keyboard'));
     body.appendChild(el('h2', 'modal-title', 'Shortcuts'));
     const dl = el('dl', 'sx-keys');
-    [[MOD + '+K', 'Command palette'], [MOD + '+B', 'Show or hide the sidebar'], [MOD + '+/', 'This help'], [MOD + '+Shift+F', 'Search every saved session'], ['Enter', 'Send the message'], ['Shift+Enter', 'New line in the message'],
+    [[MOD + '+K', 'Command palette'], [MOD + '+B', 'Show or hide the sidebar'], [MOD + '+/', 'This help'], [MOD + '+Shift+F', 'Search every saved session'], [MOD + '+E', 'Jump to a workspace, session, pane, page or file'], [MOD + '+\\', 'Split the focused pane (add Shift to split below)'], [MOD + '+Alt+Arrows', 'Move the focus between panes'], ['Enter', 'Send the message'], ['Shift+Enter', 'New line in the message'],
       ['Alt+Shift+A', 'Switch between single and parallel agents'], ['Esc', 'Stop the running task, or close a window'], ['Esc Esc', 'Rewind to a checkpoint (empty message box)'], ['Ctrl+Shift+Enter', 'Side question'], ['F2', 'Rename the focused session'], ['Right-click', 'Session menu (rename, pin, delete)']].forEach(([k, v]) => {
       dl.appendChild(el('dt', '', k));
       dl.appendChild(el('dd', '', v));

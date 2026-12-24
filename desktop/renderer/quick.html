@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Jade quick entry</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="features/claude.css">
+<link rel="stylesheet" href="quick.css">
+</head>
+<body class="quick">
+<main class="q-box" aria-label="Quick entry">
+  <label class="sr-only" for="q-text">Message for Jade</label>
+  <textarea id="q-text" rows="3" maxlength="20000" placeholder="Ask Jade&#x2026; (Enter to send, Shift+Enter for a new line)"></textarea>
+  <div class="q-files" id="q-files" aria-label="Attached screenshots"></div>
+  <div class="q-row">
+    <button class="icon-btn" id="q-shot" type="button" title="Capture screen: pick a screen or window, crop it, attach it"><span aria-hidden="true">&#x25a3;</span><span class="sr-only">Capture screen</span></button>
+    <span class="q-target" role="radiogroup" aria-label="Send to">
+      <button class="q-chip" type="button" role="radio" aria-checked="true" data-target="current">Current chat</button>
+      <button class="q-chip" type="button" role="radio" aria-checked="false" data-target="new">New chat</button>
+    </span>
+    <span class="q-msg small" id="q-msg" role="status"></span>
+    <button class="btn btn-ghost btn-sm" id="q-close" type="button">Esc</button>
+    <button class="btn btn-primary" id="q-send" type="button">Send</button>
+  </div>
+</main>
+<script src="features/capture-core.js"></script>
+<script src="features/capture.js"></script>
+<script src="quick.js"></script>
+</body>
+</html>

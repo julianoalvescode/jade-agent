@@ -162,6 +162,7 @@ function register(ctx) {
   function emit(payload) { send('jade:term', payload); }
   handle('jade:runCommand', async (p) => {
     const { command } = v.runCommand(p);
+    if (ctx.remote && ctx.remote() && ctx.remote().active()) return ctx.remote().runCommand(command, emit); // a remote project is open: run it on the host
     if (run) throw new Error('A command is already running. Stop it first.');
     const root = readSettings().lastRoot;
     if (!root || !fs.existsSync(root) || !fs.statSync(root).isDirectory()) throw new Error('There is no project folder. Start a chat first.');
@@ -211,6 +212,8 @@ function register(ctx) {
   handle('jade:runOutput', async () => ({ text: redact(L.tailText(run ? run.buf.text() : lastOutput)), running: !!run }));
 
   return {
+    /** The preview page's webContents (Studio design mode injects its picker here), or null. */
+    webContents: () => wc(),
     /** Tour only: makes the preview paint once, so a window capture right after shows it. */
     async paint() {
       const c = wc();

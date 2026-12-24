@@ -1,17 +1,21 @@
 'use strict';
 // Jade Desktop main process. Owns the engine, every OS action and all validation. The renderer is sandboxed.
-const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, clipboard, nativeTheme, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, clipboard, nativeTheme, Notification, desktopCapturer, screen, globalShortcut } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { Engine, findPython } = require('./lib/engine');
 const v = require('./lib/validate');
+const studioLib = require('./lib/studio');
 const vl = require('./lib/learn');
 const { allowExternal, isOwnPage } = require('./lib/urlallow');
 const { redact, scrub } = require('./lib/redact');
 const verify = require('./verify');
 const { createScheduler } = require('./lib/scheduler');
 const { randomUUID } = require('node:crypto');
+const editorApi = require('./editor');
+const artifactsApi = require('./artifacts');
+editorApi.registerScheme(require('electron').protocol, [artifactsApi.SCHEME_DEF]); // before ready: the schemes the code editor frame and the artifact frames are served from
 const mcp = require('./lib/mcp');
 const mcpApply = require('./lib/mcpapply');
 const conn = require('./lib/connectors');
@@ -34,9 +38,17 @@ let engineError = null;
 let verifyPanes = null;
 let reportsApi = null;
 let gatewayApi = null;
+let remoteApi = null; // remote hosts over ssh (src/remote.js)
+let companionApi = null; // LAN phone page (src/companion.js)
+let botsApi = null; // Jade Bots (src/bots.js)
 let modelsApi = null;
 let runtimeApi = null;
+let studioApi = null;
 let scheduler = null;
+let anyAgents = null;
+let devicesApi = null;
+let knowledgeApi = null;
+let quickApi = null;
 const pickedFiles = new Set();
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -94,7 +106,7 @@ async function startEngine() {
   if (!python) { engineError = 'python-missing'; send('jade:engine', { state: 'python-missing' }); return false; }
   const home = app.getPath('home');
   engine = new Engine({ enginePath: enginePath(), python, cwd: home });
-  engine.on('event', (ev) => send('jade:event', ev));
+  engine.on('event', (ev) => { if (companionApi) companionApi.feed(ev); send('jade:event', ev); });
   engine.on('exit', ({ code, stderr }) => {
     send('jade:engine', { state: 'stopped', code, detail: redact(String(stderr || '').trim().split('\n').slice(-3).join('\n')) });
     engine = null;
@@ -112,6 +124,7 @@ async function startEngine() {
 }
 
 async function call(type, payload, timeoutMs) {
+  if (remoteApi && remoteApi.routes(type)) return scrub(await remoteApi.call(type, payload, timeoutMs)); // a remote project is the open one
   if (!engine) throw new Error('The Jade engine is not running.');
   const reply = await engine.request(type, payload, timeoutMs);
   return scrub(reply);
@@ -209,11 +222,21 @@ function handle(channel, fn) {
 }
 
 function registerIpc() {
-  verifyPanes = verify.register({ handle, getWin: () => win, send, readSettings, pickedFiles, userData: () => app.getPath('userData') });
+  verifyPanes = verify.register({ handle, getWin: () => win, send, readSettings, pickedFiles, userData: () => app.getPath('userData'), remote: () => remoteApi });
   reportsApi = require('./reports').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, shell, BrowserWindow, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-report-tour', name) : null });
   gatewayApi = require('./gateway').register({ handle, send, readSettings, writeSettings, safeStorage: require('electron').safeStorage, getPython: () => python, enginePath, home: () => app.getPath('home'), folderExists: (f) => fs.existsSync(f) && fs.statSync(f).isDirectory() });
   modelsApi = require('./models').register({ handle, call, readSettings, writeSettings });
+  remoteApi = require('./remote').register({ handle, send, readSettings, writeSettings, enginePath });
+  companionApi = require('./companion').register({ handle, send, readSettings, writeSettings, call, validate: v, rendererDir: path.join(__dirname, '..', 'renderer') });
+  botsApi = require('./bots').register({
+    handle, send, readSettings, writeSettings, call, timers: !SHOT_DIR, crypto: gatewayApi.cryptoFor(),
+    makeEngine: () => { if (!python) throw new Error('Python 3.10+ was not found.'); return new Engine({ enginePath: enginePath(), python, cwd: app.getPath('home') }); },
+    deliverTelegram: (title, text) => gatewayApi.deliverTo('telegram', title, text), folderExists: (f) => fs.existsSync(f) && fs.statSync(f).isDirectory(),
+  });
+  gatewayApi.onEvent((ev) => botsApi.onGatewayEvent(ev)); // `/task ...` from Telegram
+  editorApi.register({ handle, call, readSettings, trash: (f) => shell.trashItem(f), remote: remoteApi }); // code editor: files, search, HEAD text
   runtimeApi = require('./runtime').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-runtime-tour', name) : null });
+  studioApi = require('./studio').register({ handle, getWin: () => win, send, readSettings, writeSettings, pickedFiles, userData: () => app.getPath('userData'), dialog, preview: verifyPanes, models: modelsApi, gateway: gatewayApi });
   handle('jade:status', async () => ({
     engine: engine && engine.ready ? 'ready' : (engineError === 'python-missing' ? 'python-missing' : (engine ? 'starting' : 'stopped')),
     python: python ? python.version : null, pythonCmd: python ? [python.cmd, ...python.args].join(' ') : null, version: app.getVersion(), home: app.getPath('home'),
@@ -225,12 +248,16 @@ function registerIpc() {
   handle('jade:history', async (p) => call('history', v.history(p), 30000));
   handle('jade:startSession', async (p) => {
     const req = v.startSession(p);
+    if (remoteApi.owns(req.root)) return call('start_session', { ...req, memory: false }, 120000); // the open remote project: the engine on the host
+    remoteApi.useLocal(); // a local folder: chat requests go to the local engine again
     if (!fs.existsSync(req.root) || !fs.statSync(req.root).isDirectory()) throw new Error('That folder does not exist.');
-    writeSettings({ lastRoot: req.root });
+    if (!/[\\/]worktrees[\\/]ws[\\/]/.test(req.root)) writeSettings({ lastRoot: req.root }); // a workspace worktree may be archived: do not reopen it at launch
     const servers = await mcpServersForSession();
     if (servers.length) req.mcp_servers = servers;
     Object.assign(req, modelsApi.sessionExtras(req, p)); // provider, model, keys and routes from Settings > Models
     req.runtime = runtimeApi.forRoot(req.root); // API backend only; the bridge CLIs keep running their own tools
+    const knowledge = knowledgeApi.contextFor(req.root); // the project's instructions and knowledge files (Project settings)
+    if (knowledge) req.project_context = knowledge;
     return call('start_session', req, 120000);
   });
   handle('jade:renameSession', async (p) => call('rename_session', v.renameSession(p)));
@@ -279,7 +306,15 @@ function registerIpc() {
   handle('jade:sideAsk', async (p) => call('side_ask', v.textOnly(p), 15000));
   handle('jade:compare', async (p) => call('compare', v.compare(p), 30000));
   handle('jade:setAutoReview', async (p) => call('set_auto_review', v.autoReview(p)));
+  require('./workspaces').register({ handle, call, pickedFiles });
+  const projectsApi = require('./projects').register({ handle, call, readSettings, writeSettings, shell }); // the Projects rail: saved projects and groups // worktree workspaces and dropped files
+  knowledgeApi = require('./knowledge').register({ handle, readSettings, writeSettings, getWin: () => win, dialog, projects: projectsApi }); // Project settings: instructions and knowledge files
+  artifactsApi.register({ handle, getWin: () => win, dialog, protocol: require('electron').protocol }); // Artifacts panel: sandboxed frames and Download
+  require('./claude').register({ handle, call }); // conversation branches and the session manager
+  quickApi = require('./quickentry').register({ handle, getWin: () => win, send, readSettings, writeSettings, app, BrowserWindow, globalShortcut, desktopCapturer, screen, ipcMain, pickedFiles, tour: !!SHOT_DIR }); // quick entry, screen capture, shortcuts
   require('./recall').register({ handle, call }); // cross-session recall: search, summarize, rebuild, setting
+  devicesApi = require('./devices').register({ handle, getWin: () => win, send, readSettings, writeSettings, userData: () => app.getPath('userData'), dialog, pickedFiles, desktopCapturer, screen, globalShortcut, BrowserWindow }); // emulators, simulators, computer use
+  anyAgents = require('./anyagents').register({ handle, call, getWin: () => win, send, version: app.getVersion(), extraHandlers: devicesApi.handlers }); // usage, accounts, Custom CLI, `jade app` channel
   handle('jade:schedulesList', async () => scheduler.list());
   handle('jade:scheduleSave', async (p) => {
     const s = v.schedule(p);
@@ -503,16 +538,19 @@ function registerIpc() {
 // -- window and hardening ------------------------------------------------------
 function harden() {
   const ses = session.defaultSession;
-  ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
-  ses.setPermissionCheckHandler(() => false);
+  // the microphone (audio only, the app's own page only) is the one permission ever granted: dictation. Everything else stays denied.
+  const mainWc = (wc) => !!win && !win.isDestroyed() && wc === win.webContents;
+  ses.setPermissionRequestHandler((wc, perm, cb, details) => cb(studioLib.allowPermission(perm, details, mainWc(wc))));
+  ses.setPermissionCheckHandler((wc, perm, _origin, details) => studioLib.allowPermission(perm, details, mainWc(wc)));
   ses.webRequest.onBeforeRequest((details, cb) => {
     // only the app's own files load; everything else (http, https, ws) is cancelled
-    const ok = details.url.startsWith('file:') || details.url.startsWith('devtools:') || details.url.startsWith('data:image/');
+    const ok = details.url.startsWith('file:') || details.url.startsWith('devtools:') || details.url.startsWith('data:image/') || details.url.startsWith('jade-editor://app/') || details.url.startsWith('jade-artifact://a/');
     cb({ cancel: !ok });
   });
+  require('./studio').getPdfSession(); // the PDF preview has its own session too
   verify.getPreviewSession(); // the preview pane has its own session and its own (local-only) rules in verify.js
   app.on('web-contents-created', (_e, contents) => {
-    if (verify.isPreviewSession(contents.session)) return;
+    if (verify.isPreviewSession(contents.session) || require('./studio').isPdfSession(contents.session)) return;
     contents.setWindowOpenHandler(({ url }) => {
       const safe = allowExternal(url);
       if (safe) shell.openExternal(safe);
@@ -537,7 +575,7 @@ function createWindow() {
   win.once('ready-to-show', () => win.show());
   if (SHOT_DIR) win.webContents.on('console-message', (e) => console.log('[renderer]', e.level, e.message));
   win.loadFile(RENDERER);
-  win.on('closed', () => { if (verifyPanes) verifyPanes.destroy(); win = null; });
+  win.on('closed', () => { if (quickApi) quickApi.destroy(); if (verifyPanes) verifyPanes.destroy(); if (studioApi) studioApi.destroy(); if (devicesApi) devicesApi.destroy(); win = null; });
 }
 
 // -- evidence tour (only with --capture-dir and --tour): drives the real UI and saves screenshots -------------------
@@ -1032,21 +1070,41 @@ async function tour() {
     await require('./verify-tour').tourVerify({ panes: verifyPanes, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await tourConnect(js, until, shot);
     await require('./recall-tour').tourRecall({ js, until, shot });
+    await require('./workspaces-tour').tourWorkspaces({ call, root: TOUR_ROOT, js, until, shot, sleep });
     await require('./reports-tour').tourReports({ reports: reportsApi, js, until, shot, shotDir: SHOT_DIR });
     await tourAuto(js, until, shot, sleep);
   await tourMcp(js, until, shot, sleep);
     await require('./learn-tour').tourLearn({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./gateway-tour').tourGateway({ gateway: gatewayApi, js, until, shot });
+    await require('./remote-tour').tourRemote({ companion: companionApi, shotDir: SHOT_DIR, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./models-tour').tourModels({ js, until, shot, sleep });
     await require('./runtime-tour').tourRuntime({ js, until, shot, record: (m) => console.error('[tour] failed', m) });
+    await require('./editor-tour').tourEditor({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
+    await require('./claude-tour').tourClaude({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m), root: TOUR_ROOT, readSettings, writeSettings, quick: quickApi, shotDir: SHOT_DIR });
+    await require('./studio-tour').tourStudio({ studio: studioApi, panes: verifyPanes, root: TOUR_ROOT, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
+    await require('./devices-tour').tourDevices({ js, until, shot, record: (m) => console.error('[tour] failed', m) });
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');
     await js("document.getElementById('yolo-modal').close('cancel')");
+    await require('./anyagents-tour').tourAnyAgents({ js, until, shot });
+    await require('./polish-tour').tourShots({ js, shot, sleep, win });
   } catch (e) {
     console.error('[tour] failed', e);
   }
   if (process.argv.includes('--tour-quit')) app.quit();
+}
+
+// polish run (--tour-polish): layout audit at three window sizes plus the polish-*.png shots, without the long tour
+async function tourPolishOnly() {
+  const js = (code) => win.webContents.executeJavaScript(code, true);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (expr, ms = 120000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await js(expr)) return true; await sleep(300); } return false; };
+  const shot = async (name) => { await sleep(400); const img = await win.webContents.capturePage(); fs.mkdirSync(SHOT_DIR, { recursive: true }); fs.writeFileSync(path.join(SHOT_DIR, name + '.png'), img.toPNG()); console.log('[tour] saved', name); };
+  try {
+    await require('./polish-tour').runPolish({ js, until, shot, sleep, win, shotDir: SHOT_DIR, backend: TOUR_BACKEND, seedSessions, record: (m) => console.error('[tour] failed', m) });
+  } catch (e) { console.error('[tour] failed', e); }
+  app.quit();
 }
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
@@ -1054,18 +1112,26 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(DEV ? Menu.getApplicationMenu() : null);
   harden();
+  editorApi.serve(require('electron').protocol, path.join(__dirname, '..', 'renderer'));
   registerIpc();
   startScheduler();
   createWindow();
+  if (!SHOT_DIR || process.env.JADE_CONFIG_DIR) anyAgents.startChannel().catch((e) => console.warn('app channel not started:', e.message)); // tours without a private config folder never write the real token file
   if (SHOT_DIR && TOUR_ROOT) writeSettings({ lastRoot: TOUR_ROOT });
   const ok = await startEngine();
   if (!SHOT_DIR && gatewayApi) gatewayApi.init();
+  if (botsApi) botsApi.start();
   if (ok && SHOT_DIR && process.argv.includes('--tour')) setTimeout(tour, 1500);
+  if (ok && SHOT_DIR && process.argv.includes('--tour-polish')) setTimeout(tourPolishOnly, 1500);
 });
 
 let quitting = false;
 app.on('before-quit', async (e) => {
   if (scheduler) scheduler.stop();
+  if (botsApi) botsApi.stop();
+  if (companionApi) companionApi.stop().catch(() => {}); // the phone page goes off with the app
+  if (remoteApi) remoteApi.shutdown().catch(() => {});
+  if (anyAgents) anyAgents.stopChannel().catch(() => {}); // the token file goes first: nothing can drive a closing app
   if (quitting || (!engine && !(gatewayApi && gatewayApi.running()))) return;
   e.preventDefault();
   quitting = true;

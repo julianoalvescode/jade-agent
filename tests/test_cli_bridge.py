@@ -304,13 +304,13 @@ class AppTests(BridgeBase):
         self.assertEqual(config.load()["backend"], "kiro")
         self.assertIn("BACKEND: KIRO", out)
 
-    def test_slash_backend_switch_and_gemini_refused(self):
+    def test_slash_backend_switch_and_missing_cli_refused(self):
         os.environ["FAKE_KIND"] = "claude"
         self.write_cfg(backend="claude")
         code, out = self.run_cli("--plain", "--root", str(self.root), inputs=["/backend gemini", "/backend nope", "/cost", "/exit"])
         self.assertEqual(code, 0)
         self.assertIn("backend: claude", out)
-        self.assertIn("gemini bridge is not supported", out)
+        self.assertIn("GEMINI CLI is not installed", out)
         self.assertIn("unknown backend", out)
         self.assertIn("billed to your plan", out)
 

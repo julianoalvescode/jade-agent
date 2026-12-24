@@ -384,7 +384,7 @@
 
     hub.registerPanelTab('preview', 'Preview', (body) => pv.render(body), () => pv.hide());
     hub.registerPanelTab('terminal', 'Terminal', (body) => tm.render(body), () => tm.hide());
-    hub.verify = { openInPreview, notice };
+    hub.verify = { openInPreview, notice, preview: pv, termInput: tm.input }; // Studio (features/studio.js) adds Design mode and the mic here
   };
 
   return lib;

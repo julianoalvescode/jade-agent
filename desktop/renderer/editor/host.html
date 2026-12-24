@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- This frame is served over jade-editor:// with its own CSP (header, same as below). Monaco writes <style> elements and starts web
+       workers, so style-src allows inline styles and worker-src allows this origin and blob:. There is no eval, no network and no remote script. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Jade editor</title>
+  <link rel="stylesheet" href="../assets/fonts.css">
+  <link rel="stylesheet" href="../assets/monaco/vs/editor/editor.main.css">
+  <link rel="stylesheet" href="host.css">
+</head>
+<body>
+  <div id="empty" class="empty">Open a file from the explorer, or press Ctrl+P.</div>
+  <div id="ed" class="pane" hidden></div>
+  <div id="df" class="pane" hidden></div>
+  <script src="../assets/monaco/workers.js"></script>
+  <script src="../assets/monaco/vs/loader.js"></script>
+  <script src="core.js"></script>
+  <script src="host.js"></script>
+</body>
+</html>

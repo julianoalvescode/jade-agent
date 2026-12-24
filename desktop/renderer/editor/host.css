@@ -1,0 +1,6 @@
+html, body { margin: 0; height: 100%; background: #0e0e26; color: #f1f1fa; overflow: hidden; font-family: "Inter", system-ui, sans-serif; }
+.pane { position: absolute; inset: 0; }
+.pane[hidden] { display: none; }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; color: #8a8ab0; font-size: 13px; }
+.empty[hidden] { display: none; }
+.monaco-editor, .monaco-editor .margin, .monaco-editor-background { background-color: #0e0e26; }

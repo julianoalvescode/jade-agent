@@ -33,7 +33,7 @@ test('engine round trip with a fake Codex', { skip: !python && 'Python 3.10+ not
     const up = waitFor(engine, (e) => e.event === 'uplinks');
     await engine.request('uplinks', { root: project });
     const rows = (await up).uplinks;
-    assert.deepEqual(rows.map((r) => r.name), ['claude', 'codex', 'kiro', 'gemini', 'api']);
+    assert.deepEqual(rows.map((r) => r.name), ['claude', 'codex', 'kiro', 'gemini', 'api', 'opencode', 'copilot', 'aider', 'goose', 'amp', 'qwen', 'grok', 'custom']);
 
     await engine.request('start_session', { root: project, backend: 'codex', access: 'read', memory: false });
     const done = waitFor(engine, (e) => e.event === 'done');

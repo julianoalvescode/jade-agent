@@ -1,0 +1,47 @@
+/* Jade Desktop: Devices page. Uses the tokens from styles.css. 8-point grid. */
+
+.dv-root { display: flex; flex-direction: column; gap: 16px; }
+.dv-strip { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.dv-chip { display: flex; flex-direction: column; gap: 2px; padding: 8px 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); min-width: 160px; }
+.dv-chip-k { font: 600 12px var(--font-body); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.dv-chip-v { font: 500 14px var(--font-body); color: var(--text); }
+.dv-msg { min-height: 24px; margin: 0; }
+
+.dv-card { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.dv-card.dv-disabled { opacity: 0.6; }
+.dv-card.dv-danger { border-color: #e5232d; }
+.dv-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dv-title { margin: 0; font: 300 32px/1.1 var(--font-display); color: var(--text); }
+.dv-lead { margin: 0; font-size: 14px; color: var(--muted); }
+.dv-sub { margin: 8px 0 0; font: 600 14px var(--font-body); color: var(--text); overflow-wrap: anywhere; }
+.dv-note { margin: 0; padding: 8px 16px; border-left: 2px solid var(--link); color: var(--text); font-size: 14px; }
+.dv-badge { padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; font: 600 12px var(--font-body); color: var(--muted); }
+.dv-badge.dv-on { color: var(--text); border-color: var(--link); }
+.dv-badge.dv-live { color: #fff; background: #b3141e; border-color: #e5232d; }
+
+.dv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.dv-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.dv-name { flex: 1 1 160px; font: 500 14px var(--font-mono); overflow-wrap: anywhere; }
+.dv-meta { font: 12px var(--font-mono); color: var(--muted); }
+.dv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dv-type { display: flex; gap: 8px; }
+.dv-type .field { flex: 1 1 auto; min-width: 0; }
+
+.dv-pane { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; padding: 16px; margin-top: 8px; background: var(--bg-alt); border: 1px solid var(--line); border-radius: var(--radius); }
+.dv-phone { flex: 0 0 auto; padding: 12px; background: #05050f; border: 2px solid var(--line); border-radius: 32px; }
+.dv-screen { display: block; width: auto; height: min(560px, 60vh); max-width: 320px; object-fit: contain; border-radius: 20px; background: #000; cursor: crosshair; touch-action: none; user-select: none; }
+.dv-screen:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.dv-side { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+
+.dv-warn { padding: 16px; border: 2px solid #e5232d; border-radius: var(--radius); background: rgba(229, 35, 45, 0.12); color: var(--text); }
+.dv-warn strong { display: block; font: 600 16px var(--font-body); margin-bottom: 4px; }
+.dv-warn p { margin: 0; font-size: 14px; }
+.dv-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; font-size: 14px; }
+.dv-facts dt { color: var(--muted); }
+.dv-facts dd { margin: 0; overflow-wrap: anywhere; }
+.dv-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.dv-source { display: flex; flex-direction: column; gap: 4px; padding: 8px; text-align: left; background: var(--bg-alt); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); cursor: pointer; font: inherit; }
+.dv-source:hover, .dv-source:focus-visible { border-color: var(--link); outline: none; }
+.dv-source img { width: 100%; height: 96px; object-fit: contain; background: #000; border-radius: 4px; }
+.dv-source-name { font: 600 13px var(--font-body); overflow-wrap: anywhere; }
+.dv-iosshot { max-width: 100%; max-height: 360px; object-fit: contain; border: 1px solid var(--line); border-radius: var(--radius); background: #000; }

@@ -60,6 +60,11 @@ def save_session(sess, agent, title: str, status: str, tags: list | None = None,
     if tags:
         data["tags"] = list(tags)
     p = d / ((session_id or time.strftime("%Y%m%d-%H%M%S")) + ".json")
+    try:  # keep what other sessions and the app wrote into this file meanwhile (archived, unread messages)
+        old = json.loads(p.read_text(encoding="utf-8"))
+        data.update({k: old[k] for k in ("archived", "inbox") if k in old})
+    except (OSError, ValueError, TypeError):
+        pass
     tmp = p.with_suffix(".tmp")  # write then replace: a crash mid-save never truncates the previous copy
     tmp.write_text(redact(json.dumps(data, indent=1, default=str)), encoding="utf-8")
     tmp.replace(p)

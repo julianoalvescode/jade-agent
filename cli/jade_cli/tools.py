@@ -17,7 +17,7 @@ MAX_READ = 200_000
 MAX_OUT = 20_000
 SKIP_DIRS = {".git", "node_modules", ".jade", "__pycache__", ".venv", "venv", "dist", "build", ".next"}
 READ_ONLY_TOOLS = {"list_dir", "read_file", "search", "git_status", "git_diff", "memory", "rag_context", "ask_user",
-                   "load_skill", "read_reference", "recall_search", "set_phase", "team_critique", "team_verdict"}
+                   "load_skill", "read_reference", "recall_search", "sessions_list", "session_read", "set_phase", "team_critique", "team_verdict"}
 
 
 class ToolError(Exception):
@@ -318,10 +318,63 @@ def t_recall_search(sess, query: str, limit: int = 5, project: str = "") -> str:
 
     proj = None if project == "*" else (project or sess.root.name)
     return recall.search_text(str(query)[:300], max(1, min(int(limit), 10)), proj)
+def _session_gate(sess, what: str) -> None:
+    """Reading or changing another session always asks the user (no "always this session")."""
+    if not sess.approve("sessions", what, external=True):
+        raise ToolError("the user declined")
+
+
+def t_sessions_list(sess, limit: int = 30) -> str:
+    from . import sessions_mgr
+
+    _session_gate(sess, "list your saved Jade sessions")
+    rows = [r for r in sessions_mgr.list_sessions(getattr(sess, "history_id", None), False, max(1, min(int(limit), 100))) if r["id"] != getattr(sess, "history_id", None)]
+    return "\n".join(f"{r['id']} | {r['status']} | {r['project']}{' / ' + r['workspace'] if r['workspace'] else ''} | {r['title']}" for r in rows) or "no other sessions"
+
+
+def t_session_read(sess, session_id: str) -> str:
+    from . import sessions_mgr
+
+    _session_gate(sess, f"read the summary of session {str(session_id)[:40]}")
+    try:
+        s = sessions_mgr.summary(session_id)
+    except ValueError as e:
+        raise ToolError(str(e))
+    return f"{s['title']} ({s['status']}, {s['project']}, {s['turns']} messages)\n{s['summary']}"
+
+
+def t_session_message(sess, session_id: str, text: str) -> str:
+    from . import sessions_mgr
+
+    _session_gate(sess, f"send a message to session {str(session_id)[:40]}: {str(text)[:200]}")
+    try:
+        r = sessions_mgr.leave_message(session_id, text, "another Jade session")
+    except ValueError as e:
+        raise ToolError(str(e))
+    return f"message left in {r['id']} (read before its next turn)"
+
+
+def t_session_archive(sess, session_id: str) -> str:
+    from . import sessions_mgr
+
+    _session_gate(sess, f"archive session {str(session_id)[:40]} (hidden from the lists; the file stays)")
+    try:
+        sessions_mgr.archive(session_id, True)
+    except ValueError as e:
+        raise ToolError(str(e))
+    return "archived"
+
+
 def t_run_script(sess, path: str = "", code: str = "", timeout: int = 120) -> str:
     from . import script_rpc  # late: it imports this module
 
     return script_rpc.tool_run_script(sess, path, code, timeout)
+
+
+def t_device(sess, target: str = "", op: str = "", **kw) -> str:
+    from . import device_tool  # late: it imports ToolError from here
+
+    return device_tool.run(sess, target, op, **kw)
 
 
 def _s(props: dict, required: list | None = None) -> dict:
@@ -337,11 +390,16 @@ TOOLS = {
     "edit_file": (t_edit_file, "Replace one exact occurrence of old_string. Shows a diff and asks the user.", _s({"path": _STR, "old_string": _STR, "new_string": _STR}, ["path", "old_string", "new_string"])),
     "run_command": (t_run_command, "Run a shell command in the project root. The user sees and approves it.", _s({"command": _STR, "timeout": {"type": "integer"}}, ["command"])),
     "run_script": (t_run_script, "Run a Python script that calls Jade's tools through `from jade_cli import rpc` (rpc.read_file, write_file, run, search, memory), so a multi-step pipeline costs no extra model turns. Pass `code` or the `path` of a project file. The user must approve the script; its writes and commands still ask as usual.", _s({"path": _STR, "code": _STR, "timeout": {"type": "integer"}})),
+    "device": (t_device, "Look at and drive an Android emulator (target android: list, screenshot, tap, swipe, type, key) or, only if the user turned it on in Devices, the ONE window they picked (target computer: status, screenshot, click, type, key). Needs Jade Desktop running. Every action is approved by the user. A screenshot is saved as a PNG and the path is returned; x/y are pixels of that picture.", _s({"target": {"type": "string", "enum": ["android", "computer"]}, "op": _STR, "serial": _STR, "x": {"type": "integer"}, "y": {"type": "integer"}, "x1": {"type": "integer"}, "y1": {"type": "integer"}, "x2": {"type": "integer"}, "y2": {"type": "integer"}, "ms": {"type": "integer"}, "text": _STR, "key": _STR, "button": _STR, "double": {"type": "boolean"}}, ["target", "op"])),
     "git_status": (t_git_status, "git status --short --branch.", _s({})),
     "git_diff": (t_git_diff, "git diff (optionally staged).", _s({"staged": {"type": "boolean"}})),
     "memory": (t_memory, "jade-memory: command is brief|search|list|stats|where|status|add; args are CLI args.", _s({"command": _STR, "args": {"type": "array", "items": _STR}}, ["command"])),
     "rag_context": (t_rag_context, "Retrieve short RAG excerpts of project docs.", _s({"query": _STR}, ["query"])),
     "recall_search": (t_recall_search, "Search earlier Jade sessions (full text). Returns date, id, title and a snippet. Default project: this one; use \"*\" for all.", _s({"query": _STR, "limit": {"type": "integer"}, "project": _STR}, ["query"])),
+    "sessions_list": (t_sessions_list, "List the user's other saved Jade sessions (id, status, project, title). Asks the user first.", _s({"limit": {"type": "integer"}})),
+    "session_read": (t_session_read, "Read the summary of another saved Jade session by id. Asks the user first.", _s({"session_id": _STR}, ["session_id"])),
+    "session_message": (t_session_message, "Leave a message for another saved Jade session; it reads it before its next turn. Asks the user first.", _s({"session_id": _STR, "text": _STR}, ["session_id", "text"])),
+    "session_archive": (t_session_archive, "Archive another saved Jade session (hide it from the lists). Asks the user first.", _s({"session_id": _STR}, ["session_id"])),
     "load_skill": (t_load_skill, "Load an installed Jade skill by name.", _s({"name": _STR}, ["name"])),
     "read_reference": (t_read_reference, "Read a reference file inside a skill folder.", _s({"skill": _STR, "path": _STR}, ["skill", "path"])),
     "ask_user": (t_ask_user, "Ask the user a question and wait for the answer.", _s({"question": _STR}, ["question"])),
