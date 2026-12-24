@@ -21,6 +21,15 @@ async function tourApi({ js, until, shot, record, root }) {
   const click = (text, sel = '.api-item') => js(`(() => { const b = Array.from(document.querySelectorAll('${sel}')).find((x) => x.textContent.includes(${JSON.stringify(text)})); if (!b) return false; b.click(); return true; })()`);
   try {
     writeBackend(root, base);
+    // earlier tour steps can leave the side panel, the jump palette and a toast open: clear them so the shots show only this page
+    await js(`(() => {
+      const esc = () => ({ key: 'Escape', bubbles: true });
+      [document.activeElement, document].forEach((t) => t && t.dispatchEvent(new KeyboardEvent('keydown', esc())));
+      const p = document.getElementById('panel');
+      if (p && p.getBoundingClientRect().width > 40) document.getElementById('panel-toggle').click();
+      document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+      const t = document.getElementById('toast'); if (t) t.classList.remove('show');
+    })()`);
     await js("window.jadeApp.openPage('api')");
     if (!(await until("!!document.querySelector('.api-grid')", 8000))) { fail('the page did not draw'); return; }
     // seed: two environments (the token is a secret when the OS keychain is available) and the OpenAPI file of the tour project
@@ -43,7 +52,7 @@ async function tourApi({ js, until, shot, record, root }) {
     await js('window.jadeApp.api.load().then(() => window.jadeApp.api.paint())');
     if (!(await until("document.querySelectorAll('.api-item').length >= 3 && document.querySelectorAll('.api-group').length >= 1", 8000))) { fail('the endpoint list did not draw'); return; }
     if (!(await click('List pets'))) { fail('no List pets endpoint'); return; }
-    await js("document.querySelector('.api-filter').scrollIntoView()");
+    await js("document.querySelectorAll('dialog').forEach((d) => { if (d.open) d.close(); }); window.scrollTo(0, 0); document.scrollingElement.scrollTop = 0");
     await shot('api-endpoints');
     // a request with a JSON body
     if (!(await click('Add a pet'))) { fail('no Add a pet endpoint'); return; }
