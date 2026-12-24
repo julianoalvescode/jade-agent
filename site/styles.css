@@ -334,3 +334,9 @@ h1, h2, h3, p { margin: 0; }
   .verdicts td:last-child { grid-column: 1 / -1; padding-top: 0; }
   .verdicts tbody th { white-space: normal; }
 }
+
+.shot-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin: 48px auto 0; max-width: 1040px; }
+.shot-grid figure { margin: 0; }
+.shot-grid img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.shot-grid figcaption { margin-top: 8px; font-size: 14px; color: var(--muted); }
+@media (max-width: 900px) { .shot-grid { grid-template-columns: 1fr; } }
