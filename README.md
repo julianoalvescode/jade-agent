@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/jade-banner.png" alt="Jade 2.1: the agent that thinks like a team. A hooded silver figure with red eyes, drawn in blue halftone dots." width="100%">
+<img src="docs/assets/jade-banner.png" alt="Jade 2.1: the agent that thinks like a team. A jade gem with a J monogram, drawn in halftone dots." width="100%">
 
 # Jade
 
