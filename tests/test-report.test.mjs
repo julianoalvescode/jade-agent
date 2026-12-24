@@ -44,14 +44,14 @@ test('escapeHtml neutralizes markup from test titles and errors', () => {
 });
 
 test('parseArgs requires results and out and rejects unknown flags', () => {
-  assert.throws(() => parseArgs(['--results', 'r.json']), /Uso:/);
-  assert.throws(() => parseArgs(['--results', 'r.json', '--out', 'a.pdf', '--x', '1']), /desconhecido/);
-  assert.throws(() => parseArgs(['--results']), /ausente/);
+  assert.throws(() => parseArgs(['--results', 'r.json']), /Usage:/);
+  assert.throws(() => parseArgs(['--results', 'r.json', '--out', 'a.pdf', '--x', '1']), /Unknown argument/);
+  assert.throws(() => parseArgs(['--results']), /Missing value/);
   assert.throws(() => parseArgs(['--results', 'r', '--out', 'o', '--max-embed-mb', '-1']), />= 0/);
   const opts = parseArgs(['--results', 'r.json', '--out', 'a.pdf', '--commit', 'abc123', '--max-embed-mb', '5']);
   assert.equal(opts.commit, 'abc123');
   assert.equal(opts.maxEmbedMb, 5);
-  assert.equal(opts.title, 'Relatório de testes');
+  assert.equal(opts.title, 'Test report');
 });
 
 test('scenarioId reads the ID prefix of the test title', () => {
@@ -86,7 +86,7 @@ test('testState maps statuses to gate states with the evidence rule', () => {
     { title: 'S5 e', status: 'skipped' },
   ]));
   assert.equal(testState(ok).state, 'PASS');
-  assert.deepEqual(testState(noEvidence), { state: 'NOT RUN', note: 'Sem evidência (screenshot ou vídeo)' });
+  assert.deepEqual(testState(noEvidence), { state: 'NOT RUN', note: 'No evidence (screenshot or video)' });
   assert.equal(testState(failed).state, 'FAIL');
   assert.equal(testState(flaky).state, 'FAIL');
   assert.equal(testState(skipped).state, 'NOT RUN');
@@ -137,17 +137,17 @@ test('buildHtml is PT-BR, escapes content and inlines screenshots', () => {
   const tests = collectTests(r);
   const rows = buildRows([{ id: 'S3', scenario: 'retry', priority: 'P1', level: 'E2E' }], tests);
   const plan = planEmbeds(tests, 1e9, () => 10);
-  const html = buildHtml({ opts: { title: 'Relatório', project: 'Loja', commit: 'abc123' }, report: r, tests, rows, plan,
+  const html = buildHtml({ opts: { title: 'Report', project: 'Shop', commit: 'abc123' }, report: r, tests, rows, plan,
     now: new Date('2026-12-10T12:00:00Z') });
-  assert.match(html, /<html lang="pt-BR">/);
-  for (const label of ['Resumo', 'Matriz de cenários', 'Riscos residuais', 'Anexos', 'Passos', 'Reprovado']) {
+  assert.match(html, /<html lang="en">/);
+  for (const label of ['Summary', 'Scenario matrix', 'Residual risks', 'Attachments', 'Steps', 'Failed']) {
     assert.ok(html.includes(label), label);
   }
   assert.ok(!html.includes('<script>x</script>'));
   assert.ok(html.includes('&lt;script&gt;x&lt;/script&gt;'));
   assert.ok(html.includes('Expected &lt;b&gt;PAID&lt;/b&gt;'));
   assert.ok(html.includes(`data:image/png;base64,${PNG_B64}`));
-  assert.ok(html.includes('anexado ao PDF como <code>S3-chromium-video.webm</code>'));
+  assert.ok(html.includes('attached to the PDF as <code>S3-chromium-video.webm</code>'));
   assert.ok(html.includes('abc123'));
   assert.ok(html.includes('<h3>S3 · &lt;script&gt;'), 'ID not repeated in heading');
 });
@@ -179,7 +179,7 @@ test('embedFilesInPdf appends a valid incremental update with attachments', () =
   const original = minimalPdf();
   const data = Buffer.from([0, 1, 2, 255, 10, 13, 40, 41]);
   const out = embedFilesInPdf(original, [
-    { name: 'S3-video.webm', mime: 'video/webm', data, description: 'S3 (vídeo)' },
+    { name: 'S3-video.webm', mime: 'video/webm', data, description: 'S3 (video)' },
     { name: 'S1-trace.zip', mime: 'application/zip', data: Buffer.from('zip') },
   ]);
   assert.ok(out.subarray(0, original.length).equals(original), 'original bytes untouched');
@@ -200,7 +200,7 @@ test('embedFilesInPdf appends a valid incremental update with attachments', () =
   assert.ok(tree.indexOf('(S1-trace.zip)') < tree.indexOf('(S3-video.webm)'), 'names sorted');
   assert.ok(out.includes(Buffer.concat([Buffer.from('stream\n'), data, Buffer.from('\nendstream')])));
   assert.match(text, /\/Subtype \/video#2Fwebm/);
-  assert.ok(text.includes('/Desc (S3 \\(v?deo\\))'));
+  assert.ok(text.includes('/Desc (S3 \\(video\\))'));
 });
 
 test('embedFilesInPdf extends an existing /Names reference', () => {
@@ -245,7 +245,7 @@ test('main wires results, matrix, rendering and attachments', async () => {
     assert.equal(result.tests, 1);
     assert.equal(result.counts.PASS, 1);
     assert.equal(result.attached, 1);
-    assert.ok(rendered.includes('Matriz de cenários'));
+    assert.ok(rendered.includes('Scenario matrix'));
     assert.ok(readFileSync(path.join(dir, 'out.pdf')).includes(Buffer.from('VIDEO-BYTES')));
   } finally {
     rmSync(dir, { recursive: true, force: true });

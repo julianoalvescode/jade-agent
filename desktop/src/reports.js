@@ -25,7 +25,7 @@ function register(deps) {
   /** A hidden window that renders report.html. Not the app window: no preload, no IPC, same CSP in the page. */
   async function withReportWindow(fn) {
     const w = new BrowserWindow({
-      show: false, width: 794, height: 1123, useContentSize: true, backgroundColor: '#ffffff',
+      show: false, width: 794, height: 1123, useContentSize: true,
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, allowRunningInsecureContent: false, webviewTag: false, spellcheck: false, devTools: false, navigateOnDragDrop: false },
     });
     try {
@@ -42,8 +42,17 @@ function register(deps) {
     await w.webContents.executeJavaScript('document.fonts.ready.then(() => true)');
   }
 
-  async function makePdf(data, group_by) {
-    const job = withReportWindow(async (w) => { await paint(w, data, group_by); return w.webContents.printToPDF(rv.pdfOptions()); });
+  /** The report's colors: the light print palette (report-paper.css), or the colors of the theme shown now. */
+  async function paintPaper(w, paper) {
+    if (paper !== 'theme') return;
+    const st = require('./lib/themestate').resolveState(readSettings(), require('electron').nativeTheme.shouldUseDarkColors);
+    const t = st.themes.find((x) => x.id === st.effective);
+    const v = require('../renderer/themes-core').reportVars(require('../renderer/themes-core').themeVars(t, { accent: st.accent }));
+    await w.webContents.executeJavaScript(`window.setPaper(${rv.jsLiteral(v)})`);
+  }
+
+  async function makePdf(data, group_by, paper) {
+    const job = withReportWindow(async (w) => { await paintPaper(w, paper); await paint(w, data, group_by); return w.webContents.printToPDF(rv.pdfOptions()); });
     let timer;
     const limit = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('The PDF took too long to build.')), PDF_TIMEOUT_MS); });
     try { return await Promise.race([job, limit]); } finally { clearTimeout(timer); }
@@ -86,7 +95,7 @@ function register(deps) {
     const file = rv.savePath(chosen, req.format, forbidden(), { resolveReal: realDir });
     const data = { ...req.data, rows: core.exportOrder(req.data.rows, req.group_by) };
     if (req.format === 'pdf') {
-      fs.writeFileSync(file, await makePdf(data, req.group_by));
+      fs.writeFileSync(file, await makePdf(data, req.group_by, req.paper));
     } else {
       await call('report_export', { format: req.format, data, path: file, group_by: req.group_by, ...(req.separator ? { separator: req.separator } : {}) }, 120000);
       if (!fs.existsSync(file)) throw new Error('The engine did not write the file.');

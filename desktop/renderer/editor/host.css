@@ -1,6 +1,8 @@
-html, body { margin: 0; height: 100%; background: #0e0e26; color: #f1f1fa; overflow: hidden; font-family: "Inter", system-ui, sans-serif; }
+/* The Monaco frame has no colors of its own: the page sends the active theme (features/themes.js) and host.js sets --win, --text and --muted.
+   Canvas, CanvasText and GrayText (system colors) only show for the instant before the first theme message. */
+html, body { margin: 0; height: 100%; background: var(--win, Canvas); color: var(--text, CanvasText); overflow: hidden; font-family: "Inter", system-ui, sans-serif; }
 .pane { position: absolute; inset: 0; }
 .pane[hidden] { display: none; }
-.empty { position: absolute; inset: 0; display: grid; place-items: center; color: #8a8ab0; font-size: 13px; }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted, GrayText); font-size: 13px; }
 .empty[hidden] { display: none; }
-.monaco-editor, .monaco-editor .margin, .monaco-editor-background { background-color: #0e0e26; }
+.monaco-editor, .monaco-editor .margin, .monaco-editor-background { background-color: var(--win, Canvas); }

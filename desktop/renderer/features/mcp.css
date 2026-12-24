@@ -3,7 +3,7 @@
 .mcp-root { display: flex; flex-direction: column; gap: 16px; }
 .mcp-notes { display: flex; flex-direction: column; gap: 8px; }
 .mcp-banner { margin: 0; padding: 8px 16px; background: var(--bg-alt); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
-.mcp-banner.warn { border-color: #f2c46d; }
+.mcp-banner.warn { border-color: var(--warning); }
 .mcp-groups { display: flex; flex-direction: column; gap: 24px; }
 .mcp-group { display: flex; flex-direction: column; gap: 8px; }
 .mcp-group-title { margin: 0; font: 300 32px/1.1 var(--font-display); color: var(--text); }
@@ -27,7 +27,7 @@
 
 .mcp-test { min-height: 0; margin: 0; color: var(--text); font-size: 14px; }
 .mcp-test.ok, .mcp-test.bad { padding: 8px 16px; background: var(--bg-alt); border: 1px solid var(--line); border-radius: var(--radius); }
-.mcp-test.bad { border-color: #ff8fa3; }
+.mcp-test.bad { border-color: var(--danger); }
 .mcp-test-head { margin: 0 0 4px; font-weight: 600; }
 .mcp-test-msg { margin: 0; overflow-wrap: anywhere; }
 .mcp-tools { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; }
@@ -43,9 +43,9 @@
 .mcp-plan { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); }
 .mcp-change-head { margin: 0; font: 600 14px var(--font-body); color: var(--text); }
 .mcp-diff { margin: 0; max-height: 200px; overflow: auto; padding: 8px 16px; background: var(--field); border: 1px solid var(--line); border-radius: 4px; font: 12px/1.5 var(--font-mono); color: var(--text); white-space: pre; }
-.mcp-line.add { color: #b9f0c8; }
-.mcp-line.del { color: #ff8fa3; }
+.mcp-line.add { color: var(--diff-add); }
+.mcp-line.del { color: var(--diff-del); }
 .mcp-line.ctx { color: var(--muted); }
 .mcp-result { margin: 0; color: var(--text); overflow-wrap: anywhere; }
-.mcp-result.bad { color: #ff8fa3; }
+.mcp-result.bad { color: var(--danger); }
 @media (max-width: 720px) { .mcp-row { grid-template-columns: 1fr; } }

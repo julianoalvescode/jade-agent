@@ -6,7 +6,8 @@
   <meta name="referrer" content="no-referrer">
   <title>Jade</title>
   <link rel="stylesheet" href="assets/fonts.css">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-default.css">
+<link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="features/chat.css">
   <link rel="stylesheet" href="features/shell.css">
   <link rel="stylesheet" href="features/panel.css">
@@ -21,6 +22,7 @@
   <link rel="stylesheet" href="features/auto.css">
   <link rel="stylesheet" href="features/mcp.css">
   <link rel="stylesheet" href="features/gateway.css">
+<link rel="stylesheet" href="features/clitab.css">
 <link rel="stylesheet" href="features/remote.css">
 <link rel="stylesheet" href="features/models.css">
   <link rel="stylesheet" href="features/studio.css">
@@ -35,6 +37,8 @@
   <link rel="stylesheet" href="features/polish.css">
 <link rel="stylesheet" href="features/claude.css">
   <link rel="stylesheet" href="features/responsive.css">
+<link rel="stylesheet" href="features/usagebar.css">
+<link rel="stylesheet" href="features/themes.css">
 </head>
 <body>
   <a class="skip" href="#composer-input">Skip to the message box</a>
@@ -61,7 +65,8 @@
         <button class="side-link" data-page="connections" type="button" title="Connections" aria-label="Connections"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Connections</span></button>
         <button class="side-link" data-page="mcp" type="button" title="MCP servers" aria-label="MCP servers"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">MCP</span></button>
         <button class="side-link" data-page="schedules" type="button" title="Schedules" aria-label="Schedules"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Schedules</span></button>
-        <button class="side-link" data-page="gateway" type="button" title="Gateway" aria-label="Gateway"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Gateway</span></button>
+        <button class="side-link" data-page="cli" type="button" title="Jade CLI" aria-label="Jade CLI"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Jade CLI</span></button>
+<button class="side-link" data-page="gateway" type="button" title="Gateway" aria-label="Gateway"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Gateway</span></button>
         <button class="side-link" data-page="remote" type="button" title="Remote hosts and phone" aria-label="Remote hosts and phone"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Remote</span></button>
 <button class="side-link" data-page="bots" type="button" title="Bots" aria-label="Bots"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Bots</span></button>
 <button class="side-link" data-page="reports" type="button" title="Reports" aria-label="Reports"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Reports</span></button>
@@ -205,6 +210,9 @@
   <script src="features/auto.js"></script>
   <script src="features/mcp.js"></script>
   <script src="features/gateway.js"></script>
+<script src="ansi-core.js"></script>
+<script src="features/cli-core.js"></script>
+<script src="features/clitab.js"></script>
 <script src="features/remote.js"></script>
 <script src="features/bots.js"></script>
 <script src="features/models.js"></script>
@@ -212,6 +220,8 @@
   <script src="features/reports.js"></script>
   <script src="features/recall.js"></script>
 <script src="features/anyagent.js"></script>
+<script src="features/usagebar-core.js"></script>
+<script src="features/usagebar.js"></script>
   <script src="features/learn.js"></script>
 <script src="features/runtime.js"></script>
   <script src="features/layout-core.js"></script>
@@ -221,7 +231,11 @@
   <script src="features/workspaces-drop.js"></script>
   <script src="features/projects-core.js"></script>
   <script src="features/projects.js"></script>
-  <script src="studio-core.js"></script>
+  <script src="themes-data.js"></script>
+<script src="themes-core.js"></script>
+<script src="themes-apply.js"></script>
+<script src="studio-core.js"></script>
+<script src="features/themes.js"></script>
   <script src="features/studio.js"></script>
   <script src="features/studio-view.js"></script>
   <script src="features/studio-page.js"></script>

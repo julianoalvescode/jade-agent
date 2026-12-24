@@ -12,5 +12,5 @@
 .rt-row .rt-field { min-width: 160px; }
 .rt-status { margin: 0; min-height: 24px; color: var(--muted); }
 .rt-status.ok { color: var(--text); }
-.rt-status.err { color: #fff; border: 1px solid #fff; border-radius: var(--radius); padding: 8px 16px; }
+.rt-status.err { color: var(--strong); border: 1px solid var(--strong); border-radius: var(--radius); padding: 8px 16px; }
 .rt-status:empty { display: none; }

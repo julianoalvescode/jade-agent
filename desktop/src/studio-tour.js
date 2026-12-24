@@ -101,7 +101,7 @@ async function tourStudio({ studio, panes, root, js, until, shot, sleep, record 
     fs.writeFileSync(path.join(pd, 'plugin.json'), JSON.stringify({ name: 'hello', version: '1.0.0', description: 'Shows the release checklist and a review prompt.', panels: [{ id: 'checklist', title: 'Release checklist', file: 'checklist.html' }], commands: [{ id: 'review', title: 'Review this change', prompt: 'Review my staged changes for bugs and missing tests.' }] }));
     fs.writeFileSync(path.join(pd, 'checklist.html'), '<style>body{font:14px system-ui;margin:8px;color:#14143a}h2{color:#1f1fff;margin:0 0 8px}li{margin:4px 0}</style><h2>Before you ship</h2><ul><li>Tests pass</li><li>Changelog updated</li><li>Version bumped</li></ul><script>document.body.innerHTML="HACKED"</script>');
     await js("window.jadeApp.openPage('studio')");
-    if (!(await until("document.querySelectorAll('.st-theme').length === 3", 15000))) { record('studio: the theme cards did not draw'); return; }
+    if (!(await until("document.querySelectorAll('.st-theme').length >= 3", 15000))) { record('studio: the theme cards did not draw'); return; }
     await js("Array.from(document.querySelectorAll('.st-theme')).find((b) => /Jade Light/.test(b.textContent)).click()");
     await sleep(500);
     if (!(await js("document.documentElement.dataset.themeMode === 'light' && getComputedStyle(document.documentElement).getPropertyValue('--win').trim() === '#fafaff'"))) record('studio: the Light theme did not apply live');

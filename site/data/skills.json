@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "groups": [
+    "Team and flow",
+    "Build",
+    "Quality and safety",
+    "Run and ship"
+  ],
+  "skills": [
+    {
+      "name": "frontend-quality-gate",
+      "group": "Quality and safety",
+      "description": "Verify requirements and readiness of front-end and back-end changes with evidence from code, contract, UI, data, security, performance, tests and CI. Use for review, PR preparation, regression and completion of Jade tasks.",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/frontend-quality-gate/SKILL.md"
+    },
+    {
+      "name": "jade-agile",
+      "group": "Team and flow",
+      "description": "Act as a Scrum Master and refinement partner for tickets and delivery - check a user story for readiness (gaps, conflicting rules, Figma vs text), write questions for the Product Owner, split work into vertical slices, classify a bug's root cause (refinement gap, code defect, prototype mismatch), and write short status or standup updates. Use when the user asks if a U.S. is ready, to refine, split, estimate or triage a ticket or bug, to list impediments, or for a status, standup, sprint or retrospective note. Do NOT use to implement code (use jade-frontend or jade-backend), to design the test matrix (use jade-test-scenarios), or to read and write Jira, Confluence or GitHub records (use jade-delivery). This skill never changes ticket state, fields or hours unless the user asks.",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-agile/SKILL.md"
+    },
+    {
+      "name": "jade-architecture",
+      "group": "Build",
+      "description": "Make and review architecture decisions at tech-lead level - decide when a change needs an ADR or design review, write the ADR, review a design against quality attributes, check cross-team contracts (front end, back end, other squads) and record technical debt. Use when a change adds or replaces a service, module, datastore, queue, framework or integration, changes a module boundary or a public contract, trades one quality attribute for another, or the user asks for an ADR, RFC, design review, architecture review or tech-debt entry. Do NOT use for a local change inside one module that keeps existing patterns; use jade-backend or jade-frontend for that. Do NOT use to replace OpenSpec: proposals and design.md stay in OpenSpec.",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-architecture/SKILL.md"
+    },
+    {
+      "name": "jade-backend",
+      "group": "Build",
+      "description": "Implement and review back end (REST/GraphQL APIs, services, data, queues and jobs) with a focus on quality, scalability, security and performance. Use when the task scope includes an endpoint, controller, service, repository, migration, schema, job, queue, consumer, cache or server-to-server integration. Do NOT use just to consume an API from the front end; use jade-backend-contract for that. Do NOT use for observability depth (jade-observability), security depth (jade-security) or release/rollout (jade-devops).",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-backend/SKILL.md"
+    },
+    {
+      "name": "jade-backend-contract",
+      "group": "Build",
+      "description": "Verify the contract between front end and back end when the task involves API integration — compare the front end's endpoint, request, response and types with the back end's source of truth and report mismatches. Use when a Figma screen consumes an API, a Jira ticket involves endpoints, services/requests/responses/DTOs change, auth/authz must be checked, or the user asks for a contract check. Do NOT use for purely visual tasks (CSS, layout, responsiveness, static components).",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-backend-contract/SKILL.md"
+    },
+    {
+      "name": "jade-delivery",
+      "group": "Run and ship",
+      "description": "Drive tasks tied to Jira, Confluence, GitHub and back-end repositories. Use to gather requirements, check cross-repo contracts, prepare PRs, follow CI or update authorized records without duplication.",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-delivery/SKILL.md"
+    },
+    {
+      "name": "jade-devops",
+      "group": "Run and ship",
+      "description": "Review and propose DevOps, CI/CD and platform changes with evidence: branch and PR hygiene, conventional commits, CI pipeline design, GitHub Actions and Azure DevOps Pipelines security, infrastructure as code, Dockerfiles, Kubernetes manifests, feature flags, progressive delivery, database migration rollout, rollback plans, release notes and environment promotion (dev, UAT, prod). Use when a task touches pipeline files (.github/workflows, azure-pipelines.yml), Dockerfile, compose, Helm/Kubernetes, Terraform/Bicep, deploy scripts, release or promotion, or asks \"is this PR / release ready\" or \"what is the pipeline / deploy status\". Do NOT use for application code (use jade-backend or jade-frontend) or to run a deploy, change a pipeline, secret or infrastructure without an explicit request.",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-devops/SKILL.md"
+    },
+    {
+      "name": "jade-figma-to-code",
+      "group": "Build",
+      "description": "Coordinate implementing a Figma screen or component as production code, with selective node reading, discovery of project patterns, component reuse, visual fidelity and aggressive token economy. Use when the request involves implementing a Figma screen, converting a frame/node into React, building a page from a design, or adjusting an interface to match Figma. Do not use for tasks without a Figma reference.",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-figma-to-code/SKILL.md"
+    },
+    {
+      "name": "jade-frontend",
+      "group": "Build",
+      "description": "Implement and review React, Next.js and TypeScript front end while preserving components, contracts, security and tests. Covers React 19, App Router/RSC caching, data fetching, forms, error boundaries, i18n, Core Web Vitals (LCP, INP, CLS), bundle budgets, front-end security basics and UI test evidence. Use for code changes, UI, Figma, forms, state, performance and diagnosis in Jade's flow. Do NOT use for UX research or design-system governance (use jade-ux-ui) or for deep security review (use jade-security).",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-frontend/SKILL.md"
+    },
+    {
+      "name": "jade-memory",
+      "group": "Team and flow",
+      "description": "Keep Jade's project memory in a SQLite database at `.jade/memory/memory.db` — stable project facts, decisions, user corrections, a glossary of domain terms and tool fields, open questions, reusable flows and approved examples — so later sessions do not repeat questions or mistakes. Start every Jade invocation with `brief`, a small start pack under a character budget; write to memory when the user corrects Jade, makes a decision, or Jade confirms a durable fact. Never store secrets, tokens, PII or live remote status.",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-memory/SKILL.md"
+    },
+    {
+      "name": "jade-observability",
+      "group": "Run and ship",
+      "description": "Decide what to instrument, how to name signals, what must never be logged and how to prove it when Jade changes code (new endpoint, consumer, job, outbound call, UI flow), and review logs, metrics, traces, RUM, dashboards and alerts. Covers OpenTelemetry, structured logs, RED/USE/golden signals, cardinality, sampling, Micrometer (Spring Boot, Quarkus) and Node/browser instrumentation. Use when a change adds or alters a request path, async work, an integration, error handling, a dashboard or an alert, or when asked about logging, tracing, metrics, monitoring, Web Vitals or error tracking. Do NOT use to deploy collectors, change cloud or infrastructure, or choose a vendor; record those as dependencies. Security-event logging policy belongs to the security skill.",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-observability/SKILL.md"
+    },
+    {
+      "name": "jade-openspec",
+      "group": "Team and flow",
+      "description": "Run Jade together with OpenSpec spec-driven development on every invocation. Always loaded by jade-workflow before any other skill. Maps OpenSpec phases (/opsx:explore, /opsx:propose, /opsx:apply, /opsx:verify, /opsx:sync, /opsx:archive, or the tool's equivalent such as /opsx-propose or $openspec-propose) to Jade's skills and evidence.",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-openspec/SKILL.md"
+    },
+    {
+      "name": "jade-security",
+      "group": "Quality and safety",
+      "description": "Apply application security (AppSec) to a change in a repository: threat-model-lite, a secure review checklist by boundary, a dependency and supply chain check, secrets handling, security headers, security logging, LGPD basics and finding triage with severity and fix. Use when a change touches authentication, authorization, sessions or tokens, user input, file upload, external calls, secrets, dependencies, CI security tooling, personal data, security headers, or an LLM or agent feature; and when asked for a security review, threat model, vulnerability triage or dependency audit. Do NOT use for generic code quality (use code-review-and-quality) or for contract-only checks (use jade-backend-contract). Complements the security sections of jade-backend and jade-frontend; it does not replace them.",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-security/SKILL.md"
+    },
+    {
+      "name": "jade-sre",
+      "group": "Run and ship",
+      "description": "Apply site reliability engineering to a change or an incident. Owns reliability targets (SLI, SLO, error budget), the change risk review of what a change can do to production, production readiness, resilience (timeouts, degradation, load tests, chaos experiments), runbooks, on-call hygiene, toil, and blameless postmortems written from ticket and log evidence. Use when the scope includes a production-risky change (auth, money, data, migration, queue, cache, dependency, config, traffic), an SLO or alert target, a runbook, an incident, an outage ticket or a postmortem. Do NOT use to add instrumentation (metrics, logs, traces, alert rules) or dashboards; use jade-observability. Do NOT use to build pipelines, rollout mechanics or infrastructure; use jade-devops. Do NOT use for security vulnerability review; use jade-backend section 6.",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-sre/SKILL.md"
+    },
+    {
+      "name": "jade-team",
+      "group": "Team and flow",
+      "description": "Make Jade think and act as a whole, critical product team on every task, from the idea to the delivery. Runs the critical team lifecycle (intake, functional refinement, technical refinement, design critique, build, critical review, close), asks each role's hard questions (does the rule make sense, does it break a business rule, does the back end support it, is the UI/UX good, how do we prove it), picks the roles by risk (Tech Lead, Front end, Back end, UX/UI, Security, Observability, DevOps, SRE, QA, Scrum Master), runs a multi-role review with findings by severity, hands work between roles and settles conflicts in a fixed order. Use when starting any Jade task that changes behavior, and when the user asks for refinement, a team or full review, a readiness check or a plan with several disciplines. Depth is proportional to risk; it never replaces the closing gate (frontend-quality-gate still runs).",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-team/SKILL.md"
+    },
+    {
+      "name": "jade-test-scenarios",
+      "group": "Quality and safety",
+      "description": "Design complex test scenarios and full E2E journeys with screenshot, video and trace evidence - state transitions, boundaries, combinations, concurrency, failure and recovery, permissions, data integrity and cross-layer flows - and map each one to the right level (unit, integration, contract or E2E). Use when a change has business rules with many branches, multi-step flows, money or status lifecycles, async or concurrent behavior, or when the user asks for test scenarios, a test plan or edge cases. Do not use for trivial changes with one obvious path.",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-test-scenarios/SKILL.md"
+    },
+    {
+      "name": "jade-token-economy",
+      "group": "Team and flow",
+      "description": "Spend fewer tokens without losing correctness. Use on every Jade invocation — triage when to skip memory and RAG, a per-turn context budget, distilled passages, progressive session summaries, memory and RAG before reading, saved flows and handoffs instead of rediscovery, rtk to compress command output, focused reads and checks, lean context and cache-friendly sessions. Never trade correctness, security or evidence for tokens.",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-token-economy/SKILL.md"
+    },
+    {
+      "name": "jade-ux-ui",
+      "group": "Build",
+      "description": "Review and shape the UX and UI of a change with a repeatable routine - heuristic review with severity scoring, keyboard walk, WCAG 2.2 AA checks, interaction states, content and microcopy checklist, forms, dense tables, motion and dark mode - and settle conflicts between the ticket (U.S.) text and the Figma. Use when a task adds or changes a screen, form, table, dialog, message, empty/error/loading state, or when asked for a UX review, usability or accessibility audit, or design-system check. Do NOT use for pixel-level Figma implementation (use jade-figma-to-code), for the 8-point grid alone (spacing-system), or for changes with no user-visible surface.",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-ux-ui/SKILL.md"
+    },
+    {
+      "name": "jade-workflow",
+      "group": "Team and flow",
+      "description": "Coordinate Jade's full-stack tasks (React/Next.js/TypeScript front end and back-end APIs/data), from requirements and contracts to implementation and evidence-backed delivery. Use when starting or resuming work with Jade.",
+      "url": "https://github.com/julianoalvescode/jade-agent/blob/main/skills/jade-workflow/SKILL.md"
+    }
+  ]
+}

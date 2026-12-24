@@ -3,12 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Jade — The agent that thinks like a team, now with a CLI</title>
-  <meta name="description" content="Jade 2.2 is a whole critical team in one agent, and now a terminal CLI that uses the Claude Code, Codex or Kiro login you already have. Plans in OpenSpec, proves every criterion.">
-  <meta property="og:title" content="Jade — The agent that thinks like a team">
-  <meta property="og:description" content="Senior engineer, product, UX, security, SRE and QA review on every task. Plans in OpenSpec and proves every criterion.">
+  <title>Jade | The agent that thinks like a team</title>
+  <meta name="description" content="Jade 2.6.1 is a whole critical team in one agent, with a terminal CLI and a desktop app that use the Claude Code, Codex or Kiro login you already have. Plans in OpenSpec, proves every criterion.">
+  <meta property="og:title" content="Jade | The agent that thinks like a team">
+  <meta property="og:description" content="Jade 2.6.1 is a whole critical team in one agent, with a terminal CLI and a desktop app that use the Claude Code, Codex or Kiro login you already have. Plans in OpenSpec, proves every criterion.">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jade Agent">
+  <meta property="og:url" content="https://julianoalvescode.github.io/jade-agent/">
+  <meta property="og:image" content="https://julianoalvescode.github.io/jade-agent/assets/desktop-hero.png">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#0b0b1f">
+  <link rel="canonical" href="https://julianoalvescode.github.io/jade-agent/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,30 +21,30 @@
   <link rel="stylesheet" href="styles.css">
   <script>document.documentElement.classList.replace('no-js', 'js');</script>
 </head>
-<body>
+<body data-page="home" data-root="">
   <a class="skip-link" href="#main">Skip to content</a>
-
   <div class="announce">
-    <p>Jade 2.3: Jade Desktop for Windows</p>
-    <a class="announce-btn" href="#desktop">Get the app</a>
+    <p>Jade 2.6.1: Jade Desktop for Windows, macOS and Linux</p>
+    <a class="announce-btn" href="desktop/">Get the app</a>
   </div>
-
+  
   <header class="site-header">
     <nav class="container nav" aria-label="Main">
       <ul class="nav-links nav-left" id="nav-links" data-nav-links>
-        <li><a href="#features">Features</a></li>
-        <li><a href="#roles">Roles</a></li>
-        <li><a href="#surfaces">Surfaces</a></li>
-        <li><a href="#cli">CLI</a></li>
-        <li><a href="#desktop">Desktop</a></li>
-        <li class="nav-m"><a href="#install">Install</a></li>
-        <li class="nav-m"><a href="#faq">FAQ</a></li>
+        <li><a href="desktop/">Desktop</a></li>
+        <li><a href="cli/">CLI</a></li>
+        <li><a href="skills/">Skills</a></li>
+        <li><a href="roles/">Roles</a></li>
+        <li class="nav-m"><a href="docs/">Docs</a></li>
+        <li class="nav-m"><a href="changelog/">Changelog</a></li>
+        <li class="nav-m"><a href="faq/">FAQ</a></li>
         <li class="nav-m"><a href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
       </ul>
-      <a class="wordmark" href="#top" aria-label="Jade Agent, home" translate="no"><span>Jade</span><span>Agent</span></a>
+      <a class="wordmark" href="./" aria-current="page" aria-label="Jade Agent, home" translate="no"><span>Jade</span><span>Agent</span></a>
       <ul class="nav-links nav-right">
-        <li><a href="#install">Install</a></li>
-        <li><a href="#faq">FAQ</a></li>
+        <li><a href="docs/">Docs</a></li>
+        <li><a href="changelog/">Changelog</a></li>
+        <li><a href="faq/">FAQ</a></li>
         <li><a class="nav-box" href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
       </ul>
       <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" data-nav-toggle>
@@ -49,8 +54,8 @@
     </nav>
   </header>
 
-  <main id="main">
-    <section class="hero" id="top" aria-labelledby="hero-title">
+  <main id="main" tabindex="-1">
+<section class="hero" id="top" aria-labelledby="hero-title">
       <div class="burst" aria-hidden="true"></div>
       <div class="hero-art art" data-art="avatar" data-cell="7" aria-hidden="true">
         <canvas></canvas>
@@ -61,8 +66,8 @@
         <p class="hero-lead">Senior engineer, product, UX, security, SRE and QA review on every task. Jade plans in OpenSpec and proves every criterion. Install her skills in your AI client, or run the <span translate="no">jade</span> CLI with the AI you already log in to.</p>
         <div class="hero-actions">
           <div class="btn-row">
-            <a class="btn" href="#install">Install Jade</a>
-            <a class="btn btn-ghost" href="#cli">Get the CLI</a>
+            <a class="btn" href="desktop/">Get Jade Desktop</a>
+            <a class="btn btn-ghost" href="cli/">Get the CLI</a>
           </div>
           <a class="link-arrow" href="https://github.com/julianoalvescode/jade-agent">View on GitHub <span aria-hidden="true">↗</span></a>
         </div>
@@ -182,86 +187,54 @@
       </div>
     </section>
 
-    <section class="section alt" id="features" aria-labelledby="features-title">
+
+    <section class="section alt" id="what" aria-labelledby="what-title">
+      <div class="container split">
+        <div>
+          <p class="eyebrow">What Jade is</p>
+          <h2 class="display" id="what-title">One agent,<br>a whole team</h2>
+        </div>
+        <div>
+          <p class="lead lead-first">Jade is a set of plain Markdown skills and a terminal CLI. On every task that changes behavior she runs a critical lifecycle: she reads the whole context, challenges the rule, checks the back end, critiques the design, builds in small steps and proves each criterion before she says done.</p>
+          <p class="lead">Use her inside Claude Code, Codex, Kiro and other clients, from the <span translate="no">jade</span> CLI, or from Jade Desktop.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features" aria-labelledby="features-title">
       <div class="container">
-        <h2 class="display" id="features-title">Features</h2>
-        <ul class="features">
+        <h2 class="display" id="features-title">Highlights</h2>
+        <ul class="features features-4">
           <li class="feature">
             <p class="eyebrow">#1 Think</p>
             <h3>Think as a team</h3>
-            <p>Seven phases on every task: intake, functional and technical refinement, design critique, build, review, close. Each role asks its hard question.</p>
+            <p>Seven phases on every task, from intake to close. Each role asks its hard question.</p>
             <div class="art sq" data-art="rays" aria-hidden="true"><canvas></canvas></div>
           </li>
           <li class="feature">
             <p class="eyebrow">#2 Context</p>
             <h3>Context 360</h3>
-            <p>Reads every repo, doc, board, design and signal the change touches. Lists blind spots and asks for access instead of guessing.</p>
+            <p>Reads every repo, doc, board and design the change touches. Lists blind spots and asks for access.</p>
             <div class="art sq" data-art="orbits" aria-hidden="true"><canvas></canvas></div>
           </li>
           <li class="feature">
-            <p class="eyebrow">#3 Remember</p>
-            <h3>Memory per repo</h3>
-            <p>Lessons, decisions and a handoff live in a database for each repository. RAG reads only the project in front of it.</p>
-            <div class="art sq" data-art="network" aria-hidden="true"><canvas></canvas></div>
-          </li>
-          <li class="feature">
-            <p class="eyebrow">#4 Agree</p>
-            <h3>Agree first</h3>
-            <p>Every change runs inside OpenSpec: explore, propose, apply, verify. A task is ticked only when its evidence exists.</p>
-            <div class="art sq" data-art="grid" aria-hidden="true"><canvas></canvas></div>
-          </li>
-          <li class="feature">
-            <p class="eyebrow">#5 Prove</p>
+            <p class="eyebrow">#3 Prove</p>
             <h3>Prove it</h3>
-            <p>The quality gate ends each task with a matrix of criterion, evidence and state: PASS, FAIL, BLOCKED, NOT RUN or N/A.</p>
+            <p>Every task ends with a matrix of criterion, evidence and state: PASS, FAIL, BLOCKED, NOT RUN or N/A.</p>
             <div class="art sq" data-art="rings" aria-hidden="true"><canvas></canvas></div>
           </li>
           <li class="feature">
-            <p class="eyebrow">#6 Protect</p>
+            <p class="eyebrow">#4 Protect</p>
             <h3>Safe by default</h3>
-            <p>Least agency. No deploys, permission changes or secrets without a request, and human approval before any external action on risky work.</p>
+            <p>Least agency. No deploys, permission changes or secrets without a request.</p>
             <div class="art sq" data-art="shield" aria-hidden="true"><canvas></canvas></div>
           </li>
         </ul>
+        <p class="more"><a class="link-arrow" href="roles/">Meet the roles <span aria-hidden="true">→</span></a></p>
       </div>
     </section>
 
-    <section class="section alt tail" id="roles" aria-labelledby="roles-title">
-      <div class="container">
-        <ul class="chips" aria-label="Risk levels" translate="no">
-          <li title="Copy, style, docs">R0</li><li title="One layer, no contract change">R1</li><li title="UI plus API, new flow">R2</li><li title="Auth, money, data, infra">R3</li>
-        </ul>
-        <h2 class="display" id="roles-title">A role for every task</h2>
-        <p class="lead">Jade picks roles by risk. R0 asks the five core questions in one line each. R3 brings every role, with Security and SRE mandatory.</p>
-        <div class="art wide" data-art="avatar-wide" data-cell="6" aria-hidden="true">
-          <canvas></canvas>
-          <img class="art-img" src="jade-avatar-classic.svg" alt="" width="600" height="800">
-        </div>
-        <div class="table-wrap" tabindex="0" role="region" aria-label="Roles and skills, scrollable table">
-          <table class="roles">
-            <thead>
-              <tr><th scope="col">Role</th><th scope="col">The question it asks</th><th scope="col">Skill</th></tr>
-            </thead>
-            <tbody>
-              <tr class="team"><th scope="row">The whole team <span class="badge">Always</span></th><td>Does the rule make sense? Does it break a business rule? Does the back end support it? Is the UI/UX good? How do we prove it?</td><td><code>jade-team</code></td></tr>
-              <tr><th scope="row">Tech Lead</th><td>Is this the simplest change that fits our design?</td><td><code>jade-architecture</code></td></tr>
-              <tr><th scope="row">Front end</th><td>Does it reuse components and cover every state?</td><td><code>jade-frontend</code></td></tr>
-              <tr><th scope="row">Back end</th><td>Is the contract validated, authorized and idempotent?</td><td><code>jade-backend</code></td></tr>
-              <tr><th scope="row">UX/UI</th><td>Is the flow clear, accessible and on the design system?</td><td><code>jade-ux-ui</code></td></tr>
-              <tr><th scope="row">Security</th><td>What can an attacker do at this boundary?</td><td><code>jade-security</code></td></tr>
-              <tr><th scope="row">Observability</th><td>Will we see it fail, without leaking personal data?</td><td><code>jade-observability</code></td></tr>
-              <tr><th scope="row">DevOps</th><td>Can it build, roll out and roll back safely?</td><td><code>jade-devops</code></td></tr>
-              <tr><th scope="row">SRE</th><td>What are the failure modes and who gets paged?</td><td><code>jade-sre</code></td></tr>
-              <tr><th scope="row">QA</th><td>Which scenarios prove it, at which test level?</td><td><code>jade-test-scenarios</code></td></tr>
-              <tr><th scope="row">Scrum Master</th><td>Are the criteria testable and the slices small?</td><td><code>jade-agile</code></td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="note">Roles add checks. They never add permissions.</p>
-      </div>
-    </section>
-
-    <section class="section" id="surfaces" aria-labelledby="surfaces-title">
+    <section class="section alt" id="surfaces" aria-labelledby="surfaces-title">
       <div class="container">
         <h2 class="display" id="surfaces-title">Works on every surface</h2>
         <p class="lead">Jade is a set of plain Markdown skills. The installer writes them where your client looks for skills.</p>
@@ -289,24 +262,23 @@
             <p class="eyebrow">New in 2.2</p>
             <h3>The <span translate="no">jade</span> CLI</h3>
             <p>No client at all: a terminal app with the same flows, memory and team panels. It drives the Claude Code, Codex or Kiro you already logged in to, with no API key.</p>
-            <a class="link-arrow" href="#cli">See the CLI <span aria-hidden="true">↓</span></a>
+            <a class="link-arrow" href="cli/">See the CLI <span aria-hidden="true">→</span></a>
           </li>
           <li class="card card-wide">
             <p class="eyebrow">New in 2.3</p>
             <h3>Jade Desktop</h3>
-            <p>A Windows app with a chat window, like the Claude desktop app: pick your AI, watch the team lifecycle, approve diffs and read the team verdict.</p>
-            <a class="link-arrow" href="#desktop">See the app <span aria-hidden="true">↓</span></a>
+            <p>A desktop app with a chat window, like the Claude desktop app: pick your AI, watch the team lifecycle, approve diffs and read the team verdict. Projects with their worktrees and chats sit in a rail next to the chat.</p>
+            <a class="link-arrow" href="desktop/">See the app <span aria-hidden="true">→</span></a>
           </li>
         </ul>
-
-        <div class="install" id="install">
+<div class="install" id="install">
           <h3 class="install-title">Install in one command</h3>
           <div class="code">
             <button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
 <pre><code>git clone https://github.com/julianoalvescode/jade-agent.git
 bash jade-agent/scripts/install-skills.sh claude-code --project /path/to/project</code></pre>
           </div>
-          <p class="hint">Needs Python 3.10+ and Git. On Windows PowerShell run <code>python jade-agent\scripts\install.py claude-code --project C:\path\to\project</code> instead. Add <code>--core-only</code> for the Jade skills without network, or <code>--replace</code> to update with a backup in <code>.jade/backups/</code>. All clients and steps: <a href="https://github.com/julianoalvescode/jade-agent/blob/main/docs/install.md">install guide</a>. Then set up OpenSpec:</p>
+          <p class="hint">Needs Python 3.10+ and Git. On Windows PowerShell run <code>python jade-agent\scripts\install.py claude-code --project C:\path\to\project</code> instead. Add <code>--core-only</code> for the Jade skills without network, or <code>--replace</code> to update with a backup in <code>.jade/backups/</code>. All clients and steps: <a href="docs/?doc=install">install guide</a>. Then set up OpenSpec:</p>
           <div class="code">
             <button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
 <pre><code>npm install -g @fission-ai/openspec@latest
@@ -317,186 +289,27 @@ cd /path/to/project &amp;&amp; openspec init</code></pre>
       </div>
     </section>
 
-
-    <section class="section alt" id="cli" aria-labelledby="cli-title">
+    <section class="section" id="explore" aria-labelledby="explore-title">
       <div class="container">
-        <p class="eyebrow">New in 2.2</p>
-        <h2 class="display" id="cli-title">Your AI,<br>Jade’s team</h2>
-        <p class="lead">The <span translate="no">jade</span> CLI is a terminal app that runs Jade’s flows: memory, OpenSpec, the team lifecycle and the quality gate. It uses the AI you already log in to. Nothing to bill, no key to paste.</p>
-
-        <figure class="term-fig">
-          <div class="term">
-            <div class="app-bar">
-              <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span class="app-tab">Terminal</span>
-              <span class="app-url" aria-hidden="true">~/acme-web · jade</span>
-            </div>
-            <div class="term-body" data-term tabindex="0" role="img" aria-label="Recorded Jade CLI session. The UPLINKS panel lists Claude Code offline with its login command, Codex and Kiro online, Gemini CLI not installed and the API key offline. The user picks Claude Code, is told to log in, then accepts Codex and saves the choice. The phase tracker moves from 2 Functional to 5 Build to 7 Close, one tool call runs, and the team verdict shows Front end PASS, QA PASS and SRE BLOCKED.">
-              <p class="term-cmd" aria-hidden="true"><span class="t-g t-b">$</span> jade</p>
-              <pre aria-hidden="true"><code><span class="ln"><span class="t-m t-b">scanning uplinks</span><span class="t-d"> ... 0.7s</span></span><span class="ln"><span class="t-m">+- UPLINKS ----------------------------------------------------------------------------------------+</span></span><span class="ln"><span class="t-m">| </span> <span class="t-c t-b">[1] </span><span class="t-w">CLAUDE CODE </span> 2.1.337  <span class="t-a t-b">OFFLINE      </span> <span class="t-d">not logged in -&gt; claude auth login</span>                     <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span><span class="t-m t-b">*</span><span class="t-c t-b">[2] </span><span class="t-w">CODEX       </span> 0.174.0  <span class="t-g t-b">ONLINE       </span> <span class="t-d">plan</span>                                                   <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span> <span class="t-c t-b">[3] </span><span class="t-w">KIRO        </span> 3.14.0   <span class="t-g t-b">ONLINE       </span> <span class="t-d">credits</span>                                                <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span> <span class="t-c t-b">[4] </span><span class="t-w">GEMINI CLI  </span> -        <span class="t-d t-b">NOT INSTALLED</span> <span class="t-d"></span>                                                       <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span> <span class="t-c t-b">[5] </span><span class="t-w">API KEY     </span> -        <span class="t-a t-b">OFFLINE      </span> <span class="t-d">set ANTHROPIC_API_KEY or OPENAI_API_KEY</span>                <span class="t-m"> |</span></span><span class="ln"><span class="t-m">+--------------------------------------------------------------------------------------------------+</span></span><span class="ln"><span class="t-m t-b">Which AI should Jade use?</span><span class="t-d"> [2]</span>: <span class="t-w">1</span></span><span class="ln"><span class="t-a t-b">[WARN] </span>CLAUDE CODE is offline. Log in with: claude auth login. Pick another or log in and restart.</span><span class="ln"><span class="t-m t-b">Which AI should Jade use?</span><span class="t-d"> [2]</span>: <span class="t-w"></span></span><span class="ln"><span class="t-d">Remember this choice? [y/N]: </span><span class="t-w">y</span></span><span class="ln"><span class="t-g t-b">[OK] </span>backend saved: codex (change it with /backend or `jade config set backend &lt;name&gt;`)</span><span class="ln"><span class="t-m">-- JADE://NET </span><span class="t-d">--------------------------------------------------------------------------------------</span></span><span class="ln"><span class="t-m t-b">BACKEND: </span><span class="t-c t-b">CODEX (plan)</span></span><span class="ln"><span class="t-c">node </span><span class="t-w">acme-web</span> <span class="t-c">branch </span><span class="t-w">fix/double-charge</span> <span class="t-c">model </span><span class="t-w">codex</span></span><span class="ln"><span class="t-m">tok </span><span class="t-w">0 in 0 out</span> <span class="t-m">usage </span><span class="t-a">plan usage</span> <span class="t-m">mem </span><span class="t-g">on</span></span><span class="ln"><span class="t-c t-b">[0 CONTEXT 360]</span><span class="t-m"> &gt; </span><span class="t-d">1 INTAKE</span><span class="t-m"> &gt; </span><span class="t-d">2 FUNCTIONAL</span><span class="t-m"> &gt; </span><span class="t-d">3 TECHNICAL</span><span class="t-m"> &gt; </span><span class="t-d">4 DESIGN</span><span class="t-m"> &gt; </span><span class="t-d">5 BUILD</span><span class="t-m"> &gt; </span><span class="t-d">6 REVIEW</span><span class="t-m"> &gt; </span><span class="t-d">7 CLOSE</span></span><span class="ln"><span class="t-m t-b">jade</span><span class="t-d">://</span><span class="t-c">&gt; </span>Customers are charged twice when they double-click Pay. Fix it.</span><span class="ln"><span class="t-g">0 CONTEXT 360</span><span class="t-m"> &gt; </span><span class="t-g">1 INTAKE</span><span class="t-m"> &gt; </span><span class="t-c t-b">[2 FUNCTIONAL]</span><span class="t-m"> &gt; </span><span class="t-d">3 TECHNICAL</span><span class="t-m"> &gt; </span><span class="t-d">4 DESIGN</span><span class="t-m"> &gt; </span><span class="t-d">5 BUILD</span><span class="t-m"> &gt; </span><span class="t-d">6 REVIEW</span><span class="t-m"> &gt; </span><span class="t-d">7 CLOSE</span></span><span class="ln"><span class="t-c">+- TEAM CRITIQUE ----------------------------------------------------------------------------------+</span></span><span class="ln"><span class="t-c">| </span><span class="t-c t-b">Does the rule make sense?: </span>One charge per checkout, whatever the clicks.                        <span class="t-c"> |</span></span><span class="ln"><span class="t-c">| </span><span class="t-c t-b">Does the back end support it?: </span>Yes, the API already accepts an idempotency key.                 <span class="t-c"> |</span></span><span class="ln"><span class="t-c">+--------------------------------------------------------------------------------------------------+</span></span><span class="ln"><span class="t-m t-b">&gt; </span><span class="t-c">codex:shell</span><span class="t-d"> git diff --stat</span></span><span class="ln"><span class="t-g">0 CONTEXT 360</span><span class="t-m"> &gt; </span><span class="t-g">1 INTAKE</span><span class="t-m"> &gt; </span><span class="t-g">2 FUNCTIONAL</span><span class="t-m"> &gt; </span><span class="t-g">3 TECHNICAL</span><span class="t-m"> &gt; </span><span class="t-g">4 DESIGN</span><span class="t-m"> &gt; </span><span class="t-c t-b">[5 BUILD]</span><span class="t-m"> &gt; </span><span class="t-d">6 REVIEW</span><span class="t-m"> &gt; </span><span class="t-d">7 CLOSE</span></span><span class="ln">Pay now blocks while a request is in flight and sends one idempotency key per checkout.</span><span class="ln"><span class="t-g">0 CONTEXT 360</span><span class="t-m"> &gt; </span><span class="t-g">1 INTAKE</span><span class="t-m"> &gt; </span><span class="t-g">2 FUNCTIONAL</span><span class="t-m"> &gt; </span><span class="t-g">3 TECHNICAL</span><span class="t-m"> &gt; </span><span class="t-g">4 DESIGN</span><span class="t-m"> &gt; </span><span class="t-g">5 BUILD</span><span class="t-m"> &gt; </span><span class="t-g">6 REVIEW</span><span class="t-m"> &gt; </span><span class="t-c t-b">[7 CLOSE]</span></span><span class="ln"><span class="t-m">+- TEAM VERDICT -----------------------------------------------------------------------------------+</span></span><span class="ln"><span class="t-m">| </span><span class="t-c t-b">ROLE      | QUESTION        | VERDICT | EVIDENCE                | STATE  </span>                       <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span><span class="t-d">----------+-----------------+---------+-------------------------+--------</span>                       <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span>Front end | States covered? | <span class="t-g t-b">PASS   </span> | button locks in flight  | <span class="t-g t-b">PASS   </span>                       <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span>QA        | Proved?         | <span class="t-g t-b">PASS   </span> | double click = 1 charge | <span class="t-g t-b">PASS   </span>                       <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span>SRE       | Seen in prod?   | <span class="t-a t-b">BLOCKED</span> | no dashboard access     | <span class="t-a t-b">BLOCKED</span>                       <span class="t-m"> |</span></span><span class="ln"><span class="t-m">+--------------------------------------------------------------------------------------------------+</span></span><span class="ln"><span class="t-m">-- JADE://NET </span><span class="t-d">--------------------------------------------------------------------------------------</span></span><span class="ln"><span class="t-m t-b">BACKEND: </span><span class="t-c t-b">CODEX (plan)</span></span><span class="ln"><span class="t-c">node </span><span class="t-w">acme-web</span> <span class="t-c">branch </span><span class="t-w">fix/double-charge</span> <span class="t-c">model </span><span class="t-w">codex</span></span><span class="ln"><span class="t-m">tok </span><span class="t-w">24054 in 612 out</span> <span class="t-m">usage </span><span class="t-a">plan usage</span> <span class="t-m">mem </span><span class="t-g">on</span></span><span class="ln"><span class="t-g">0 CONTEXT 360</span><span class="t-m"> &gt; </span><span class="t-g">1 INTAKE</span><span class="t-m"> &gt; </span><span class="t-g">2 FUNCTIONAL</span><span class="t-m"> &gt; </span><span class="t-g">3 TECHNICAL</span><span class="t-m"> &gt; </span><span class="t-g">4 DESIGN</span><span class="t-m"> &gt; </span><span class="t-g">5 BUILD</span><span class="t-m"> &gt; </span><span class="t-g">6 REVIEW</span><span class="t-m"> &gt; </span><span class="t-c t-b">[7 CLOSE]</span></span></code></pre>
-            </div>
-          </div>
-          <figcaption>The panels are printed by the real CLI. The model’s answer is a scripted example. Pick an AI on every start, switch with <code>/backend</code>.</figcaption>
-        </figure>
-
-        <h3 class="sub">Five ways to connect</h3>
-        <div class="table-wrap" tabindex="0" role="region" aria-label="Backends, scrollable table">
-          <table class="roles backends">
-            <thead>
-              <tr><th scope="col">AI</th><th scope="col">How Jade connects</th><th scope="col">Log in with</th><th scope="col">What it spends</th></tr>
-            </thead>
-            <tbody>
-              <tr><th scope="row">Claude Code</th><td data-label="How Jade connects">Runs your installed <code>claude</code> in headless mode with your Claude login.</td><td data-label="Log in with"><code>claude auth login</code></td><td data-label="What it spends">Your Claude plan</td></tr>
-              <tr><th scope="row">Codex</th><td data-label="How Jade connects">Runs your installed <code>codex exec</code> with your ChatGPT login.</td><td data-label="Log in with"><code>codex login</code></td><td data-label="What it spends">Your ChatGPT plan</td></tr>
-              <tr><th scope="row">Kiro</th><td data-label="How Jade connects">Runs your installed <code>kiro-cli chat</code> with your Kiro login.</td><td data-label="Log in with"><code>kiro-cli login</code></td><td data-label="What it spends">Kiro credits</td></tr>
-              <tr><th scope="row">Gemini CLI</th><td data-label="How Jade connects">Detected on your machine. Not driven yet.</td><td data-label="Log in with">Not needed</td><td data-label="What it spends">Nothing</td></tr>
-              <tr><th scope="row">API key</th><td data-label="How Jade connects">Calls the Anthropic or an OpenAI-compatible API directly.</td><td data-label="Log in with">Set <code>ANTHROPIC_API_KEY</code> or <code>OPENAI_API_KEY</code></td><td data-label="What it spends">API tokens, with an estimated cost and <code>--max-cost</code></td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="note">Jade never reads another app’s tokens or credential files and calls no private endpoint. She asks each CLI for its own login status, and detection never sends a prompt.</p>
-
-        <div class="install cli-install" data-demo>
-          <h3 class="install-title">Run it in four steps</h3>
-          <div class="os-tabs" role="tablist" aria-label="Operating system">
-            <button class="os-tab" type="button" role="tab" id="tab-win" aria-controls="panel-win" aria-selected="true">Windows PowerShell</button>
-            <button class="os-tab" type="button" role="tab" id="tab-nix" aria-controls="panel-nix" aria-selected="false" tabindex="-1">macOS and Linux</button>
-          </div>
-
-          <div role="tabpanel" id="panel-win" aria-labelledby="tab-win" tabindex="0">
-            <ol class="steps">
-              <li><h4>Get Jade</h4>
-                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
-<pre><code>git clone https://github.com/julianoalvescode/jade-agent.git</code></pre></div></li>
-              <li><h4>Check your machine</h4>
-                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
-<pre><code>.\jade-agent\scripts\jade.cmd doctor</code></pre></div></li>
-              <li><h4>Log in to one AI</h4>
-                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
-<pre><code>claude auth login
-# or: codex login
-# or: kiro-cli login</code></pre></div></li>
-              <li><h4>Start Jade in your project</h4>
-                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
-<pre><code>cd C:\path\to\my-project
-C:\path\to\jade-agent\scripts\jade.cmd</code></pre></div></li>
-            </ol>
-          </div>
-
-          <div role="tabpanel" id="panel-nix" aria-labelledby="tab-nix" tabindex="0" hidden>
-            <ol class="steps">
-              <li><h4>Get Jade</h4>
-                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
-<pre><code>git clone https://github.com/julianoalvescode/jade-agent.git</code></pre></div></li>
-              <li><h4>Check your machine</h4>
-                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
-<pre><code>bash jade-agent/scripts/jade doctor</code></pre></div></li>
-              <li><h4>Log in to one AI</h4>
-                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
-<pre><code>claude auth login
-# or: codex login
-# or: kiro-cli login</code></pre></div></li>
-              <li><h4>Start Jade in your project</h4>
-                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
-<pre><code>cd /path/to/my-project
-bash /path/to/jade-agent/scripts/jade</code></pre></div></li>
-            </ol>
-          </div>
-
-          <p class="hint">Needs Python 3.10+ and Git, and no packages to install. Pick another AI any time with <code>--backend codex</code> or <code>/backend</code>. Stop a run at an estimated cost with <code>--max-cost 0.05</code> (API key).</p>
-          <h4 class="modes-title">Who may change files</h4>
-          <ul class="modes">
-            <li><code>plan</code> <span>Default. The AI can read and plan, not edit.</span></li>
-            <li><code>--auto</code> <span>The AI may edit files in your project.</span></li>
-            <li><code>--yolo</code> <span><b class="danger">Danger.</b> No approvals and no sandbox. Jade prints a red warning on every turn.</span></li>
-          </ul>
-          <p class="hint">Guides: <a href="https://github.com/julianoalvescode/jade-agent/blob/main/docs/cli.md">CLI guide</a> and <a href="https://github.com/julianoalvescode/jade-agent/blob/main/docs/install.md">install guide</a>.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="desktop" aria-labelledby="desktop-title">
-      <div class="container">
-        <p class="eyebrow">New in 2.3</p>
-        <h2 class="display" id="desktop-title">Jade Desktop</h2>
-        <p class="lead">The same engine as the CLI in a chat window for Windows. It uses the Claude Code, Codex or Kiro you already logged in to, or an API key. The look of this page, the AI picker, the lifecycle stepper and the team verdict, in an app that installs per user without admin.</p>
-        <figure class="shot">
-          <img src="assets/desktop-verdict.png" alt="Jade Desktop window: Codex online in plan mode, the lifecycle stepper at 7 Close, a tool call, the team critique and a team verdict table with PASS and N/A." width="1264" height="781" loading="lazy">
-          <figcaption>A real run on Codex in plan mode.</figcaption>
-        </figure>
+        <h2 class="display" id="explore-title">Explore</h2>
         <ul class="cards">
-          <li class="card"><p class="eyebrow">Get it</p><h3>Two files</h3><p><code>Jade.Setup.&lt;version&gt;.exe</code> installs for your user only. <code>Jade.&lt;version&gt;.exe</code> is portable. Both on <a href="https://github.com/julianoalvescode/jade-agent/releases">GitHub Releases</a>.</p></li>
-          <li class="card"><p class="eyebrow">Needs</p><h3>Python 3.10+</h3><p>The engine runs on Python. Log in to one AI (<code>claude auth login</code>, <code>codex login</code> or <code>kiro-cli login</code>) and start the app.</p></li>
-          <li class="card"><p class="eyebrow">Hardened</p><h3>Locked down</h3><p>Sandboxed page, context isolation, strict CSP, no remote content, links through an allowlist, keys never shown. Auto-update is off.</p></li>
-        </ul>
-        <p class="hint">The build is not signed yet, so Windows SmartScreen asks you to confirm (More info, then Run anyway). Full guide: <a href="https://github.com/julianoalvescode/jade-agent/blob/main/docs/desktop.md">desktop guide</a>.</p>
-      </div>
-    </section>
-
-    <section class="section" id="evidence" aria-labelledby="evidence-title">
-      <div class="container split">
-        <div>
-          <h2 class="display" id="evidence-title">No proof, no “done”</h2>
-          <p class="lead">Written, validated, PR open, merged and deployed are never mixed up. Every task ends with a matrix of criterion, implementation, evidence and state.</p>
-        </div>
-        <ul class="states" aria-label="Evidence states">
-          <li><span class="state s-pass">PASS</span> Checked, with concrete evidence.</li>
-          <li><span class="state s-fail">FAIL</span> Checked, and the requirement broke.</li>
-          <li><span class="state s-blocked">BLOCKED</span> Access, data or a decision is missing.</li>
-          <li><span class="state s-idle">NOT RUN</span> Relevant but not run. Reason and risk stated.</li>
-          <li><span class="state s-idle">N/A</span> The change does not touch it.</li>
+          <li class="card"><h3>Desktop</h3><p>Chat window, editor, parallel agents, review and merge. Download for Windows, macOS and Linux.</p><a class="link-arrow" href="desktop/">Open Desktop <span aria-hidden="true">→</span></a></li>
+          <li class="card"><h3>CLI</h3><p>Install, connect your AI and browse every <code>jade</code> command.</p><a class="link-arrow" href="cli/">Open CLI <span aria-hidden="true">→</span></a></li>
+          <li class="card"><h3>Skills</h3><p>The Jade skills, one plain Markdown file each. Search and filter.</p><a class="link-arrow" href="skills/">Open Skills <span aria-hidden="true">→</span></a></li>
+          <li class="card"><h3>Roles</h3><p>The critical team lifecycle, the roles and how risk picks them.</p><a class="link-arrow" href="roles/">Open Roles <span aria-hidden="true">→</span></a></li>
+          <li class="card"><h3>Docs</h3><p>Install, CLI, desktop, gateway and MCP guides, read right here.</p><a class="link-arrow" href="docs/">Open Docs <span aria-hidden="true">→</span></a></li>
+          <li class="card"><h3>Changelog</h3><p>Release notes for the desktop app and the agent.</p><a class="link-arrow" href="changelog/">Open Changelog <span aria-hidden="true">→</span></a></li>
         </ul>
       </div>
     </section>
 
-    <section class="section alt" id="faq" aria-labelledby="faq-title">
-      <div class="container faq-wrap">
-        <h2 class="display" id="faq-title">Questions</h2>
-        <div class="faq">
-          <details>
-            <summary>Is Jade safe to run on my repo?</summary>
-            <p>She does not open <code>.env</code> or print secrets. She asks before writing to Jira, Confluence or GitHub, never force pushes and never skips required checks. Infrastructure, permissions and deploys need an explicit request.</p>
-          </details>
-          <details>
-            <summary>Does Jade need an API key?</summary>
-            <p>No. The <span translate="no">jade</span> CLI can drive the Claude Code, Codex or Kiro CLI that you already logged in to, so your plan or credits are used and Jade bills nothing. An Anthropic or OpenAI-compatible API key is an option, with an estimated cost and a budget limit.</p>
-          </details>
-          <details>
-            <summary>Does Jade read my Claude or ChatGPT login?</summary>
-            <p>No. Jade never opens another app’s tokens, cookies or credential files and calls no private endpoint. She runs the official CLIs in their documented headless modes and asks each one for its own login status. Detection never sends a prompt.</p>
-          </details>
-          <details>
-            <summary>Is there a desktop app?</summary>
-            <p>Yes. Jade Desktop is a Windows app (installer or portable <code>.exe</code>) with a chat window on the same engine as the CLI. It needs Python 3.10+ and one AI you are logged in to. Download it from GitHub Releases; the build is unsigned for now, so SmartScreen asks you to confirm.</p>
-          </details>
-          <details>
-            <summary>Who approves edits?</summary>
-            <p>By default the AI runs in a read-only plan mode. <code>--auto</code> lets it edit files, and <code>--yolo</code> removes approvals and the sandbox, with a red warning. With an API key Jade shows a colored diff and asks you for every edit and command; delete, push and network commands always ask.</p>
-          </details>
-          <details>
-            <summary>What does “a whole critical team” mean?</summary>
-            <p>On every task that changes behavior, Jade runs a lifecycle from intake to close and answers five questions with evidence: does the rule make sense, does it break a business rule, does the back end support it, is the UI/UX good, and how do we prove it. Depth grows with risk.</p>
-          </details>
-          <details>
-            <summary>Does Jade change my back end?</summary>
-            <p>Only when the back end is part of the request. Otherwise she checks the contract, names the owner of the gap and records the dependency.</p>
-          </details>
-          <details>
-            <summary>What if she lacks access to something?</summary>
-            <p>She lists the blind spot, asks for the repo, board or dashboard with a reason, and keeps going with what does not depend on it. Work that does need it is marked BLOCKED.</p>
-          </details>
-          <details>
-            <summary>What if the OpenSpec CLI is not installed?</summary>
-            <p>Jade asks you once to install it. Meanwhile she writes the change files by hand in the same structure and marks <code>openspec validate</code> as NOT RUN.</p>
-          </details>
-          <details>
-            <summary>Will it overwrite my CLAUDE.md, AGENTS.md or .mcp.json?</summary>
-            <p>No. The installer reports conflicts before writing. With <code>--replace</code> it keeps a backup of every file it changes.</p>
-          </details>
-          <details>
-            <summary>Are the community skills trusted?</summary>
-            <p>Each one is pinned to an exact commit and checked by name. The installer never runs third-party scripts. Pinning gives traceability; it is not a security audit.</p>
-          </details>
+    <section class="section alt cta" id="start" aria-labelledby="start-title">
+      <div class="container cta-inner">
+        <h2 class="display" id="start-title">Start with Jade</h2>
+        <p class="lead">Download the desktop app, or install the skills and the CLI from the docs.</p>
+        <div class="btn-row">
+          <a class="btn" href="desktop/">Download Jade Desktop</a>
+          <a class="btn btn-ghost" href="docs/">Read the docs</a>
         </div>
       </div>
     </section>
@@ -507,11 +320,14 @@ bash /path/to/jade-agent/scripts/jade</code></pre></div></li>
       <div class="footer-meta">
         <p>Jade 2.6.1 · the agent that thinks like a team</p>
         <ul>
+          <li><a href="desktop/">Desktop</a></li>
+          <li><a href="cli/">CLI</a></li>
+          <li><a href="skills/">Skills</a></li>
+          <li><a href="roles/">Roles</a></li>
+          <li><a href="docs/">Docs</a></li>
+          <li><a href="changelog/">Changelog</a></li>
+          <li><a href="faq/">FAQ</a></li>
           <li><a href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
-          <li><a href="https://github.com/julianoalvescode/jade-agent/blob/main/README.md">README</a></li>
-          <li><a href="https://github.com/julianoalvescode/jade-agent/blob/main/docs/cli.md">CLI guide</a></li>
-          <li><a href="https://github.com/julianoalvescode/jade-agent/blob/main/docs/desktop.md">Desktop guide</a></li>
-          <li><a href="https://github.com/julianoalvescode/jade-agent/blob/main/docs/connectors.md">Connectors</a></li>
           <li><a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a></li>
         </ul>
       </div>
@@ -522,4 +338,3 @@ bash /path/to/jade-agent/scripts/jade</code></pre></div></li>
   <script src="script.js" defer></script>
 </body>
 </html>
-

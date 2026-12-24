@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib
 import os
 import subprocess
 import sys
@@ -10,23 +11,46 @@ import time
 from pathlib import Path
 
 from . import __version__
-from . import agents as agentmod
-from . import backends as backmod
 from . import config as cfgmod
-from . import flows
-from . import runtime as runtime_mod
-from . import termux
-from . import skills as skills_mod
-from . import tools as toolmod
-from .agent import Agent, Budget
-from .bridge import BridgeSession, compact_system
-from . import learn as learn_mod
-from .memory_bridge import Memory
-from . import models as modelsmod
-from .providers import PROVIDERS, ProviderError, make_provider
+from . import termux, ux
 from .safety import redact
 from .ui import PHASES, Console
 
+
+class _Lazy:
+    """A module that is imported on first use, so `jade --version`, `--help`, `commands` and `update` start fast.
+    Setting or deleting an attribute goes to the real module, so tests can patch `app.backmod.detect` as before."""
+
+    def __init__(self, name: str):
+        object.__setattr__(self, "_name", name)
+
+    def _mod(self):
+        return importlib.import_module("." + object.__getattribute__(self, "_name"), __package__)
+
+    def __getattr__(self, attr):
+        return getattr(self._mod(), attr)
+
+    def __setattr__(self, attr, value):
+        setattr(self._mod(), attr, value)
+
+    def __delattr__(self, attr):
+        delattr(self._mod(), attr)
+
+
+agentmod, backmod, flows, runtime_mod = _Lazy("agents"), _Lazy("backends"), _Lazy("flows"), _Lazy("runtime")
+skills_mod, toolmod, learn_mod, modelsmod = _Lazy("skills"), _Lazy("tools"), _Lazy("learn"), _Lazy("models")
+
+# Classes the interactive and task paths need. Filled by _load(); a test may set one first and _load() keeps it.
+Agent = Budget = BridgeSession = compact_system = Memory = ProviderError = make_provider = None
+_LAZY_NAMES = {"Agent": ("agent", "Agent"), "Budget": ("agent", "Budget"), "BridgeSession": ("bridge", "BridgeSession"), "compact_system": ("bridge", "compact_system"),
+               "Memory": ("memory_bridge", "Memory"), "ProviderError": ("providers", "ProviderError"), "make_provider": ("providers", "make_provider")}
+
+
+def _load() -> None:
+    g = globals()
+    for name, (mod, attr) in _LAZY_NAMES.items():
+        if g.get(name) is None:
+            g[name] = getattr(importlib.import_module("." + mod, __package__), attr)
 
 def knowledge_block(rt) -> str:
     """The project's instructions and knowledge files (sent by the desktop app), as one block for the system prompt."""
@@ -34,7 +58,7 @@ def knowledge_block(rt) -> str:
     return f"\n\n<project_knowledge>\n{redact(text)}\n</project_knowledge>" if text else ""
 
 SLASH_HELP = [
-    ("/help", "this list"), ("/model [provider/id|list|test]", "show, list or switch the model (no restart)"), ("/phase [0-7]", "show or set the lifecycle phase"),
+    ("/help [word]", "this list, or search it"), ("/model [provider/id|list|test]", "show, list or switch the model (no restart)"), ("/phase [0-7]", "show or set the lifecycle phase"),
     ("/team <task>", "critique only, no edits"), ("/gate", "quality gate matrix of this session"), ("/memory [cmd]", "memory brief|search|list|stats"),
     ("/backend [name]", "show or switch backend (claude|codex|kiro|api)"), ("/cost", "tokens and estimated cost"), ("/diff", "git diff of the project"), ("/undo-last-edit", "revert the last approved edit"),
     ("/agents [mode] [n]", "single or parallel sub-agents (n = 2..4)"), ("/recall <words>", "search earlier sessions"), ("/learn [cmd]", "candidate skills, skill patches, memory nudges"), ("/skills [candidates]", "list skills or the learned candidates"),
@@ -46,12 +70,12 @@ def _common() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(add_help=False)
     s = argparse.SUPPRESS
     p.add_argument("--model", default=s)
-    p.add_argument("--provider", choices=list(PROVIDERS), default=s)
+    p.add_argument("--provider", choices=ux.PROVIDER_NAMES, default=s)
     p.add_argument("--base-url", dest="base_url", default=s)
     p.add_argument("--max-tokens", dest="max_tokens", type=int, default=s, help="stop after this many tokens (in+out)")
     p.add_argument("--max-cost", dest="max_cost", type=float, default=s, help="stop at this estimated USD cost")
     p.add_argument("--auto", action="store_true", default=s, help="auto-approve file edits (commands and external actions still ask)")
-    p.add_argument("--backend", choices=backmod.CHOICES, default=s, help="claude|codex|kiro|gemini|opencode|copilot|aider|goose|amp|qwen|grok|custom use the CLI's own login or key; api uses an API key")
+    p.add_argument("--backend", choices=ux.BACKEND_NAMES, default=s, help="claude|codex|kiro|gemini|opencode|copilot|aider|goose|amp|qwen|grok|custom use the CLI's own login or key; api uses an API key")
     p.add_argument("--no-picker", dest="no_picker", action="store_true", default=s, help="do not ask which AI to use at startup")
     p.add_argument("--title", default=s, help="title for the memory handoff and history (default: the first task line)")
     p.add_argument("--yolo", action="store_true", default=s, help="bridge backends: run tools WITHOUT approval or sandbox (dangerous)")
@@ -64,6 +88,7 @@ def _common() -> argparse.ArgumentParser:
 def build_parser() -> argparse.ArgumentParser:
     com = _common()
     ap = argparse.ArgumentParser(prog="jade", description="Jade CLI: a terminal agent with Jade's flows built in.", parents=[com])
+    ap.format_help = lambda: ux.help_text(Console().c) + "\n"  # `jade --help`: commands grouped by area, with examples
     ap.add_argument("--version", action="store_true")
     sub = ap.add_subparsers(dest="cmd")
     r = sub.add_parser("run", parents=[com], help="run one task end to end")
@@ -72,7 +97,11 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("task", nargs="+")
     sv = sub.add_parser("serve", parents=[com], help="machine mode for Jade Desktop: JSON lines on stdin/stdout")
     sv.add_argument("--jsonl", action="store_true", required=True, help="speak JSON lines (the only supported protocol)")
-    sub.add_parser("doctor", parents=[com], help="check the environment")
+    sub.add_parser("doctor", parents=[com], help="check the environment and every feature")
+    sub.add_parser("onboard", parents=[com], help="first-run setup: AI login, project, skills")
+    sub.add_parser("update", parents=[com], help="check GitHub for a newer release (read only)")
+    cm = sub.add_parser("commands", parents=[com], help="the command list (for editors and the desktop app)")
+    cm.add_argument("--json", action="store_true", help="print JSON (the default; kept for clarity)")
     sk = sub.add_parser("skills", parents=[com], help="list installed skills and triggers (candidates: the learned ones)")
     sk.add_argument("what", nargs="?", choices=["candidates"])
     m = sub.add_parser("memory", parents=[com], help="jade-memory: brief|search|list|stats")
@@ -151,6 +180,7 @@ class Runtime:
     """Everything one session needs."""
 
     def __init__(self, args, console: Console, input_fn, provider=None, readonly: bool = False):
+        _load()
         self.console = console
         self.root = find_root(getattr(args, "root", None))
         self.cfg = cfgmod.load()
@@ -253,7 +283,7 @@ class Runtime:
             self.backend_name, self.bridge = "api", None
             return True
         if name not in backmod.BACKENDS:
-            self.console.status("err", f"unknown backend '{name}'")
+            self.console.status("err", f"unknown backend '{name}'. Fix: use one of {', '.join(ux.BACKEND_NAMES)}")
             return False
         b = backmod.make(name, self.cfg, self.root, "yolo" if self.yolo else ("edit" if self.sess.auto else "read"), getattr(self, "account", None))
         if not b.locate():
@@ -265,8 +295,18 @@ class Runtime:
         self.backend_name, self.bridge = name, b
         return True
 
+    def status_state(self) -> dict:
+        st = self.hud_state()
+        st["backend"] = self.backend_name or "-"
+        st["mode"] = "yolo" if self.yolo else ("auto" if self.sess.auto else "plan")
+        st["agents"] = self.agents_mode + (f" x{self.agents_max}" if self.agents_mode == "parallel" else "")
+        return st
+
     def show_hud(self, _state=None) -> None:
-        self.console.hud(self.hud_state())
+        if getattr(self, "compact", False):  # the interactive session: one line that follows the terminal width
+            self.console.write(ux.status_line(self.status_state(), self.console.width, self.console.c))
+        else:
+            self.console.hud(self.hud_state())
 
     def ensure_provider(self, interactive: bool = False) -> bool:
         if self.provider:
@@ -371,8 +411,12 @@ def slash(rt: Runtime, line: str) -> bool:
     if cmd in ("/exit", "/quit"):
         return False
     if cmd == "/help":
-        for name, desc in SLASH_HELP:
-            con.write(con.c("cyan", f"{name:<18}") + desc)
+        found = ux.search_help(rest, SLASH_HELP) if rest else SLASH_HELP
+        wide = max([len(n) for n, _ in found] + [16]) + 2
+        for name, desc in found:
+            con.write(con.c("cyan", f"{name:<{wide}}") + desc)
+        if not found:
+            con.status("warn", f"nothing matches '{rest}'. Fix: /help alone lists everything")
     elif cmd == "/recall":
         from .recall_cmd import show
 
@@ -486,7 +530,7 @@ def slash(rt: Runtime, line: str) -> bool:
                 rt.agent.reset()
         con.status("info", "conversation cleared")
     else:
-        con.status("warn", "unknown command; /help")
+        con.status("warn", f"unknown command {cmd}. Fix: /help {cmd.lstrip('/')} searches the list")
     return True
 
 
@@ -501,23 +545,51 @@ def run_agents_turn(rt: Runtime, line: str):
     return agentmod.run_turn(rt, line, agentmod.terminal_emit(rt.console), ask)
 
 
+def onboarding(args, console, input_fn) -> None:
+    """First-run setup (see ux.run_onboarding). Applies its answers to `args` so the session that follows uses them."""
+    root = find_root(getattr(args, "root", None))
+    res = ux.run_onboarding(console, input_fn, cfgmod.load(), root, backmod.detect, backmod.pick, backmod.render_panel, skills_mod.list_skills, ux.install_core_skills, cfgmod.set_value)
+    if res["backend"]:
+        args.backend = res["backend"]
+    if res["root"] != root:
+        args.root = str(res["root"])
+
+
+def cmd_onboard(args, console, input_fn) -> int:
+    if not is_tty():
+        console.status("err", "onboarding asks questions, so it needs a terminal. Fix: run `jade onboard` in an interactive terminal")
+        return 2
+    onboarding(args, console, input_fn)
+    return 0
+
+
 def cmd_interactive(args, console, input_fn, provider) -> int:
+    if is_tty() and not provider and not getattr(args, "no_picker", False) and ux.needs_onboarding(cfgmod.load()) and not os.environ.get("JADE_NO_ONBOARD"):
+        onboarding(args, console, input_fn)
     rt = Runtime(args, console, input_fn, provider)
     console.boot(__version__, skip=bool(getattr(args, "no_anim", False)))
     if not rt.ensure_provider(interactive=True):
         return 2
     brief = rt.start_memory(f"{rt.root.name} session")
     rt.build_agent(brief)
-    rt.show_hud()
+    rt.show_hud()  # the full HUD once, then one status line after each turn (it follows the terminal width)
+    rt.compact = True
     first_task = None
     if is_tty():
-        termux.install_readline(SLASH_HELP)
+        termux.install_readline(SLASH_HELP, ux.model_names(rt.cfg))
     try:
         while True:
             try:
-                line = input_fn(console.c("magenta", "jade", bold=True) + console.c("gray", "://") + console.c("cyan", "> ")).strip()
+                raw = input_fn(console.c("magenta", "jade", bold=True) + console.c("gray", "://") + console.c("cyan", "> "))
             except EOFError:
                 break
+            if "\t" in raw:  # Windows without readline: Tab arrives as a character; show what it would complete
+                done, opts = ux.tab_fallback(raw, SLASH_HELP, ux.model_names(rt.cfg))
+                for o in opts[:20]:
+                    console.write(console.c("cyan", "  " + o))
+                console.write(console.c("gray", ("  tab: " + done) if opts else "  tab: nothing to complete"))
+                continue
+            line = raw.strip()
             if not line:
                 continue
             if line.startswith("/"):
@@ -572,6 +644,45 @@ def backend_rows(cfg: dict, root: Path, infos=None) -> list[dict]:
     return rows
 
 
+def doctor_extras(cfg: dict, console) -> list[dict]:
+    """The features added in the last waves: terminal, completion, history, models, gateway, desktop channel, the `jade` command."""
+    import shutil
+
+    rows = []
+
+    def add(name, state, detail):
+        rows.append({"check": name, "role": name, "question": "", "verdict": state, "evidence": detail, "state": state})
+
+    color = "off (NO_COLOR)" if os.environ.get("NO_COLOR") else ("off (plain)" if console.plain else "on")
+    add("terminal", "PASS", f"color {color}; width {shutil.get_terminal_size((100, 24)).columns}; tty {'yes' if is_tty() else 'no'}")
+    try:
+        import readline  # noqa: F401
+
+        comp = "Tab completes slash commands, arguments, models and paths"
+        add("completion", "PASS", comp)
+    except ImportError:
+        add("completion", "PASS", "no readline here: a Tab typed in the prompt lists the options (termux fallback)")
+    hist = flows.history_dir()
+    try:
+        hist.mkdir(parents=True, exist_ok=True)
+        probe = hist / ".doctor"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+        add("history", "PASS", f"{hist} is writable; {len(flows.list_history(1000))} sessions")
+    except OSError as e:
+        add("history", "FAIL", f"{hist} is not writable ({e.__class__.__name__}). Fix: check the folder permissions or set JADE_CONFIG_DIR")
+    keyed = [n for n in ux.PROVIDER_NAMES if n not in cfgmod.NO_KEY and cfgmod.resolve_key(n)[0]]
+    add("models", "PASS" if keyed else "N/A", ("keys for " + ", ".join(keyed)) if keyed else "no API key; the bridge AIs (claude, codex, kiro) need none")
+    gw = cfgmod.config_dir() / "gateway.json"
+    add("gateway", "PASS" if gw.is_file() else "N/A", str(gw) if gw.is_file() else "not set up (jade gateway show; or the Gateway page in Jade Desktop)")
+    chan = cfgmod.config_dir() / "app-channel.json"
+    add("desktop", "PASS" if chan.is_file() else "N/A", "Jade Desktop is running (jade app status)" if chan.is_file() else "Jade Desktop is not running; `jade app` needs it")
+    exe = shutil.which("jade")
+    add("jade command", "PASS" if exe else "N/A", exe or "not on PATH. Fix: Jade Desktop > Settings > Install the jade command, or scripts/install.py")
+    add("update", "N/A", "run `jade update` to check GitHub (read only)")
+    return rows
+
+
 def cmd_doctor(args, console) -> int:
     root = find_root(getattr(args, "root", None))
     cfg = cfgmod.load()
@@ -581,6 +692,7 @@ def cmd_doctor(args, console) -> int:
     rows = flows.doctor_checks(root, cfg)
     infos = backmod.detect(cfg, root)
     rows += backend_rows(cfg, root, infos)
+    rows += doctor_extras(cfg, console)
     console.table("JADE DOCTOR", ["check", "evidence", "state"], rows, "cyan", ("state",))
     backmod.render_panel(console, infos, backmod.default_pick(infos, cfg.get("backend")))
     return 1 if any(r["state"] == "FAIL" for r in rows) else 0
@@ -599,9 +711,10 @@ def cmd_skills(args, console) -> int:
 
 
 def cmd_memory(args, console) -> int:
+    _load()
     mem = Memory(find_root(getattr(args, "root", None)))
     if not mem.available:
-        console.status("err", "jade-memory skill not found")
+        console.status("err", "jade-memory skill not found. Fix: run `jade onboard` to install the Jade skills, or run jade from a Jade checkout")
         return 1
     extra = list(args.rest)
     if args.sub == "search" and not extra:
@@ -677,7 +790,7 @@ def cmd_history(args, console) -> int:
             console.write(f"{i:>2}  {p.stem}  {d.get('status', ''):<14} ~${d.get('cost_estimate_usd', 0):.4f}  {d.get('title', '')}")
         return 0
     if not 0 <= args.index < len(items):
-        console.status("err", "no such session")
+        console.status("err", "no such session. Fix: run `jade history` to see the numbers")
         return 2
     d = flows.load_history(items[args.index])
     for m in d.get("transcript", []):
@@ -685,7 +798,33 @@ def cmd_history(args, console) -> int:
     return 0
 
 
+def fast_path(av: list[str], out=None) -> int | None:
+    """--version, --help, `commands` and `update` need none of the heavy modules. Returns the exit code, or None to go on."""
+    first = av[0] if av else ""
+    if first in ("--version", "-V") and len(av) == 1:
+        print(f"jade {__version__}")
+        return 0
+    if first in ("--help", "-h") and len(av) == 1:
+        print(ux.help_text(Console(out=out).c))
+        return 0
+    if first == "commands" and set(av[1:]) <= {"--json"}:
+        print(json_dumps(ux.commands_payload(SLASH_HELP, ux.model_names(cfgmod.load()))))
+        return 0
+    if first == "update" and len(av) == 1:
+        return ux.cmd_update(Console(out=out))
+    return None
+
+
+def json_dumps(obj) -> str:
+    import json
+
+    return json.dumps(obj, indent=2, ensure_ascii=False)
+
+
 def main(argv=None, provider=None, input_fn=None, out=None) -> int:
+    done = fast_path(list(sys.argv[1:] if argv is None else argv), out)
+    if done is not None:
+        return done
     ap = build_parser()
     args = ap.parse_args(argv)
     if args.version:
@@ -703,12 +842,20 @@ def main(argv=None, provider=None, input_fn=None, out=None) -> int:
         from .gateway_cmd import cmd_gateway
 
         return cmd_gateway(args)
+    _load()
     console = Console(out=out, plain=True if getattr(args, "plain", False) else None, anim=not getattr(args, "no_anim", False))
     input_fn = input_fn or input
     cmd = args.cmd
     try:
         if cmd is None:
             return cmd_interactive(args, console, input_fn, provider)
+        if cmd == "update":
+            return ux.cmd_update(console)
+        if cmd == "commands":
+            print(json_dumps(ux.commands_payload(SLASH_HELP, ux.model_names(cfgmod.load()))))
+            return 0
+        if cmd == "onboard":
+            return cmd_onboard(args, console, input_fn)
         if cmd == "run":
             return cmd_task(args, console, input_fn, provider, readonly=False)
         if cmd == "team":

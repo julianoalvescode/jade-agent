@@ -38,7 +38,7 @@ If no pattern gives balanced slices, the story may be wrongly framed. Return to 
 - Cover: happy path, validation, empty state, error state, permission, boundary values, and what must NOT happen.
 - Use rule-style bullets for simple rules. Use Gherkin when examples clarify a rule with several conditions.
 
-### Gherkin rules (pt-BR or the ticket's language)
+### Gherkin rules (English or the ticket's language)
 
 - A scenario is one example of one behavior. Given = starting context, When = one meaningful event, Then = observable outcome. Keep steps in the domain language, not UI clicks, unless the click is the behavior.
 - Prefer a declarative step ("When the customer pays with an expired card") over a procedural list of field entries.

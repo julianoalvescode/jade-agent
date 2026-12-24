@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The jade CLI | Install and commands</title>
+  <meta name="description" content="Install the jade CLI, connect Claude Code, Codex or Kiro with the login you already have, and browse every command.">
+  <meta property="og:title" content="The jade CLI | Install and commands">
+  <meta property="og:description" content="Install the jade CLI, connect Claude Code, Codex or Kiro with the login you already have, and browse every command.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jade Agent">
+  <meta property="og:url" content="https://julianoalvescode.github.io/jade-agent/cli/">
+  <meta property="og:image" content="https://julianoalvescode.github.io/jade-agent/assets/docs/cli-boot.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0b0b1f">
+  <link rel="canonical" href="https://julianoalvescode.github.io/jade-agent/cli/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="../styles.css">
+  <script>document.documentElement.classList.replace('no-js', 'js');</script>
+</head>
+<body data-page="cli" data-root="../">
+  <a class="skip-link" href="#main">Skip to content</a>
+  
+  <header class="site-header">
+    <nav class="container nav" aria-label="Main">
+      <ul class="nav-links nav-left" id="nav-links" data-nav-links>
+        <li><a href="../desktop/">Desktop</a></li>
+        <li><a href="../cli/" aria-current="page">CLI</a></li>
+        <li><a href="../skills/">Skills</a></li>
+        <li><a href="../roles/">Roles</a></li>
+        <li class="nav-m"><a href="../docs/">Docs</a></li>
+        <li class="nav-m"><a href="../changelog/">Changelog</a></li>
+        <li class="nav-m"><a href="../faq/">FAQ</a></li>
+        <li class="nav-m"><a href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
+      </ul>
+      <a class="wordmark" href="../" aria-label="Jade Agent, home" translate="no"><span>Jade</span><span>Agent</span></a>
+      <ul class="nav-links nav-right">
+        <li><a href="../docs/">Docs</a></li>
+        <li><a href="../changelog/">Changelog</a></li>
+        <li><a href="../faq/">FAQ</a></li>
+        <li><a class="nav-box" href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
+      </ul>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" data-nav-toggle>
+        <span class="sr-only">Menu</span>
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="page-head" aria-labelledby="page-title">
+      <div class="container">
+        <p class="eyebrow">Command line</p>
+        <h1 class="display" id="page-title">The jade CLI</h1>
+        <p class="lead">A terminal app that runs Jade’s flows: memory, OpenSpec, the team lifecycle and the quality gate. It uses the AI you already log in to. Nothing to bill, no key to paste.</p>
+      </div>
+    </section>
+    <section class="section alt" id="install" aria-labelledby="install-title">
+      <div class="container">
+        <h2 class="sub-display" id="install-title">Install</h2>
+        <p class="lead">Needs Python 3.10+ and Git, and no packages to install.</p>
+<div class="install cli-install" data-demo>
+          <h3 class="install-title">Run it in four steps</h3>
+          <div class="os-tabs" role="tablist" aria-label="Operating system">
+            <button class="os-tab" type="button" role="tab" id="tab-win" aria-controls="panel-win" aria-selected="true">Windows PowerShell</button>
+            <button class="os-tab" type="button" role="tab" id="tab-nix" aria-controls="panel-nix" aria-selected="false" tabindex="-1">macOS and Linux</button>
+          </div>
+
+          <div role="tabpanel" id="panel-win" aria-labelledby="tab-win" tabindex="0">
+            <ol class="steps">
+              <li><h4>Get Jade</h4>
+                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
+<pre><code>git clone https://github.com/julianoalvescode/jade-agent.git</code></pre></div></li>
+              <li><h4>Check your machine</h4>
+                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
+<pre><code>.\jade-agent\scripts\jade.cmd doctor</code></pre></div></li>
+              <li><h4>Log in to one AI</h4>
+                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
+<pre><code>claude auth login
+# or: codex login
+# or: kiro-cli login</code></pre></div></li>
+              <li><h4>Start Jade in your project</h4>
+                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
+<pre><code>cd C:\path\to\my-project
+C:\path\to\jade-agent\scripts\jade.cmd</code></pre></div></li>
+            </ol>
+          </div>
+
+          <div role="tabpanel" id="panel-nix" aria-labelledby="tab-nix" tabindex="0" hidden>
+            <ol class="steps">
+              <li><h4>Get Jade</h4>
+                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
+<pre><code>git clone https://github.com/julianoalvescode/jade-agent.git</code></pre></div></li>
+              <li><h4>Check your machine</h4>
+                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
+<pre><code>bash jade-agent/scripts/jade doctor</code></pre></div></li>
+              <li><h4>Log in to one AI</h4>
+                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
+<pre><code>claude auth login
+# or: codex login
+# or: kiro-cli login</code></pre></div></li>
+              <li><h4>Start Jade in your project</h4>
+                <div class="code"><button class="copy" type="button" aria-live="polite" data-copy>Copy</button>
+<pre><code>cd /path/to/my-project
+bash /path/to/jade-agent/scripts/jade</code></pre></div></li>
+            </ol>
+          </div>
+
+          <p class="hint">Needs Python 3.10+ and Git, and no packages to install. Pick another AI any time with <code>--backend codex</code> or <code>/backend</code>. Stop a run at an estimated cost with <code>--max-cost 0.05</code> (API key).</p>
+          <h4 class="modes-title">Who may change files</h4>
+          <ul class="modes">
+            <li><code>plan</code> <span>Default. The AI can read and plan, not edit.</span></li>
+            <li><code>--auto</code> <span>The AI may edit files in your project.</span></li>
+            <li><code>--yolo</code> <span><b class="danger">Danger.</b> No approvals and no sandbox. Jade prints a red warning on every turn.</span></li>
+          </ul>
+          <p class="hint">Guides: <a href="../docs/?doc=cli">CLI guide</a> and <a href="../docs/?doc=install">install guide</a>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="session" aria-labelledby="session-title">
+      <div class="container">
+        <h2 class="sub-display" id="session-title">A session</h2>
+        <figure class="term-fig">
+          <div class="term">
+            <div class="app-bar">
+              <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="app-tab">Terminal</span>
+              <span class="app-url" aria-hidden="true">~/acme-web · jade</span>
+            </div>
+            <div class="term-body" data-term tabindex="0" role="img" aria-label="Recorded Jade CLI session. The UPLINKS panel lists Claude Code offline with its login command, Codex and Kiro online, Gemini CLI not installed and the API key offline. The user picks Claude Code, is told to log in, then accepts Codex and saves the choice. The phase tracker moves from 2 Functional to 5 Build to 7 Close, one tool call runs, and the team verdict shows Front end PASS, QA PASS and SRE BLOCKED.">
+              <p class="term-cmd" aria-hidden="true"><span class="t-g t-b">$</span> jade</p>
+              <pre aria-hidden="true"><code><span class="ln"><span class="t-m t-b">scanning uplinks</span><span class="t-d"> ... 0.7s</span></span><span class="ln"><span class="t-m">+- UPLINKS ----------------------------------------------------------------------------------------+</span></span><span class="ln"><span class="t-m">| </span> <span class="t-c t-b">[1] </span><span class="t-w">CLAUDE CODE </span> 2.1.337  <span class="t-a t-b">OFFLINE      </span> <span class="t-d">not logged in -&gt; claude auth login</span>                     <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span><span class="t-m t-b">*</span><span class="t-c t-b">[2] </span><span class="t-w">CODEX       </span> 0.174.0  <span class="t-g t-b">ONLINE       </span> <span class="t-d">plan</span>                                                   <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span> <span class="t-c t-b">[3] </span><span class="t-w">KIRO        </span> 3.14.0   <span class="t-g t-b">ONLINE       </span> <span class="t-d">credits</span>                                                <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span> <span class="t-c t-b">[4] </span><span class="t-w">GEMINI CLI  </span> -        <span class="t-d t-b">NOT INSTALLED</span> <span class="t-d"></span>                                                       <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span> <span class="t-c t-b">[5] </span><span class="t-w">API KEY     </span> -        <span class="t-a t-b">OFFLINE      </span> <span class="t-d">set ANTHROPIC_API_KEY or OPENAI_API_KEY</span>                <span class="t-m"> |</span></span><span class="ln"><span class="t-m">+--------------------------------------------------------------------------------------------------+</span></span><span class="ln"><span class="t-m t-b">Which AI should Jade use?</span><span class="t-d"> [2]</span>: <span class="t-w">1</span></span><span class="ln"><span class="t-a t-b">[WARN] </span>CLAUDE CODE is offline. Log in with: claude auth login. Pick another or log in and restart.</span><span class="ln"><span class="t-m t-b">Which AI should Jade use?</span><span class="t-d"> [2]</span>: <span class="t-w"></span></span><span class="ln"><span class="t-d">Remember this choice? [y/N]: </span><span class="t-w">y</span></span><span class="ln"><span class="t-g t-b">[OK] </span>backend saved: codex (change it with /backend or `jade config set backend &lt;name&gt;`)</span><span class="ln"><span class="t-m">-- JADE://NET </span><span class="t-d">--------------------------------------------------------------------------------------</span></span><span class="ln"><span class="t-m t-b">BACKEND: </span><span class="t-c t-b">CODEX (plan)</span></span><span class="ln"><span class="t-c">node </span><span class="t-w">acme-web</span> <span class="t-c">branch </span><span class="t-w">fix/double-charge</span> <span class="t-c">model </span><span class="t-w">codex</span></span><span class="ln"><span class="t-m">tok </span><span class="t-w">0 in 0 out</span> <span class="t-m">usage </span><span class="t-a">plan usage</span> <span class="t-m">mem </span><span class="t-g">on</span></span><span class="ln"><span class="t-c t-b">[0 CONTEXT 360]</span><span class="t-m"> &gt; </span><span class="t-d">1 INTAKE</span><span class="t-m"> &gt; </span><span class="t-d">2 FUNCTIONAL</span><span class="t-m"> &gt; </span><span class="t-d">3 TECHNICAL</span><span class="t-m"> &gt; </span><span class="t-d">4 DESIGN</span><span class="t-m"> &gt; </span><span class="t-d">5 BUILD</span><span class="t-m"> &gt; </span><span class="t-d">6 REVIEW</span><span class="t-m"> &gt; </span><span class="t-d">7 CLOSE</span></span><span class="ln"><span class="t-m t-b">jade</span><span class="t-d">://</span><span class="t-c">&gt; </span>Customers are charged twice when they double-click Pay. Fix it.</span><span class="ln"><span class="t-g">0 CONTEXT 360</span><span class="t-m"> &gt; </span><span class="t-g">1 INTAKE</span><span class="t-m"> &gt; </span><span class="t-c t-b">[2 FUNCTIONAL]</span><span class="t-m"> &gt; </span><span class="t-d">3 TECHNICAL</span><span class="t-m"> &gt; </span><span class="t-d">4 DESIGN</span><span class="t-m"> &gt; </span><span class="t-d">5 BUILD</span><span class="t-m"> &gt; </span><span class="t-d">6 REVIEW</span><span class="t-m"> &gt; </span><span class="t-d">7 CLOSE</span></span><span class="ln"><span class="t-c">+- TEAM CRITIQUE ----------------------------------------------------------------------------------+</span></span><span class="ln"><span class="t-c">| </span><span class="t-c t-b">Does the rule make sense?: </span>One charge per checkout, whatever the clicks.                        <span class="t-c"> |</span></span><span class="ln"><span class="t-c">| </span><span class="t-c t-b">Does the back end support it?: </span>Yes, the API already accepts an idempotency key.                 <span class="t-c"> |</span></span><span class="ln"><span class="t-c">+--------------------------------------------------------------------------------------------------+</span></span><span class="ln"><span class="t-m t-b">&gt; </span><span class="t-c">codex:shell</span><span class="t-d"> git diff --stat</span></span><span class="ln"><span class="t-g">0 CONTEXT 360</span><span class="t-m"> &gt; </span><span class="t-g">1 INTAKE</span><span class="t-m"> &gt; </span><span class="t-g">2 FUNCTIONAL</span><span class="t-m"> &gt; </span><span class="t-g">3 TECHNICAL</span><span class="t-m"> &gt; </span><span class="t-g">4 DESIGN</span><span class="t-m"> &gt; </span><span class="t-c t-b">[5 BUILD]</span><span class="t-m"> &gt; </span><span class="t-d">6 REVIEW</span><span class="t-m"> &gt; </span><span class="t-d">7 CLOSE</span></span><span class="ln">Pay now blocks while a request is in flight and sends one idempotency key per checkout.</span><span class="ln"><span class="t-g">0 CONTEXT 360</span><span class="t-m"> &gt; </span><span class="t-g">1 INTAKE</span><span class="t-m"> &gt; </span><span class="t-g">2 FUNCTIONAL</span><span class="t-m"> &gt; </span><span class="t-g">3 TECHNICAL</span><span class="t-m"> &gt; </span><span class="t-g">4 DESIGN</span><span class="t-m"> &gt; </span><span class="t-g">5 BUILD</span><span class="t-m"> &gt; </span><span class="t-g">6 REVIEW</span><span class="t-m"> &gt; </span><span class="t-c t-b">[7 CLOSE]</span></span><span class="ln"><span class="t-m">+- TEAM VERDICT -----------------------------------------------------------------------------------+</span></span><span class="ln"><span class="t-m">| </span><span class="t-c t-b">ROLE      | QUESTION        | VERDICT | EVIDENCE                | STATE  </span>                       <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span><span class="t-d">----------+-----------------+---------+-------------------------+--------</span>                       <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span>Front end | States covered? | <span class="t-g t-b">PASS   </span> | button locks in flight  | <span class="t-g t-b">PASS   </span>                       <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span>QA        | Proved?         | <span class="t-g t-b">PASS   </span> | double click = 1 charge | <span class="t-g t-b">PASS   </span>                       <span class="t-m"> |</span></span><span class="ln"><span class="t-m">| </span>SRE       | Seen in prod?   | <span class="t-a t-b">BLOCKED</span> | no dashboard access     | <span class="t-a t-b">BLOCKED</span>                       <span class="t-m"> |</span></span><span class="ln"><span class="t-m">+--------------------------------------------------------------------------------------------------+</span></span><span class="ln"><span class="t-m">-- JADE://NET </span><span class="t-d">--------------------------------------------------------------------------------------</span></span><span class="ln"><span class="t-m t-b">BACKEND: </span><span class="t-c t-b">CODEX (plan)</span></span><span class="ln"><span class="t-c">node </span><span class="t-w">acme-web</span> <span class="t-c">branch </span><span class="t-w">fix/double-charge</span> <span class="t-c">model </span><span class="t-w">codex</span></span><span class="ln"><span class="t-m">tok </span><span class="t-w">24054 in 612 out</span> <span class="t-m">usage </span><span class="t-a">plan usage</span> <span class="t-m">mem </span><span class="t-g">on</span></span><span class="ln"><span class="t-g">0 CONTEXT 360</span><span class="t-m"> &gt; </span><span class="t-g">1 INTAKE</span><span class="t-m"> &gt; </span><span class="t-g">2 FUNCTIONAL</span><span class="t-m"> &gt; </span><span class="t-g">3 TECHNICAL</span><span class="t-m"> &gt; </span><span class="t-g">4 DESIGN</span><span class="t-m"> &gt; </span><span class="t-g">5 BUILD</span><span class="t-m"> &gt; </span><span class="t-g">6 REVIEW</span><span class="t-m"> &gt; </span><span class="t-c t-b">[7 CLOSE]</span></span></code></pre>
+            </div>
+          </div>
+          <figcaption>The panels are printed by the real CLI. The model’s answer is a scripted example. Pick an AI on every start, switch with <code>/backend</code>.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section alt" id="backends" aria-labelledby="backends-title">
+      <div class="container">
+        <h2 class="sub-display" id="backends-title">Five ways to connect</h2>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Backends, scrollable table">
+          <table class="roles backends">
+            <thead>
+              <tr><th scope="col">AI</th><th scope="col">How Jade connects</th><th scope="col">Log in with</th><th scope="col">What it spends</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Claude Code</th><td data-label="How Jade connects">Runs your installed <code>claude</code> in headless mode with your Claude login.</td><td data-label="Log in with"><code>claude auth login</code></td><td data-label="What it spends">Your Claude plan</td></tr>
+              <tr><th scope="row">Codex</th><td data-label="How Jade connects">Runs your installed <code>codex exec</code> with your ChatGPT login.</td><td data-label="Log in with"><code>codex login</code></td><td data-label="What it spends">Your ChatGPT plan</td></tr>
+              <tr><th scope="row">Kiro</th><td data-label="How Jade connects">Runs your installed <code>kiro-cli chat</code> with your Kiro login.</td><td data-label="Log in with"><code>kiro-cli login</code></td><td data-label="What it spends">Kiro credits</td></tr>
+              <tr><th scope="row">Gemini CLI</th><td data-label="How Jade connects">Detected on your machine. Not driven yet.</td><td data-label="Log in with">Not needed</td><td data-label="What it spends">Nothing</td></tr>
+              <tr><th scope="row">API key</th><td data-label="How Jade connects">Calls the Anthropic or an OpenAI-compatible API directly.</td><td data-label="Log in with">Set <code>ANTHROPIC_API_KEY</code> or <code>OPENAI_API_KEY</code></td><td data-label="What it spends">API tokens, with an estimated cost and <code>--max-cost</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Jade never reads another app’s tokens or credential files and calls no private endpoint. She asks each CLI for its own login status, and detection never sends a prompt.</p>
+      </div>
+    </section>
+
+    <section class="section" id="commands" aria-labelledby="commands-title">
+      <div class="container">
+        <h2 class="sub-display" id="commands-title">Commands</h2>
+        <p class="lead">Every command, from <code>jade commands --json</code>. Type to search or pick a group.</p>
+        <div class="filter" data-filter hidden>
+          <label class="sr-only" for="cmd-search">Search commands</label>
+          <input id="cmd-search" type="search" placeholder="Search commands" autocomplete="off">
+          <div class="chips-row" data-chips role="group" aria-label="Command groups"></div>
+        </div>
+        <p class="sr-only" role="status" aria-live="polite" data-status></p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Commands, scrollable table">
+          <table class="roles cmds">
+            <thead><tr><th scope="col">Command</th><th scope="col">What it does</th><th scope="col">Usage</th><th scope="col">Example</th></tr></thead>
+            <tbody data-commands></tbody>
+          </table>
+        </div>
+        <p class="empty" data-empty hidden>No command matches. Clear the search to see them all.</p>
+        <p class="empty" data-fail hidden>The command list could not load. See the <a href="../docs/?doc=cli">CLI guide</a>.</p>
+        <noscript><p class="empty">The command table needs JavaScript. The same list is in the <a href="../docs/?doc=cli">CLI guide</a>.</p></noscript>
+      </div>
+    </section>
+
+    <section class="section alt" id="examples" aria-labelledby="examples-title">
+      <div class="container">
+        <h2 class="sub-display" id="examples-title">Cheat sheet</h2>
+        <figure class="term-fig">
+          <div class="term">
+            <div class="app-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="app-tab">Terminal</span><span class="app-url" aria-hidden="true">~/acme-web</span></div>
+            <div class="term-body" tabindex="0" role="img" aria-label="Example commands: jade run, jade run with auto and a cost cap, jade team, jade gate, jade doctor, jade with a backend flag and jade config set backend."><pre aria-hidden="true"><code><span class="ln"><span class="t-d"># Work</span></span><span class="ln"><span class="t-g t-b">$</span> jade run "add a retry to the uploader"</span><span class="ln"><span class="t-g t-b">$</span> jade run --auto --max-cost 0.50 fix the failing test</span><span class="ln"><span class="t-g t-b">$</span> jade team "is this migration safe?"</span><span class="ln"><span class="t-g t-b">$</span> jade gate</span><span class="ln"> </span><span class="ln"><span class="t-d"># Setup and checks</span></span><span class="ln"><span class="t-g t-b">$</span> jade doctor</span><span class="ln"><span class="t-g t-b">$</span> jade --backend codex</span><span class="ln"><span class="t-g t-b">$</span> jade config set backend codex</span></code></pre></div>
+          </div>
+          <figcaption>Commands only. Output depends on your machine and the AI you pick.</figcaption>
+        </figure>
+        <p class="hint">More in the <a href="../docs/?doc=cli">CLI guide</a> and the <a href="../docs/?doc=install">install guide</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-meta">
+        <p>Jade 2.6.1 · the agent that thinks like a team</p>
+        <ul>
+          <li><a href="../desktop/">Desktop</a></li>
+          <li><a href="../cli/">CLI</a></li>
+          <li><a href="../skills/">Skills</a></li>
+          <li><a href="../roles/">Roles</a></li>
+          <li><a href="../docs/">Docs</a></li>
+          <li><a href="../changelog/">Changelog</a></li>
+          <li><a href="../faq/">FAQ</a></li>
+          <li><a href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
+          <li><a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a></li>
+        </ul>
+      </div>
+      <p class="footer-word" aria-hidden="true">JADE</p>
+    </div>
+  </footer>
+
+  <script src="../script.js" defer></script>
+  <script src="../pages.js" defer></script>
+</body>
+</html>

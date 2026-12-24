@@ -114,7 +114,7 @@
     const m = ev.data;
     if (!m || typeof m !== 'object') return;
     switch (m.t) {
-      case 'ready': S.ready = true; S.outbox.splice(0).forEach((x) => S.frame.contentWindow.postMessage(x, FRAME_ORIGIN)); pushSettings(); break;
+      case 'ready': S.ready = true; S.outbox.splice(0).forEach((x) => S.frame.contentWindow.postMessage(x, FRAME_ORIGIN)); pushSettings(); pushTheme(); break;
       case 'dirty': { const t = tabOf(m.path); if (t) { t.dirty = m.dirty === true; if (t.dirty) t.preview = false; paintTabs(); } break; }
       case 'cursor': S.cursor = m; paintStatus(); break;
       case 'save': if (m.path) save(m.path); break;
@@ -129,6 +129,12 @@
     }
   }
   win.addEventListener('message', onFrameMessage);
+  // the Monaco colors come from the active theme (features/themes.js); the frame has none of its own
+  function pushTheme() {
+    const th = win.jadeApp && win.jadeApp.themes && win.jadeApp.themes.monaco();
+    if (th) postFrame({ t: 'theme', monaco: th.data, vars: th.vars });
+  }
+  win.addEventListener('jade-theme', pushTheme);
   function pushSettings() {
     const s = S.settings;
     postFrame({ t: 'settings', settings: { fontSize: s.fontSize, wordWrap: s.wordWrap ? 'on' : 'off', tabSize: s.tabSize, minimap: s.minimap } });

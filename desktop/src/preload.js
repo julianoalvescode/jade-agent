@@ -14,7 +14,7 @@ const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'star
   'gatewayChannelStart', 'gatewayChannelStop', 'gatewayPairStart', 'gatewayTeamsLogin', 'gatewayTeamsChats', 'gatewayTeamsPick',
   'modelsState', 'modelsSave', 'modelsList', 'modelsTest', 'modelsPick', 'modelsRoutes',
   'runtimeGet', 'runtimeSet', 'runtimeTest', 'exportSessions',
-  'editorTree', 'editorFiles', 'editorRead', 'editorWrite', 'editorCreate', 'editorRename', 'editorDelete', 'editorStat', 'editorSearch', 'editorHead', 'workspaceBranches', 'workspaceCreate', 'workspaceList', 'workspaceMerge', 'workspaceArchive', 'workspaceDeleteBranch', 'workspacePr', 'workspaceTouch', 'reposStatus', 'dropPrepare', 'dropCopy', 'projectsGet', 'projectsDispatch', 'projectsTree', 'projectsScan', 'projectReveal', 'agentsInfo', 'usage', 'accountSave', 'accountRemove', 'accountDefault', 'setAccount', 'customCliSave', 'customCliClear', 'customCliTest', 'appReply'];
+  'editorTree', 'editorFiles', 'editorRead', 'editorWrite', 'editorCreate', 'editorRename', 'editorDelete', 'editorStat', 'editorSearch', 'editorHead', 'workspaceBranches', 'workspaceCreate', 'workspaceList', 'workspaceMerge', 'workspaceArchive', 'workspaceDeleteBranch', 'workspacePr', 'workspaceTouch', 'reposStatus', 'dropPrepare', 'dropCopy', 'projectsGet', 'projectsDispatch', 'projectsTree', 'projectsScan', 'projectReveal', 'agentsInfo', 'usage', 'usageLive', 'accountAdd', 'accountStatus', 'accountRename', 'accountSave', 'accountRemove', 'accountDefault', 'setAccount', 'customCliSave', 'customCliClear', 'customCliTest', 'appReply'];
 const DEVICES = ['devicesState', 'devicesStart', 'devicesStop', 'devicesShot', 'devicesInput', 'devicesInstall', 'devicesIos', 'computerState', 'computerSet', 'computerSources', 'computerPick', 'computerStop', 'computerShot'];
 INVOKE.push(...DEVICES);
 
@@ -24,12 +24,15 @@ const REMOTE = ['remoteState', 'remoteSshConfig', 'remoteHostSave', 'remoteHostR
   'companionState', 'companionStart', 'companionStop', 'companionPair', 'companionRevoke', 'companionRevokeAll',
   'botsState', 'botsRuleSave', 'botsRuleDelete', 'botsRuleToggle', 'botsMailSave', 'botsMailCheck', 'botsPollNow', 'botsRunNow'];
 INVOKE.push(...REMOTE);
-const STUDIO = ['studioDesign', 'fileOpen', 'fileBounds', 'fileClose', 'dictateStatus', 'dictateTranscribe', 'themesState', 'themesSelect', 'themesImport', 'themesExport', 'themesDelete', 'pluginsList', 'pluginsEnable'];
+const STUDIO = ['studioDesign', 'fileOpen', 'fileBounds', 'fileClose', 'dictateStatus', 'dictateTranscribe', 'themesState', 'themesSelect', 'themesFollow', 'themesAccent', 'themesFonts', 'themesImport', 'themesImportVSCode', 'themesExport', 'themesDelete', 'pluginsList', 'pluginsEnable'];
 INVOKE.push(...STUDIO);
 
 const CLAUDE = ['knowledgeGet', 'knowledgeAction', 'knowledgeAddFiles', 'artifactPut', 'artifactSave', 'branchFork', 'branchSwitch', 'sessionsOverview', 'sessionSummary', 'sessionMessage', 'sessionArchive',
   'shortcutsGet', 'shortcutsSet', 'quickOpen', 'captureSources', 'capturePick', 'captureSave'];
 INVOKE.push(...CLAUDE);
+
+const CLITAB = ['cliStart', 'cliSend', 'cliStop', 'cliCommands', 'cliInstallState', 'cliInstall', 'cliUninstall'];
+INVOKE.push(...CLITAB);
 
 const api = {};
 for (const name of INVOKE) api[name] = (payload) => ipcRenderer.invoke('jade:' + name, payload);
@@ -50,6 +53,7 @@ api.onPreview = listen('jade:preview');
 api.onTerm = listen('jade:term');
 api.onAppAction = listen('jade:appaction');
 api.onDevices = listen('jade:devices');
+api.onTheme = listen('jade:theme'); // the saved theme changed (any window): every window repaints at once
 api.onQuick = listen('jade:quick'); // a prompt typed in the quick-entry window
 
 contextBridge.exposeInMainWorld('jade', Object.freeze(api));

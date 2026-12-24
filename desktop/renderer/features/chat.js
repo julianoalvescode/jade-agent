@@ -119,9 +119,9 @@
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Message actions');
     const now = new Date();
-    const t = el('time', 'stamp', now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    const t = el('time', 'stamp', now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }));
     t.setAttribute('datetime', now.toISOString());
-    t.title = now.toLocaleString();
+    t.title = now.toLocaleString('en-US');
     bar.appendChild(t);
     items.forEach((it) => {
       const b = btn('act' + (it.latest ? ' act-latest' : ''), it.label, it.icon, null, it.title);

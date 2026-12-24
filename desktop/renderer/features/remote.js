@@ -183,8 +183,8 @@
     const svg = document.createElementNS(SVGNS, 'svg');
     svg.setAttribute('viewBox', `-4 -4 ${q.size + 8} ${q.size + 8}`); svg.setAttribute('class', 'rm-qr'); svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', 'QR code with the one-time pairing link'); svg.setAttribute('shape-rendering', 'crispEdges');
-    const bg = document.createElementNS(SVGNS, 'rect'); bg.setAttribute('x', '-4'); bg.setAttribute('y', '-4'); bg.setAttribute('width', String(q.size + 8)); bg.setAttribute('height', String(q.size + 8)); bg.setAttribute('fill', '#ffffff');
-    const p = document.createElementNS(SVGNS, 'path'); p.setAttribute('d', q.path); p.setAttribute('fill', '#000000');
+    const bg = document.createElementNS(SVGNS, 'rect'); bg.setAttribute('x', '-4'); bg.setAttribute('y', '-4'); bg.setAttribute('width', String(q.size + 8)); bg.setAttribute('height', String(q.size + 8)); bg.style.fill = 'var(--paper)'; // a QR code is dark on light in every theme
+    const p = document.createElementNS(SVGNS, 'path'); p.setAttribute('d', q.path); p.style.fill = 'var(--ink)';
     svg.appendChild(bg); svg.appendChild(p);
     return svg;
   }

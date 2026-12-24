@@ -48,6 +48,7 @@ let scheduler = null;
 let anyAgents = null;
 let devicesApi = null;
 let knowledgeApi = null;
+let cliApi = null; // the Jade CLI page and the jade command (src/clitab.js)
 let quickApi = null;
 const pickedFiles = new Set();
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -226,6 +227,10 @@ function registerIpc() {
   reportsApi = require('./reports').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, shell, BrowserWindow, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-report-tour', name) : null });
   gatewayApi = require('./gateway').register({ handle, send, readSettings, writeSettings, safeStorage: require('electron').safeStorage, getPython: () => python, enginePath, home: () => app.getPath('home'), folderExists: (f) => fs.existsSync(f) && fs.statSync(f).isDirectory(),
   approve: (id, answer) => call('approve', { approval_id: id, answer }) });
+  cliApi = require('./clitab').register({
+    handle, send, readSettings, getPython: () => python, enginePath, home: () => app.getPath('home'), folderExists: (f) => fs.existsSync(f) && fs.statSync(f).isDirectory(),
+    confirm: async (message, detail) => (await dialog.showMessageBox(win, { type: 'question', buttons: ['Continue', 'Cancel'], defaultId: 1, cancelId: 1, message, detail, noLink: true })).response === 0,
+  });
   modelsApi = require('./models').register({ handle, call, readSettings, writeSettings });
   remoteApi = require('./remote').register({ handle, send, readSettings, writeSettings, enginePath });
   companionApi = require('./companion').register({ handle, send, readSettings, writeSettings, call, validate: v, rendererDir: path.join(__dirname, '..', 'renderer') });
@@ -563,9 +568,16 @@ function harden() {
   });
 }
 
+// the window's first paint: the saved theme's background, not a fixed navy
+function startBackground() {
+  const st = require('./lib/themestate').resolveState(readSettings(), nativeTheme.shouldUseDarkColors);
+  const t = st.themes.find((x) => x.id === st.effective) || st.themes[0];
+  return require('../renderer/themes-core').resolveColors(t).win;
+}
+
 function createWindow() {
   win = new BrowserWindow({
-    width: 1280, height: 820, minWidth: 880, minHeight: 600, show: false, backgroundColor: '#07071a', title: 'Jade',
+    width: 1280, height: 820, minWidth: 880, minHeight: 600, show: false, backgroundColor: startBackground(), title: 'Jade',
     // packaged builds have no build/ folder: the icon ships in renderer/assets (copied by prepare-assets.js)
     icon: path.join(__dirname, '..', 'renderer', 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), autoHideMenuBar: true,
     webPreferences: {
@@ -961,10 +973,10 @@ async function tourMcp(js, until, shot, sleep) {
 // markdown tour: the table from a user's screenshot plus a task list, rendered by the real renderer inside a chat answer
 async function tourMarkdown(js, shot) {
   const md = [
-    'Resumo do dia, direto da sessão:',
-    '| Horário | Frente | O que foi feito |', '|---|:---:|---|',
-    '| 09:00 | **Chat** | Corrigi o `parse()` das tabelas GFM |', '| 10:30 | Agentes | Cards e drawer usam o mesmo `markdown.js` |', '| 14:00 | ~~Docs~~ | Adiado |',
-    '', '- [x] Tabelas', '- [ ] Revisar o drawer', '  - item aninhado', '', '> Streaming: a tabela incompleta aparece como texto até fechar.',
+    'Summary of the day, straight from the session:',
+    '| Time | Area | What was done |', '|---|:---:|---|',
+    '| 09:00 | **Chat** | Fixed `parse()` for GFM tables |', '| 10:30 | Agents | Cards and drawer share one `markdown.js` |', '| 14:00 | ~~Docs~~ | Postponed |',
+    '', '- [x] Tables', '- [ ] Review the drawer', '  - nested item', '', '> Streaming: an incomplete table shows as text until it closes.',
   ].join('\n');
   await js(`(() => { const chat = document.getElementById('chat'); const wrap = document.createElement('div'); wrap.className = 'msg msg-jade'; const a = document.createElement('div'); a.className = 'answer'; wrap.appendChild(a); chat.appendChild(wrap); const m = window.JadeMarkdown; m.render(document, m.parse(${JSON.stringify(md)}), a, {}); chat.scrollTop = chat.scrollHeight; })()`);
   await shot('markdown-table');
@@ -1011,6 +1023,7 @@ async function tour() {
     await js("document.querySelector('#panel .file-row').click()");
     await until("document.querySelectorAll('#panel .panel-diff span').length > 1", 15000);
     await shot('panel-diff');
+    await require('./themes-tour').tourThemes({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await js("document.getElementById('panel-tab-context').click()");
     await shot('panel-context');
     await js("document.getElementById('panel-tab-files').click()");
@@ -1085,6 +1098,7 @@ async function tour() {
   await tourMcp(js, until, shot, sleep);
     await require('./learn-tour').tourLearn({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./gateway-tour').tourGateway({ gateway: gatewayApi, js, until, shot });
+    await require('./cli-tour').tourCli({ python, enginePath: enginePath(), root: TOUR_ROOT, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./remote-tour').tourRemote({ companion: companionApi, shotDir: SHOT_DIR, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./models-tour').tourModels({ js, until, shot, sleep });
     await require('./runtime-tour').tourRuntime({ js, until, shot, record: (m) => console.error('[tour] failed', m) });
@@ -1097,6 +1111,7 @@ async function tour() {
     await shot('6-yolo-confirm');
     await js("document.getElementById('yolo-modal').close('cancel')");
     await require('./anyagents-tour').tourAnyAgents({ js, until, shot });
+    await require('./usagebar-tour').tourUsageBar({ js, until, shot });
     await require('./polish-tour').tourShots({ js, shot, sleep, win, shotDir: SHOT_DIR });
   } catch (e) {
     console.error('[tour] failed', e);
@@ -1130,6 +1145,7 @@ app.whenReady().then(async () => {
   const ok = await startEngine();
   if (!SHOT_DIR && gatewayApi) gatewayApi.init();
   if (botsApi) botsApi.start();
+  if (cliApi && !SHOT_DIR) cliApi.refresh(); // an installed jade command follows this app's engine folder
   if (ok && SHOT_DIR && process.argv.includes('--tour')) setTimeout(tour, 1500);
   if (ok && SHOT_DIR && process.argv.includes('--tour-polish')) setTimeout(tourPolishOnly, 1500);
 });
@@ -1144,7 +1160,8 @@ app.on('before-quit', async (e) => {
   if (quitting || (!engine && !(gatewayApi && gatewayApi.running()))) return;
   e.preventDefault();
   quitting = true;
-  try { if (gatewayApi) await gatewayApi.shutdown(); } catch { /* exiting anyway */ }
+  try { if (cliApi) await cliApi.shutdown(); } catch { /* exiting anyway */ }
+    try { if (gatewayApi) await gatewayApi.shutdown(); } catch { /* exiting anyway */ }
   try { if (engine) await engine.stop(); } catch { /* exiting anyway */ }
   app.quit();
 });

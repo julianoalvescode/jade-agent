@@ -1,0 +1,31 @@
+/* Jade Desktop: the Jade CLI page. Tokens from styles.css, 8-point grid. The ANSI classes mirror the CLI's own palette (cli/jade_cli/ui.py). */
+
+.cli-bar { flex-wrap: wrap; gap: 8px; }
+.cli-bar .cli-install { margin-left: auto; }
+.cli-chip { text-transform: none; }
+.cli-out { height: 480px; max-height: calc(100vh - 520px); min-height: 240px; overflow: auto; padding: 16px; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); font: 13px/1.5 var(--font-mono); color: var(--text); }
+.cli-out:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.cli-line { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.5em; }
+.cli-empty { margin: 0; font: 14px var(--font-body); }
+.cli-row { display: flex; gap: 8px; margin-top: 8px; }
+.cli-input { flex: 1 1 auto; font-family: var(--font-mono); }
+.cli-hint { margin: 8px 0 0; }
+.cli-hint.warn { color: var(--warning); }
+.cli-note { flex-basis: 100%; margin: 0; }
+
+.cli-suggs { list-style: none; margin: 8px 0 0; padding: 4px; background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--radius); max-height: 240px; overflow: auto; }
+.cli-suggs[hidden] { display: none; }
+.cli-sugg { display: flex; gap: 16px; padding: 4px 8px; border-radius: 4px; font: 13px var(--font-mono); cursor: pointer; }
+.cli-sugg.on, .cli-sugg:hover { background: var(--blue-deep); }
+.cli-sugg-name { flex: 0 0 auto; color: var(--text); }
+.cli-sugg-sum { font-family: var(--font-body); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ansi-cyan { color: var(--ansi-cyan); }
+.ansi-magenta { color: var(--ansi-magenta); }
+.ansi-green { color: var(--ansi-green); }
+.ansi-amber { color: var(--ansi-yellow); }
+.ansi-red { color: var(--ansi-red); }
+.ansi-gray { color: var(--ansi-bright-black); }
+.ansi-white { color: var(--ansi-white); }
+.ansi-bold { font-weight: 700; }
+.ansi-dim { opacity: 0.7; }
