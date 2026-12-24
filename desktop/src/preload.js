@@ -8,7 +8,8 @@ const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'star
   'memoryList', 'memorySearch', 'skillsList', 'skillRead', 'settingsGet', 'settingsSet', 'setAgents', 'cancelAgent',
   'reviewCommentSend', 'fileAccept', 'fileReject', 'agentMerge', 'agentDiscard', 'board', 'checkpoints', 'rewind', 'steer', 'sideAsk', 'previewOpen', 'previewBounds', 'previewNav', 'previewExternal', 'previewLog', 'previewClear', 'previewShot', 'runCommand', 'runCancel', 'runOutput', 'ghStatus', 'ghChecks', 'ghPrCreate', 'adoStatus', 'adoWorkItem', 'adoMyItems', 'adoPrStatus', 'compare', 'setAutoReview', 'schedulesList', 'scheduleSave', 'scheduleDelete', 'scheduleRunNow',
   'connectState', 'connectSave', 'jiraStatus', 'jiraIssue', 'jiraMyIssues', 'figmaStatus', 'figmaFile', 'figmaAttach', 'datadogStatus', 'datadogMonitors', 'datadogLogs',
-  'mcpState', 'mcpSave', 'mcpCustomSave', 'mcpRemove', 'mcpTest', 'mcpDocs', 'mcpPlan', 'mcpApply', 'reportData', 'reportSave', 'reportOpen', 'reportReveal'];
+  'mcpState', 'mcpSave', 'mcpCustomSave', 'mcpRemove', 'mcpTest', 'mcpDocs', 'mcpPlan', 'mcpApply', 'reportData', 'reportSave', 'reportOpen', 'reportReveal',
+  'recallSearch', 'recallSummary', 'recallRebuild', 'recallSet'];
 
 const api = {};
 for (const name of INVOKE) api[name] = (payload) => ipcRenderer.invoke('jade:' + name, payload);

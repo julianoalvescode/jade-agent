@@ -365,6 +365,9 @@ def followup_prompt(results: list[dict]) -> str:
 def run_turn(rt, task: str, emit, ask, on_par=None) -> Result:
     """One user turn: the main run, then (parallel mode, valid marker) the sub-agents and the synthesis turn."""
     con = rt.console
+    from . import recall
+
+    task = recall.maybe_inject(rt, task)  # first turn only, when "Recall past sessions" is on
     tap_console(con)
     con.spawn_lines.clear()
     res = rt.agent.run(task)

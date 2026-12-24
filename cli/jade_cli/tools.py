@@ -16,7 +16,7 @@ MAX_READ = 200_000
 MAX_OUT = 20_000
 SKIP_DIRS = {".git", "node_modules", ".jade", "__pycache__", ".venv", "venv", "dist", "build", ".next"}
 READ_ONLY_TOOLS = {"list_dir", "read_file", "search", "git_status", "git_diff", "memory", "rag_context", "ask_user",
-                   "load_skill", "read_reference", "set_phase", "team_critique", "team_verdict"}
+                   "load_skill", "read_reference", "recall_search", "set_phase", "team_critique", "team_verdict"}
 
 
 class ToolError(Exception):
@@ -271,6 +271,14 @@ def t_team_verdict(sess, rows: list) -> str:
     return "verdict recorded"
 
 
+def t_recall_search(sess, query: str, limit: int = 5, project: str = "") -> str:
+    """Search earlier Jade sessions. Default: this project; project "*" searches all of them."""
+    from . import recall
+
+    proj = None if project == "*" else (project or sess.root.name)
+    return recall.search_text(str(query)[:300], max(1, min(int(limit), 10)), proj)
+
+
 def _s(props: dict, required: list | None = None) -> dict:
     return {"type": "object", "properties": props, "required": required or [], "additionalProperties": False}
 
@@ -287,6 +295,7 @@ TOOLS = {
     "git_diff": (t_git_diff, "git diff (optionally staged).", _s({"staged": {"type": "boolean"}})),
     "memory": (t_memory, "jade-memory: command is brief|search|list|stats|where|status|add; args are CLI args.", _s({"command": _STR, "args": {"type": "array", "items": _STR}}, ["command"])),
     "rag_context": (t_rag_context, "Retrieve short RAG excerpts of project docs.", _s({"query": _STR}, ["query"])),
+    "recall_search": (t_recall_search, "Search earlier Jade sessions (full text). Returns date, id, title and a snippet. Default project: this one; use \"*\" for all.", _s({"query": _STR, "limit": {"type": "integer"}, "project": _STR}, ["query"])),
     "load_skill": (t_load_skill, "Load an installed Jade skill by name.", _s({"name": _STR}, ["name"])),
     "read_reference": (t_read_reference, "Read a reference file inside a skill folder.", _s({"skill": _STR, "path": _STR}, ["skill", "path"])),
     "ask_user": (t_ask_user, "Ask the user a question and wait for the answer.", _s({"question": _STR}, ["question"])),

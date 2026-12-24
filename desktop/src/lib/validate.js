@@ -219,6 +219,7 @@ const UI_SETTINGS = {
   adoOrg: (v) => plainLine(v, 'adoOrg', 200),
   adoProject: (v) => plainLine(v, 'adoProject', 100),
   autoReview: (v) => { if (typeof v !== 'boolean') bad('autoReview must be true or false'); return v; },
+  recallPast: (v) => { if (typeof v !== 'boolean') bad('recallPast must be true or false'); return v; },
 };
 
 function memoryList(p) {

@@ -27,7 +27,7 @@ SLASH_HELP = [
     ("/help", "this list"), ("/model [id]", "show or change the model"), ("/phase [0-7]", "show or set the lifecycle phase"),
     ("/team <task>", "critique only, no edits"), ("/gate", "quality gate matrix of this session"), ("/memory [cmd]", "memory brief|search|list|stats"),
     ("/backend [name]", "show or switch backend (claude|codex|kiro|api)"), ("/cost", "tokens and estimated cost"), ("/diff", "git diff of the project"), ("/undo-last-edit", "revert the last approved edit"),
-    ("/agents [mode] [n]", "single or parallel sub-agents (n = 2..4)"), ("/clear", "forget the conversation (keeps memory)"), ("/exit", "end the session"),
+    ("/agents [mode] [n]", "single or parallel sub-agents (n = 2..4)"), ("/recall <words>", "search earlier sessions"), ("/clear", "forget the conversation (keeps memory)"), ("/exit", "end the session"),
 ]
 
 
@@ -76,8 +76,10 @@ def build_parser() -> argparse.ArgumentParser:
     h = sub.add_parser("history", parents=[com], help="local transcripts (secrets redacted)")
     h.add_argument("index", nargs="?", type=int, default=None)
     from .report_cmd import add_parser as add_report
+    from .recall_cmd import add_parser as add_search
 
     add_report(sub, com)
+    add_search(sub, com)
     return ap
 
 
@@ -318,6 +320,13 @@ def slash(rt: Runtime, line: str) -> bool:
     if cmd == "/help":
         for name, desc in SLASH_HELP:
             con.write(con.c("cyan", f"{name:<18}") + desc)
+    elif cmd == "/recall":
+        from .recall_cmd import show
+
+        if rest:
+            show(con, rest, rt.root.name)
+        else:
+            con.status("warn", "usage: /recall <words>")
     elif cmd == "/backend":
         if not rest:
             infos = backmod.detect(rt.cfg, rt.root)
@@ -608,6 +617,10 @@ def main(argv=None, provider=None, input_fn=None, out=None) -> int:
             from .report_cmd import cmd_report
 
             return cmd_report(args, console)
+        if cmd == "search":
+            from .recall_cmd import cmd_search
+
+            return cmd_search(args, console)
         handler = {"doctor": cmd_doctor, "skills": cmd_skills, "memory": cmd_memory, "spec": cmd_spec, "gate": cmd_gate,
                    "config": cmd_config, "history": cmd_history}[cmd]
         return handler(args, console)
