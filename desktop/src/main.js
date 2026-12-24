@@ -480,6 +480,13 @@ const TOUR_PROMPTS = [
   + 'state) using PASS and N/A. Then one short sentence.',
 ];
 // Evidence only: a few saved sessions (several days, one pinned) so the sessions list has something to group.
+function sampleTranscript() {
+  const m = (role, content) => ({ t: '2026-06-17T09:00:00', role, content: JSON.stringify(content) });
+  return [m('user', 'The login redirect sends people to the home page. Fix it.'),
+    m('assistant', 'The redirect ignored the `next` parameter. I now read it, check it is a local path, and fall back to the dashboard.\n\n- `auth/redirect.ts`: reads `next`\n- one test added'),
+    m('user', 'Add a test for an external URL.'),
+    m('assistant', 'Added: an external `next` is ignored and the user lands on the dashboard.')];
+}
 function seedSessions() {
   const cfg = process.env.JADE_CONFIG_DIR;
   if (!cfg) return;
@@ -491,10 +498,36 @@ function seedSessions() {
     const d = new Date(Date.now() - ago * 86400000 - i * 3600000);
     const id = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}00`;
     const time = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
-    fs.writeFileSync(path.join(dir, id + '.json'), JSON.stringify({ title, status: 'done', project, time, transcript: [] }));
+    fs.writeFileSync(path.join(dir, id + '.json'), JSON.stringify({ title, status: 'done', project, time, transcript: i === 0 ? sampleTranscript() : [] }));
     return id;
   });
   fs.writeFileSync(path.join(cfg, 'sessions_meta.json'), JSON.stringify({ pinned: [ids[2]] }));
+}
+// sessions tour: opening a saved session must keep the live chat; Continue starts a live session seeded with it
+async function tourSessions(js, until, shot) {
+  const fail = (m) => console.error('[tour] failed: sessions: ' + m);
+  const settle = () => js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 600))))');
+  const open = "(() => { const b = Array.from(document.querySelectorAll('#history .sx-main')).find((x) => x.querySelector('.h-title').textContent === 'Fix the login redirect'); if (b) b.click(); return !!b; })()";
+  const live = "document.getElementById('chat').children.length";
+  const before = await js(live);
+  await js('window.jadeApp.actions.loadHistory()');
+  await until("document.querySelectorAll('#history .sx-row').length >= 5", 10000);
+  if (!(await js(open))) return fail('seeded row not found');
+  await until("!document.getElementById('past').hidden", 10000);
+  if (!(await js("document.getElementById('chat').hidden")) || (await js(live)) !== before) fail('the live chat changed when a saved session opened');
+  await settle();
+  await shot('sessions-switch');
+  await js("document.getElementById('past-back').click()");
+  if ((await js("document.getElementById('chat').hidden")) || (await js(live)) !== before) fail('Back did not restore the live chat as it was');
+  if (!(await js("document.querySelectorAll('#history .sx-row').length >= 5"))) fail('the session list emptied after a click');
+  if (!(await js(open)) || !(await until("!document.getElementById('past').hidden", 10000))) return fail('a saved session did not open a second time');
+  await js("document.getElementById('past-continue').click()");
+  if (!(await until("Array.from(document.querySelectorAll('#chat .status-line')).some((n) => n.textContent.startsWith('Continued from'))", 25000))) {
+    return fail('Continue did not start a session: ' + (await js("document.getElementById('toast').textContent")));
+  }
+  if (!(await js("document.getElementById('past').hidden"))) fail('the saved view stayed open after Continue');
+  await settle();
+  await shot('sessions-continue');
 }
 // pages tour: seeds two memory entries (through the real memory script), then shows Memory, Skills and Settings
 async function tourPages(js, until, shot) {
@@ -872,6 +905,7 @@ async function tour() {
     await js("Array.from(document.querySelectorAll('.msg-jade')).pop().querySelector('.msg-actions').style.opacity = '1'");
     await shot('chat-3-options');
     await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+    await tourSessions(js, until, shot);
     await tourControl(js, until, shot, sleep);
     await tourAgents(js, until, shot, sleep);
     await tourReview(js, until, shot, sleep);

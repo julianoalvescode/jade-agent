@@ -145,6 +145,7 @@ class Runtime:
         self.last_status = "done"
         self.last_text = ""
         self.agents_mode, self.agents_max = "single", agentmod.DEFAULT_MAX
+        self.history_id = None  # set by the desktop engine: the history file this live session keeps rewriting
 
     def hud_state(self) -> dict:
         a = self.agent
@@ -265,16 +266,19 @@ class Runtime:
         self.agent = Agent(self.provider, self.sess, system, self.budget, int(self.cfg.get("max_iterations", 25)), hud=self.show_hud)
         agentmod.apply_mode(self)
 
-    def finish(self, title: str) -> None:
-        """Always runs: memory finish + local transcript."""
-        a = self.agent
-        status = self.last_status
-        done = f"status {status}; phase {self.sess.phase}; edits {len(self.sess.edits)}; verdict rows {len(self.sess.verdict)}"
-        if a:
+    def save_history(self, title: str) -> None:
+        """Write the transcript now (after every turn and at the end); a desktop session rewrites one file."""
+        if self.agent and not (self.history_id and not self.agent.transcript):  # an untouched desktop chat leaves no empty entry
             try:
-                flows.save_session(self.sess, a, title, status, getattr(self, "tags", None))
+                flows.save_session(self.sess, self.agent, title, self.last_status, getattr(self, "tags", None), self.history_id, self.backend_name or "")
             except OSError as e:
                 self.console.status("warn", f"could not save history: {e}")
+
+    def finish(self, title: str) -> None:
+        """Always runs: memory finish + local transcript."""
+        status = self.last_status
+        done = f"status {status}; phase {self.sess.phase}; edits {len(self.sess.edits)}; verdict rows {len(self.sess.verdict)}"
+        self.save_history(title)
         if self.memory.available and self.memory.started:
             out = self.memory.finish(title, done, "see team verdict / open items" if status != "done" else "review the diff and open the PR",
                                      failed="" if status == "done" else status)

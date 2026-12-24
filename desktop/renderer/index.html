@@ -89,6 +89,14 @@
           <p>Pick a project folder and an AI, then ask. Jade runs the team lifecycle and proves every criterion.</p>
         </div>
       </section>
+      <section class="chat past" id="past" aria-label="Past session" tabindex="-1" hidden>
+        <div class="past-bar" id="past-bar">
+          <p class="past-note" id="past-note"></p>
+          <button class="btn btn-primary" id="past-continue" type="button">Continue this session</button>
+          <button class="btn" id="past-back" type="button">Back to the current chat</button>
+        </div>
+        <div class="past-body" id="past-body"></div>
+      </section>
 
       <form class="composer" id="composer" autocomplete="off">
         <div class="attachments" id="attachments" aria-label="Attached file paths"></div>
