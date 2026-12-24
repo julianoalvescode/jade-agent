@@ -31,6 +31,7 @@ let python = null;
 let engineError = null;
 let verifyPanes = null;
 let reportsApi = null;
+let gatewayApi = null;
 let scheduler = null;
 const pickedFiles = new Set();
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -63,7 +64,11 @@ function startScheduler() {
     },
     changed: (s) => send('jade:event', { event: 'schedule_update', schedule: s }),
     // the renderer turns this into a bell entry and, while the window is not focused, the system notification (jade:notify)
-    notify: (n) => send('jade:event', { event: 'schedule_run', schedule_id: n.id, status: n.status, title: n.title, body: n.body }),
+    notify: (n) => {
+      send('jade:event', { event: 'schedule_run', schedule_id: n.id, status: n.status, title: n.title, body: n.body });
+      // Deliver to Telegram / Slack / Discord / Teams (src/gateway.js); the renderer shows the outcome as a toast
+      if (gatewayApi && n.deliver && n.deliver !== 'desktop') gatewayApi.deliverTo(n.deliver, n.title, n.text || n.body).then((r) => send('jade:event', { event: 'schedule_delivery', schedule_id: n.id, target: n.deliver, ok: r.ok, error: r.error }));
+    },
   });
   if (!SHOT_DIR) scheduler.start(); // the evidence tour must not start real runs on a timer
 }
@@ -202,6 +207,7 @@ function handle(channel, fn) {
 function registerIpc() {
   verifyPanes = verify.register({ handle, getWin: () => win, send, readSettings, pickedFiles, userData: () => app.getPath('userData') });
   reportsApi = require('./reports').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, shell, BrowserWindow, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-report-tour', name) : null });
+  gatewayApi = require('./gateway').register({ handle, send, readSettings, writeSettings, safeStorage: require('electron').safeStorage, getPython: () => python, enginePath, home: () => app.getPath('home'), folderExists: (f) => fs.existsSync(f) && fs.statSync(f).isDirectory() });
   handle('jade:status', async () => ({
     engine: engine && engine.ready ? 'ready' : (engineError === 'python-missing' ? 'python-missing' : (engine ? 'starting' : 'stopped')),
     python: python ? python.version : null, pythonCmd: python ? [python.cmd, ...python.args].join(' ') : null, version: app.getVersion(), home: app.getPath('home'),
@@ -881,6 +887,7 @@ async function tour() {
     await require('./reports-tour').tourReports({ reports: reportsApi, js, until, shot, shotDir: SHOT_DIR });
     await tourAuto(js, until, shot, sleep);
   await tourMcp(js, until, shot, sleep);
+    await require('./gateway-tour').tourGateway({ gateway: gatewayApi, js, until, shot });
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');
@@ -901,16 +908,18 @@ app.whenReady().then(async () => {
   createWindow();
   if (SHOT_DIR && TOUR_ROOT) writeSettings({ lastRoot: TOUR_ROOT });
   const ok = await startEngine();
+  if (!SHOT_DIR && gatewayApi) gatewayApi.init();
   if (ok && SHOT_DIR && process.argv.includes('--tour')) setTimeout(tour, 1500);
 });
 
 let quitting = false;
 app.on('before-quit', async (e) => {
   if (scheduler) scheduler.stop();
-  if (quitting || !engine) return;
+  if (quitting || (!engine && !(gatewayApi && gatewayApi.running()))) return;
   e.preventDefault();
   quitting = true;
-  try { await engine.stop(); } catch { /* exiting anyway */ }
+  try { if (gatewayApi) await gatewayApi.shutdown(); } catch { /* exiting anyway */ }
+  try { if (engine) await engine.stop(); } catch { /* exiting anyway */ }
   app.quit();
 });
 app.on('window-all-closed', () => app.quit());

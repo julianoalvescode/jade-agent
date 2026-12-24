@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 // Automation: validation of the new IPC payloads, schedule maths (local time), the scheduler with a fake engine, and the renderer's pure helpers.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -32,9 +32,9 @@ test('autoReview and the UI setting take only booleans', () => {
 const base = { title: ' Standup ', prompt: 'Review the open changes.', root: 'C:\\work\\app', backend: 'codex', access: 'read', mode: 'days', days: [5, 1, 1, 3], time: '09:30' };
 test('a schedule is checked field by field and yolo is refused', () => {
   const ok = v.schedule(base);
-  assert.deepEqual(ok, { title: 'Standup', prompt: base.prompt, root: base.root, backend: 'codex', access: 'read', mode: 'days', enabled: true, days: [1, 3, 5], time: '09:30' });
+  assert.deepEqual(ok, { title: 'Standup', prompt: base.prompt, root: base.root, backend: 'codex', access: 'read', deliver: 'desktop', mode: 'days', enabled: true, days: [1, 3, 5], time: '09:30' });
   assert.deepEqual(v.schedule({ ...base, mode: 'hours', everyHours: 6, access: 'edit', enabled: false, id: 'abcdef12-3456' }),
-    { title: 'Standup', prompt: base.prompt, root: base.root, backend: 'codex', access: 'edit', mode: 'hours', enabled: false, everyHours: 6, id: 'abcdef12-3456' });
+    { title: 'Standup', prompt: base.prompt, root: base.root, backend: 'codex', access: 'edit', deliver: 'desktop', mode: 'hours', enabled: false, everyHours: 6, id: 'abcdef12-3456' });
   const bads = [
     { access: 'yolo' }, { access: 'admin' }, { backend: 'auto' }, { backend: 'gemini' }, { title: '' }, { title: 'a'.repeat(81) }, { title: 'a\nb' }, { prompt: '   ' },
     { prompt: 'x'.repeat(20001) }, { root: '' }, { root: 'a\u0001b' }, { mode: 'monthly' }, { days: [] }, { days: [7] }, { days: [1.5] }, { days: 'mon' },
@@ -240,7 +240,7 @@ test('auto-review text for the approval card', () => {
 
 test('schedule form turns into the payload, or says what is missing', () => {
   const f = { title: ' Daily ', prompt: 'Go', root: 'C:\\app', backend: 'codex', access: 'edit', mode: 'days', days: [1, 2], time: '08:15', enabled: true };
-  assert.deepEqual(A.scheduleForm(f).value, { title: 'Daily', prompt: 'Go', root: 'C:\\app', backend: 'codex', access: 'edit', mode: 'days', enabled: true, days: [1, 2], time: '08:15' });
+  assert.deepEqual(A.scheduleForm(f).value, { title: 'Daily', prompt: 'Go', root: 'C:\\app', backend: 'codex', access: 'edit', deliver: 'desktop', mode: 'days', enabled: true, days: [1, 2], time: '08:15' });
   assert.equal(A.scheduleForm({ ...f, id: 'abcdef12-1' }).value.id, 'abcdef12-1');
   assert.deepEqual(A.scheduleForm({ ...f, mode: 'hours', everyHours: '6' }).value.everyHours, 6);
   for (const [patch, text] of [[{ title: ' ' }, /title/], [{ prompt: '' }, /prompt/], [{ root: '' }, /folder/], [{ backend: 'x' }, /AI/], [{ days: [] }, /day/], [{ time: '8:15' }, /time/], [{ mode: 'hours', everyHours: '0' }, /Hours/]]) {

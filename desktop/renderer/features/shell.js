@@ -217,6 +217,7 @@
     const main = btn('sx-main');
     main.appendChild(el('span', 'h-title', h.title || 'Untitled'));
     if ((h.tags || []).includes('scheduled')) main.appendChild(el('span', 'st st-idle sx-tag', 'scheduled'));
+    if ((h.tags || []).includes('telegram')) main.appendChild(el('span', 'st st-idle sx-tag', 'telegram'));
     main.appendChild(el('span', 'h-meta', [fmtTime(h.time), h.project, h.status].filter(Boolean).join(' \u00b7 ')));
     if (sx.current === h.id) main.setAttribute('aria-current', 'true');
     main.addEventListener('click', () => { sx.current = h.id; act().openSession(h.id).then(renderSessions).catch((e) => toast(e.message)); });
@@ -430,7 +431,7 @@
       list.push({ label: 'Agents: ' + mode, group: 'Agents', hint: hooks.agents && hooks.agents.mode() === mode ? 'current' : '', run: () => a.setAgents(mode) });
     });
     list.push({ label: 'Open Settings', group: 'App', hint: '', run: () => a.openSettings() });
-    [['memory', 'Memory'], ['skills', 'Skills'], ['board', 'Board'], ['connections', 'Connections'], ['mcp', 'MCP servers'], ['schedules', 'Schedules'], ['reports', 'Reports'], ['chat', 'Chat']].forEach(([page, nice]) => {
+    [['memory', 'Memory'], ['skills', 'Skills'], ['board', 'Board'], ['connections', 'Connections'], ['mcp', 'MCP servers'], ['schedules', 'Schedules'], ['gateway', 'Gateway'], ['reports', 'Reports'], ['chat', 'Chat']].forEach(([page, nice]) => {
       list.push({ label: 'Open ' + nice, group: 'App', hint: '', run: () => { if (hooks.openPage) hooks.openPage(page); } });
     });
     if (hooks.control) {

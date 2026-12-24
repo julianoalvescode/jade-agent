@@ -40,6 +40,7 @@ function createScheduler(deps) {
     emit(s.id);
     let status = 'done';
     let detail = '';
+    let answer = '';
     let engine = null;
     try {
       if (!deps.exists(s.root)) throw new Error('The project folder no longer exists.');
@@ -64,6 +65,7 @@ function createScheduler(deps) {
       if (result.detail === 'timed out after 30 minutes') engine.request('cancel', {}, 5000).catch(() => {});
       status = result.status === 'done' ? 'done' : (result.status === 'interrupted' ? 'interrupted' : 'error');
       detail = String(result.detail || '').slice(0, 300);
+      answer = String(result.text || '');
       if (denied) detail = [detail, `${denied} approval${denied === 1 ? '' : 's'} refused (nobody was watching)`].filter(Boolean).join('; ');
     } catch (e) {
       status = 'error';
@@ -73,7 +75,7 @@ function createScheduler(deps) {
     }
     patch(s.id, (x) => { x.lastRun = { at: t0, endedAt: now().getTime(), status, detail }; });
     emit(s.id);
-    if (deps.notify) deps.notify({ id: s.id, status, title: status === 'done' ? `Scheduled: ${s.title}` : `Scheduled run did not finish: ${s.title}`, body: detail || (status === 'done' ? 'The run finished. Its transcript is in your sessions.' : status) });
+    if (deps.notify) deps.notify({ id: s.id, status, deliver: s.deliver || 'desktop', text: answer, title: status === 'done' ? `Scheduled: ${s.title}` : `Scheduled run did not finish: ${s.title}`, body: detail || (status === 'done' ? 'The run finished. Its transcript is in your sessions.' : status) });
   }
 
   // Closing the session is what saves the transcript, so wait for the process to exit instead of killing it after a moment.
