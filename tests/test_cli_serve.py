@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "cli"))
 
 from jade_cli import app, config, serve  # noqa: E402
+from jade_cli import backends as backmod  # noqa: E402
 from jade_cli.memory_bridge import Memory  # noqa: E402
 from jade_cli.providers.base import Provider, Response, Usage  # noqa: E402
 
@@ -197,11 +198,13 @@ class ProtocolTests(Base):
         self.start()
         rid = self.req("uplinks", root=self.project)
         e = self.wait(lambda e: e["event"] == "uplinks")
-        self.assertEqual([r["name"] for r in e["uplinks"]], ["claude", "codex", "kiro", "gemini", "api"])
+        self.assertEqual([r["name"] for r in e["uplinks"]], backmod.SLOTS)
         by = {r["name"]: r for r in e["uplinks"]}
         self.assertEqual(by["codex"]["status"], "ONLINE")
         self.assertEqual(by["api"]["status"], "ONLINE")
-        self.assertEqual(by["gemini"]["usable"], False)
+        self.assertEqual(by["gemini"]["usable"], by["gemini"]["installed"])
+        self.assertIn("plan", by["gemini"]["modes"]["read"])
+        self.assertEqual(by["custom"]["status"], "NOT SET UP")
         self.assertEqual(e["default"], "claude")  # logged in via the fake, first in order
         self.assertNotIn(SECRET, json.dumps(self.out.events))
 
@@ -260,7 +263,7 @@ class BridgeSessionTests(Base):
         rid = self.req("set_backend", backend="kiro")
         self.wait(lambda e: e.get("reply_to") == rid)
         self.assertEqual(self.of("session")[-1]["backend"], "kiro")
-        rid = self.req("set_backend", backend="gemini")
+        rid = self.req("set_backend", backend="nope")
         self.assertEqual(self.wait(lambda e: e.get("reply_to") == rid)["event"], "error")
 
     def test_backend_output_is_redacted(self):

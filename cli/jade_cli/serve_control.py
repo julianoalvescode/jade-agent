@@ -282,7 +282,7 @@ class ControlMixin:
 
     def _side_run(self, rt, prompt: str, emit_text) -> str:
         if rt.bridge and modelsmod.helper_provider(rt) is None:
-            b = backmod.make(rt.backend_name, rt.cfg, rt.root, "read")  # a separate, plan-mode instance with no thread to resume
+            b = backmod.make(rt.backend_name, rt.cfg, rt.root, "read", getattr(rt, "account", None))  # a separate, plan-mode instance with no thread to resume
             sink = _SideSink(emit_text)
             res = b.run(prompt, SIDE_SYSTEM, "", sink)
             if res.status != "done":

@@ -37,6 +37,7 @@ let gatewayApi = null;
 let modelsApi = null;
 let runtimeApi = null;
 let scheduler = null;
+let anyAgents = null;
 const pickedFiles = new Set();
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -280,6 +281,7 @@ function registerIpc() {
   handle('jade:compare', async (p) => call('compare', v.compare(p), 30000));
   handle('jade:setAutoReview', async (p) => call('set_auto_review', v.autoReview(p)));
   require('./recall').register({ handle, call }); // cross-session recall: search, summarize, rebuild, setting
+  anyAgents = require('./anyagents').register({ handle, call, getWin: () => win, send, version: app.getVersion() }); // usage, accounts, Custom CLI, `jade app` channel
   handle('jade:schedulesList', async () => scheduler.list());
   handle('jade:scheduleSave', async (p) => {
     const s = v.schedule(p);
@@ -1043,6 +1045,7 @@ async function tour() {
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');
     await js("document.getElementById('yolo-modal').close('cancel')");
+    await require('./anyagents-tour').tourAnyAgents({ js, until, shot });
   } catch (e) {
     console.error('[tour] failed', e);
   }
@@ -1057,6 +1060,7 @@ app.whenReady().then(async () => {
   registerIpc();
   startScheduler();
   createWindow();
+  if (!SHOT_DIR || process.env.JADE_CONFIG_DIR) anyAgents.startChannel().catch((e) => console.warn('app channel not started:', e.message)); // tours without a private config folder never write the real token file
   if (SHOT_DIR && TOUR_ROOT) writeSettings({ lastRoot: TOUR_ROOT });
   const ok = await startEngine();
   if (!SHOT_DIR && gatewayApi) gatewayApi.init();
@@ -1066,6 +1070,7 @@ app.whenReady().then(async () => {
 let quitting = false;
 app.on('before-quit', async (e) => {
   if (scheduler) scheduler.stop();
+  if (anyAgents) anyAgents.stopChannel().catch(() => {}); // the token file goes first: nothing can drive a closing app
   if (quitting || (!engine && !(gatewayApi && gatewayApi.running()))) return;
   e.preventDefault();
   quitting = true;

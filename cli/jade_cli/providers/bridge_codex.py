@@ -12,6 +12,7 @@ class CodexBackend(Backend):
     login_cmd = "codex login"
     bin_names = ("codex",)
     known_paths = ("%LOCALAPPDATA%/Programs/OpenAI/Codex/bin/codex.exe",)
+    account_env = "CODEX_HOME"  # Codex keeps its login in $CODEX_HOME (default ~/.codex)
 
     def login_state(self):
         code, out = self._probe(["login", "status"])

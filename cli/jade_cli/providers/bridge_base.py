@@ -33,6 +33,8 @@ class Turn:
     usage: dict = field(default_factory=dict)
     streamed: bool = False
     announced: set = field(default_factory=set)
+    limits: dict = field(default_factory=dict)  # plan limit info the CLI printed (see usage.py); empty when it prints none
+    estimated: bool = False  # tokens are Jade's own estimate: the CLI printed no usage
 
     def add_text(self, s: str) -> None:
         if s:
@@ -63,6 +65,8 @@ class TurnResult:
     model: str = ""
     usage: dict = field(default_factory=dict)
     error: str = ""
+    limits: dict = field(default_factory=dict)
+    estimated: bool = False
 
 
 def summarize(obj, limit: int = 120) -> str:
@@ -74,10 +78,17 @@ def summarize(obj, limit: int = 120) -> str:
     return str(obj)[:limit]
 
 
-def child_env() -> dict:
-    """API-key variables are removed so the backend uses the user's own plan login, not API billing."""
-    env = {k: v for k, v in os.environ.items() if not _KEYLIKE_ENV.search(k)}
+def child_env(keep_keys: bool = False, extra: dict | None = None) -> dict:
+    """API-key variables are removed so the backend uses the user's own plan login, not API billing.
+
+    keep_keys: for CLIs that only authenticate with a provider key in the environment (Aider, Goose, ...). Jade
+    does not read the key, it only lets the environment pass through; JADE_API_KEY is still removed.
+    extra: variables set for this run only (an account's config dir, a custom CLI's env).
+    """
+    env = {k: v for k, v in os.environ.items() if (k != "JADE_API_KEY" if keep_keys else not _KEYLIKE_ENV.search(k))}
     env["NO_COLOR"] = "1"
+    if extra:
+        env.update({str(k): str(v) for k, v in extra.items()})
     return env
 
 
@@ -108,6 +119,9 @@ class Backend:
     bin_names: tuple = ()
     known_paths: tuple = ()
     supported = True
+    keep_keys = False  # True: the CLI authenticates through a provider key in the environment, do not strip it
+    account_env = ""  # name of the env var that points the CLI at another config dir (CLAUDE_CONFIG_DIR, CODEX_HOME, ...)
+    account_dir = ""  # the config dir of the account chosen for this session ("" = the CLI's default login)
 
     def __init__(self, path: str = "", model: str = "", access: str = "read", root: Path | None = None, timeout: int = 900):
         self.path = path
@@ -138,6 +152,13 @@ class Backend:
 
     probe_timeout = 20.0
 
+    def run_cwd(self) -> str:
+        return str(self.root)
+
+    def run_env(self) -> dict:
+        extra = {self.account_env: self.account_dir} if self.account_env and self.account_dir else {}
+        return child_env(self.keep_keys, extra)
+
     def _probe(self, args: list[str], timeout: float | None = None) -> tuple[int, str]:
         timeout = timeout or self.probe_timeout
         cmd = self.locate()
@@ -145,7 +166,7 @@ class Backend:
             return 127, ""
         try:
             p = subprocess.run([*cmd, *args], capture_output=True, text=True, timeout=timeout, encoding="utf-8",
-                               errors="replace", stdin=subprocess.DEVNULL, env=child_env(), cwd=str(self.root))
+                               errors="replace", stdin=subprocess.DEVNULL, env=self.run_env(), cwd=str(self.root))
             return p.returncode, redact((p.stdout or "") + (p.stderr or ""))
         except subprocess.TimeoutExpired:
             return 124, ""
@@ -166,8 +187,26 @@ class Backend:
     def parse(self, obj: dict, t: Turn) -> None:  # pragma: no cover
         raise NotImplementedError
 
+    def feed(self, line: str, t: Turn) -> None:
+        """One stdout line. The default reads JSON-lines events; plain-text backends override it."""
+        if not line.startswith("{"):
+            return
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            return
+        if isinstance(obj, dict):
+            self.parse(obj, t)
+
+    def finish(self, t: Turn) -> None:
+        """Called once after stdout ended (a backend that prints one JSON blob parses it here)."""
+
+    def cleanup(self) -> None:
+        """Called when the run ends (remove a temp file `build` wrote)."""
+
     _proc = None
     _cancelled = False
+    raw_lines = False  # True: feed() gets the line with its indentation (plain text), not stripped
 
     def cancel(self) -> None:
         """Kill the running backend process tree (called from another thread)."""
@@ -179,13 +218,19 @@ class Backend:
         cmd = self.locate()
         if not cmd:
             return TurnResult("error", error=f"{self.label} not found; install it and run: {self.login_cmd}")
-        args, stdin_text = self.build(prompt, system, session_id)
+        try:
+            args, stdin_text = self.build(prompt, system, session_id)
+            cwd = self.run_cwd()
+        except ValueError as e:
+            self.cleanup()
+            return TurnResult("error", error=str(e))
         t = Turn(sink=sink, session_id=session_id)
         self._cancelled = False
         try:
             proc = subprocess.Popen([*cmd, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                    cwd=str(self.root), env=child_env(), encoding="utf-8", errors="replace", bufsize=1)
+                                    cwd=cwd, env=self.run_env(), encoding="utf-8", errors="replace", bufsize=1)
         except OSError as e:
+            self.cleanup()
             return TurnResult("error", error=f"could not start {self.label}: {redact(str(e))}")
         self._proc = proc
         err_buf: list[str] = []
@@ -216,21 +261,15 @@ class Backend:
             except OSError:
                 pass
             for line in proc.stdout:
-                line = line.strip()
-                if not line.startswith("{"):
-                    continue
-                try:
-                    obj = json.loads(line)
-                except ValueError:
-                    continue
-                if isinstance(obj, dict):
-                    self.parse(obj, t)
+                self.feed(line.rstrip("\r\n") if self.raw_lines else line.strip(), t)
             proc.wait()
+            self.finish(t)
         except KeyboardInterrupt:
             kill_tree(proc)
-            return TurnResult("interrupted", t.text, t.session_id, t.model, t.usage, "interrupted by user")
+            return TurnResult("interrupted", t.text, t.session_id, t.model, t.usage, "interrupted by user", t.limits, t.estimated)
         finally:
             timer.cancel()
+            self.cleanup()
             kill_tree(proc)
             for pipe in (proc.stdout, proc.stderr, proc.stdin):
                 try:
@@ -238,12 +277,12 @@ class Backend:
                 except (OSError, ValueError):
                     pass
         if self._cancelled:
-            return TurnResult("interrupted", t.text, t.session_id, t.model, t.usage, "cancelled by user")
+            return TurnResult("interrupted", t.text, t.session_id, t.model, t.usage, "cancelled by user", t.limits, t.estimated)
         if timed_out.is_set():
-            return TurnResult("timeout", t.text, t.session_id, t.model, t.usage, f"{self.label} timed out after {self.timeout}s")
+            return TurnResult("timeout", t.text, t.session_id, t.model, t.usage, f"{self.label} timed out after {self.timeout}s", t.limits, t.estimated)
         err = t.error
         if not err and proc.returncode not in (0, None):
             tail = redact("".join(err_buf)).strip().splitlines()
             err = f"{self.label} exited with code {proc.returncode}" + (": " + tail[-1][:200] if tail else "")
         status = "error" if err else "done"
-        return TurnResult(status, t.text, t.session_id, t.model, t.usage, err)
+        return TurnResult(status, t.text, t.session_id, t.model, t.usage, err, t.limits, t.estimated)

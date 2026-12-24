@@ -340,7 +340,7 @@ class Parallel:
         name = own or rt.backend_name
         routed = None if own else modelsmod.route_provider(rt, role, None)  # a route with its own API provider beats the bridge CLI
         if name != "api" and (own or rt.bridge) and routed is None:
-            b = backmod.make(name, rt.cfg, workdir, access)
+            b = backmod.make(name, rt.cfg, workdir, access, getattr(rt, "account", None))
             b.model = r.model if own else rt.bridge.model
             return BridgeSession(b, sess, compact_system(workdir, ""), budget, hud=None, yolo=access == "yolo")
         provider = routed or rt.provider

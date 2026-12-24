@@ -12,7 +12,8 @@ const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'star
   'recallSearch', 'recallSummary', 'recallRebuild', 'recallSet',
   'gatewayState', 'gatewaySave', 'gatewayStart', 'gatewayStop', 'gatewayPair', 'gatewayUnpair', 'gatewayTest',
   'modelsState', 'modelsSave', 'modelsList', 'modelsTest', 'modelsPick', 'modelsRoutes',
-  'runtimeGet', 'runtimeSet', 'runtimeTest', 'exportSessions'];
+  'runtimeGet', 'runtimeSet', 'runtimeTest', 'exportSessions',
+  'agentsInfo', 'usage', 'accountSave', 'accountRemove', 'accountDefault', 'setAccount', 'customCliSave', 'customCliClear', 'customCliTest', 'appReply'];
 
 const LEARN = ['learnCandidates', 'learnEdit', 'learnApprove', 'learnReject', 'skillPatchList', 'skillPatchApprove', 'skillPatchReject', 'memorySuggest', 'memorySave', 'profileGet', 'profileSet', 'learnSettings'];
 INVOKE.push(...LEARN);
@@ -32,5 +33,6 @@ api.onEvent = listen('jade:event');
 api.onEngine = listen('jade:engine');
 api.onPreview = listen('jade:preview');
 api.onTerm = listen('jade:term');
+api.onAppAction = listen('jade:appaction');
 
 contextBridge.exposeInMainWorld('jade', Object.freeze(api));

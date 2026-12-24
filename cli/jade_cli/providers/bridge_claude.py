@@ -14,6 +14,7 @@ class ClaudeBackend(Backend):
     login_cmd = "claude auth login"
     bin_names = ("claude",)
     known_paths = ("~/.local/bin/claude.exe", "~/.local/bin/claude")
+    account_env = "CLAUDE_CONFIG_DIR"  # another login = another config dir (Claude Code documents this variable)
 
     def login_state(self):
         code, out = self._probe(["auth", "status"])
@@ -52,6 +53,10 @@ class ClaudeBackend(Backend):
             elif ev.get("type") == "content_block_start" and ev.get("content_block", {}).get("type") == "tool_use":
                 cb = ev["content_block"]
                 t.tool(cb.get("id"), cb.get("name", "tool"))
+        elif ty == "rate_limit_event":  # the plan limit info Claude Code prints in stream-json; kept for the Usage page
+            info = o.get("rate_limit_info") or {}
+            if isinstance(info, dict):
+                t.limits = {k: info[k] for k in ("status", "resetsAt", "rateLimitType", "utilization") if k in info}
         elif ty == "assistant":
             msg = o.get("message", {})
             for b in msg.get("content") or []:

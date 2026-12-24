@@ -115,7 +115,7 @@ class RecallMixin:
             from . import backends as backmod
             from .serve_control import _SideSink
 
-            b = backmod.make(rt.backend_name, rt.cfg, rt.root, "read")
+            b = backmod.make(rt.backend_name, rt.cfg, rt.root, "read", getattr(rt, "account", None))
             sink = _SideSink(lambda _c: None)
             res = b.run(prompt, SUMMARY_SYSTEM, "", sink)
             if res.status != "done":
