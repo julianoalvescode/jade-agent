@@ -326,6 +326,22 @@
         "required": true,
         "help": "Personal or Service Access Token with the permissions you want to give the agent.",
         "as_env": false
+      },
+      {
+        "name": "DD_API_KEY",
+        "label": "Datadog API key (Connections page)",
+        "secret": true,
+        "required": false,
+        "help": "Used by the Connections page to read monitors and logs. The MCP server above does not use it.",
+        "as_env": false
+      },
+      {
+        "name": "DD_APPLICATION_KEY",
+        "label": "Datadog application key (Connections page)",
+        "secret": true,
+        "required": false,
+        "help": "Used with the API key by the Connections page. The MCP server above does not use it.",
+        "as_env": false
       }
     ],
     "headers": [
@@ -548,6 +564,33 @@
     "official": true,
     "url": "http://127.0.0.1:3845/mcp",
     "notes": "Needs the Figma desktop app running with the Dev Mode MCP server enabled."
+  },
+  {
+    "id": "figma-developer",
+    "name": "Figma (API token, community)",
+    "vendor": "GLips (community)",
+    "category": "Design",
+    "description": "Community server that reads Figma files with a personal access token, run locally with npx. Also feeds the Figma card on the Connections page.",
+    "docs_url": "https://github.com/GLips/Figma-Context-MCP",
+    "transport": "stdio",
+    "write_capable": false,
+    "auth": "env",
+    "official": false,
+    "command": "npx",
+    "args": [
+      "-y",
+      "figma-developer-mcp",
+      "--stdio"
+    ],
+    "env": [
+      {
+        "name": "FIGMA_API_KEY",
+        "label": "Figma personal access token",
+        "secret": true,
+        "required": true,
+        "help": "Create one in Figma: Settings > Security > Personal access tokens (file content: read)."
+      }
+    ]
   },
   {
     "id": "slack",

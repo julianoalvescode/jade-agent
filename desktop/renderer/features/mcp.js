@@ -170,6 +170,15 @@
     };
     search.addEventListener('input', () => { S.q = search.value; paintGrid(); });
     paintGrid();
+    if (S.focusId && S.data) {
+      const target = grid.querySelector('.mcp-card[data-id="' + S.focusId.replace(/[^A-Za-z0-9_-]/g, '') + '"]');
+      if (target) {
+        S.focusId = null;
+        target.classList.add('mcp-focus');
+        target.scrollIntoView({ block: 'center' });
+        const b = target.querySelector('button'); if (b) b.focus({ preventScroll: true });
+      }
+    }
     if (S.data) root.appendChild(applySection());
   }
 
@@ -457,6 +466,8 @@
     // tour / test hooks
     demo: (o) => { S.demoTest = o && o.test ? o.test : null; },
     reload: () => load(true),
+    // Called by the Connections page after it opened this page: scroll to the server's card, mark it and focus its button.
+    focus: (id) => { S.focusId = id || null; S.q = ''; paintAll(); },
     openConfigure: (id) => { const s = byId(id); if (s) (s.custom ? openCustom(s) : openConfigure(s)); },
     openCustom: () => openCustom(null),
     openPreview: async (targets) => { S.picks = { ...S.picks, ...targets }; openPreview(await call('mcpPlan', { targets: S.picks, refs: S.refs })); },

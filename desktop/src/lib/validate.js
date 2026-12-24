@@ -497,4 +497,46 @@ function mcpApply(p) {
   if (p.confirm !== true) bad('apply needs an explicit confirmation');
   return out;
 }
-module.exports = { mcpId, mcpSave, mcpCustom, mcpTest, mcpPlan, mcpApply, ValidationError, reviewFile, reviewComments, agentRef, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS, rewind, textOnly, REWIND_MODES, previewOpen, previewBounds, previewNav, runCommand, ghPrCreate, adoWorkItem, adoPrStatus, compare, autoReview, schedule, scheduleId, MAX_SCHEDULES };
+// -- Jira, Figma, Datadog (Connections page) ---------------------------------------------
+const CONN = require('./connectors');
+const oneLine = (v, name, max) => { const s = str(v, name, { max }); if (/[\u0001-\u001f\u007f]/.test(s)) bad(`${name} has control characters`); return s.trim(); };
+
+function connectTool(p) {
+  if (!isObj(p) || !CONN.isTool(p.tool)) bad('tool is not allowed');
+  return p.tool;
+}
+function connectSave(p) {
+  const tool = connectTool(p);
+  const clear = p.clear === undefined ? [] : p.clear;
+  if (!Array.isArray(clear) || clear.length > 8 || !clear.every((n) => typeof n === 'string' && MCP.ENV_RE.test(n))) bad('clear must be a list of setting names');
+  return { tool, values: mcpValues(p.values, 'values'), clear };
+}
+function jiraIssue(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const key = oneLine(p.key, 'key', 40).toUpperCase();
+  if (!/^[A-Z][A-Z0-9_]{1,19}-[0-9]{1,9}$/.test(key)) bad('key looks like ABC-123');
+  return { key };
+}
+function figmaFile(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const out = { file: oneLine(p.file, 'file', 600) };
+  if (!out.file) bad('file is required');
+  if (p.node !== undefined && p.node !== null && p.node !== '') {
+    out.node = oneLine(p.node, 'node', 40);
+    if (!/^[0-9]{1,10}[:-][0-9]{1,10}$/.test(out.node)) bad('node looks like 12:34');
+  }
+  return out;
+}
+function datadogLogs(p) {
+  if (p === undefined || p === null) return {};
+  if (!isObj(p)) bad('payload must be an object');
+  const out = {};
+  if (p.query !== undefined && p.query !== null && p.query !== '') out.query = oneLine(p.query, 'query', 500);
+  if (p.from !== undefined && p.from !== null && p.from !== '') {
+    out.from = oneLine(p.from, 'from', 20);
+    const m = /^now-([0-9]{1,2})m$/.exec(out.from);
+    if (!m || Number(m[1]) < 1 || Number(m[1]) > 15) bad('from is now-1m up to now-15m');
+  }
+  return out;
+}
+module.exports = { connectTool, connectSave, jiraIssue, figmaFile, datadogLogs, mcpId, mcpSave, mcpCustom, mcpTest, mcpPlan, mcpApply, ValidationError, reviewFile, reviewComments, agentRef, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS, rewind, textOnly, REWIND_MODES, previewOpen, previewBounds, previewNav, runCommand, ghPrCreate, adoWorkItem, adoPrStatus, compare, autoReview, schedule, scheduleId, MAX_SCHEDULES };
