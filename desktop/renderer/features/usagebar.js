@@ -31,8 +31,8 @@
   const iconBtn = (name, label, fn, cls) => { const b = el('button', 'ubar-ib' + (cls ? ' ' + cls : '')); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.appendChild(icon(name)); b.addEventListener('click', (e) => { e.stopPropagation(); fn(e); }); return b; };
   const badge = (name) => { const b = el('span', 'ubar-badge ubar-badge-' + name, core.BADGE[name] || name.slice(0, 2)); b.setAttribute('aria-hidden', 'true'); return b; };
 
-  const S = { data: null, lang: core.normLang((doc.documentElement.lang || (root.navigator && root.navigator.language) || 'en')), mode: 'used', pop: false, sub: '', dlg: '', demo: null, busy: false, msg: '', loginOut: '', confirm: '' };
-  const T = () => core.str(S.lang);
+  const S = { data: null, mode: 'used', pop: false, sub: '', dlg: '', demo: null, busy: false, msg: '', loginOut: '', confirm: '' };
+  const T = () => core.str();
   const now = () => (S.demo && S.demo.now) || Math.floor(Date.now() / 1000);
   const ui = {};
   async function call(name, p) {
@@ -65,7 +65,7 @@
     ((S.data && S.data.agents) || []).filter((a) => a.installed !== false).forEach((a) => {
       const seg = el('span', 'ubar-seg'); seg.appendChild(badge(a.name));
       const hasData = (a.windows || []).some((w) => typeof w.used_percent === 'number');
-      seg.appendChild(el('span', 'ubar-txt' + (hasData ? '' : ' ubar-dim'), core.barText(a, now(), S.lang, S.mode)));
+      seg.appendChild(el('span', 'ubar-txt' + (hasData ? '' : ' ubar-dim'), core.barText(a, now(), S.mode)));
       const worst = Math.max(0, ...(a.windows || []).map((w) => w.used_percent || 0));
       if (hasData) seg.dataset.level = core.level(worst);
       list.appendChild(seg);
@@ -86,9 +86,9 @@
     if (!ws.length) { box.appendChild(el('span', 'ubar-note', a.live ? T().afterRun(core.NICE[a.name] || a.label) : T().unavailable)); return box; }
     ws.forEach((w) => {
       const r = el('div', 'ubar-win');
-      r.appendChild(el('span', 'ubar-wl', core.windowLabel(w.id, S.lang)));
+      r.appendChild(el('span', 'ubar-wl', core.windowLabel(w.id)));
       const track = el('span', 'ubar-track'); track.setAttribute('role', 'progressbar'); track.setAttribute('aria-valuemin', '0'); track.setAttribute('aria-valuemax', '100'); track.setAttribute('aria-valuenow', String(Math.round(w.used_percent)));
-      track.setAttribute('aria-label', `${core.windowLabel(w.id, S.lang)} ${core.fmtPercent(w.used_percent)}`);
+      track.setAttribute('aria-label', `${core.windowLabel(w.id)} ${core.fmtPercent(w.used_percent)}`);
       const fill = el('span', 'ubar-fill'); fill.dataset.level = core.level(w.used_percent); fill.style.width = Math.max(2, Math.round(S.mode === 'left' ? 100 - w.used_percent : w.used_percent)) + '%'; track.appendChild(fill);
       r.appendChild(track); r.appendChild(el('span', 'ubar-wp', core.fmtPercent(w.used_percent, S.mode)));
       box.appendChild(r);
@@ -108,7 +108,7 @@
       if (S.sub === a.name) row.classList.add('on');
       const top = el('span', 'ubar-row-top'); top.appendChild(badge(a.name)); top.appendChild(el('span', 'ubar-row-name', core.title(a)));
       top.appendChild(icon('chevron', 12)); row.appendChild(top);
-      row.appendChild(el('span', 'ubar-reset', core.resetLine(a, now(), S.lang)));
+      row.appendChild(el('span', 'ubar-reset', core.resetLine(a, now())));
       if ((a.windows || []).some((w) => typeof w.used_percent === 'number')) row.appendChild(miniBars(a));  // no numbers: the reset line already says why
       row.addEventListener('click', (e) => { e.stopPropagation(); S.sub = S.sub === a.name ? '' : a.name; paint(); });
       pop.appendChild(row);
@@ -124,7 +124,7 @@
     const a = agent(S.sub); if (!a) return;
     const sub = el('div', 'ubar-pop ubar-sub'); sub.setAttribute('role', 'dialog'); sub.setAttribute('aria-label', core.title(a));
     const head = el('div', 'ubar-pop-h'); const l = el('span', 'ubar-h-l'); l.appendChild(badge(a.name));
-    const tt = el('span', 'ubar-h-t'); tt.appendChild(el('strong', '', core.NICE[a.name] || a.label)); tt.appendChild(el('span', 'ubar-note', core.fmtUpdated(a.updated, now(), S.lang)));
+    const tt = el('span', 'ubar-h-t'); tt.appendChild(el('strong', '', core.NICE[a.name] || a.label)); tt.appendChild(el('span', 'ubar-note', core.fmtUpdated(a.updated, now())));
     l.appendChild(tt); head.appendChild(l); head.appendChild(iconBtn('refresh', T().refresh, () => load(true), S.busy ? 'ubar-spin' : '')); sub.appendChild(head);
     const cur = (a.accounts || []).find((x) => x.active) || (a.accounts || [])[0] || {};
     const card = el('div', 'ubar-card');
@@ -144,7 +144,7 @@
       const t = el('span', 'ubar-acc-t'); t.appendChild(el('span', 'ubar-acc-n', x.name ? (x.email || x.name) : T().systemDefault));
       const meta = [x.name && x.email ? x.name : '', x.org].filter(Boolean).join(' \u00b7 '); if (meta) t.appendChild(el('span', 'ubar-note', meta));
       const ws = (x.windows || []).filter((w) => typeof w.used_percent === 'number');
-      t.appendChild(el('span', 'ubar-note', ws.length ? ws.map((w) => `${core.windowLabel(w.id, S.lang)} ${core.fmtPercent(w.used_percent, S.mode)}`).join(' \u00b7 ') : T().unavailable));
+      t.appendChild(el('span', 'ubar-note', ws.length ? ws.map((w) => `${core.windowLabel(w.id)} ${core.fmtPercent(w.used_percent, S.mode)}`).join(' \u00b7 ') : T().unavailable));
       r.appendChild(t); if (x.active) { const c = icon('check', 14); c.classList.add('ubar-ck'); r.appendChild(c); r.setAttribute('aria-current', 'true'); }
       r.addEventListener('click', (e) => { e.stopPropagation(); pickAccount(a, x.name); });
       list.appendChild(r);
@@ -267,11 +267,10 @@
 
   // Evidence tour only: fixed sample data, no engine request.
   hub.usagebar = {
-    demo(sample, lang) { S.demo = sample || null; if (lang) S.lang = core.normLang(lang); if (sample) { S.data = sample; } paint(); },
+    demo(sample) { S.demo = sample || null; if (sample) { S.data = sample; } paint(); },
     open(sub) { S.pop = true; S.sub = sub || ''; paint(); },
     close() { S.pop = false; S.sub = ''; if (ui.dlg && ui.dlg.open) ui.dlg.close(); paint(); },
     dialog(name) { S.pop = false; S.sub = ''; openDialog(name); },
-    setLang(l) { S.lang = core.normLang(l); paint(); },
     paint,
     state: S,
   };

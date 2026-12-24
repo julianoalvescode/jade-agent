@@ -11,11 +11,11 @@ function sample() {
     now: NOW,
     agents: [
       agent('claude', 'CLAUDE CODE', {
-        account_env: 'CLAUDE_CONFIG_DIR', login_cmd: 'claude auth login', live: true, plan: 'max', active: 'Trabalho', updated: NOW - 20,
+        account_env: 'CLAUDE_CONFIG_DIR', login_cmd: 'claude auth login', live: true, plan: 'max', active: 'Work', updated: NOW - 20,
         windows: [{ id: '5h', used_percent: 42, resets_at: NOW + 2 * 3600 + 10 * 60 }, { id: 'week', used_percent: 18, resets_at: NOW + 4 * 86400 + 2 * 3600 }],
-        accounts: [acc('', { plan: '' }), acc('Trabalho', { active: true, email: 'dev@acme.example', org: 'Acme', logged_in: true, plan: 'max', updated: NOW - 20,
+        accounts: [acc('', { plan: '' }), acc('Work', { active: true, email: 'dev@acme.example', org: 'Acme', logged_in: true, plan: 'max', updated: NOW - 20,
           windows: [{ id: '5h', used_percent: 42, resets_at: NOW + 2 * 3600 + 10 * 60 }, { id: 'week', used_percent: 18, resets_at: NOW + 4 * 86400 + 2 * 3600 }] }),
-        acc('Pessoal', { email: 'eu@example.com', org: '', logged_in: true, plan: 'pro' })],
+        acc('Personal', { email: 'eu@example.com', org: '', logged_in: true, plan: 'pro' })],
       }),
       agent('codex', 'CODEX', { account_env: 'CODEX_HOME', login_cmd: 'codex login', live: true, plan: 'plus', windows: codexWins, updated: NOW - 5, accounts: [acc('', { active: true, plan: 'plus', windows: codexWins, updated: NOW - 5 })] }),
       agent('copilot', 'COPILOT CLI', { account_env: 'COPILOT_HOME', login_cmd: 'copilot login', plan: 'free' }),
@@ -27,7 +27,7 @@ function sample() {
 async function tourUsageBar({ js, until, shot }) {
   const fail = (m) => console.error('[tour] failed usagebar:', m);
   try {
-    await js(`window.jadeApp.usagebar.demo(${JSON.stringify(sample())}, 'pt')`);
+    await js(`window.jadeApp.usagebar.demo(${JSON.stringify(sample())})`);
     if (!(await until("document.querySelectorAll('#usage-bar .ubar-seg').length === 4", 5000))) fail('the bar did not draw');
     await shot('usage-bar');
     await js("window.jadeApp.usagebar.open('claude')");

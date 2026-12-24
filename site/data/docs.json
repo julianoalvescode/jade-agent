@@ -1,0 +1,205 @@
+{
+  "schema": 1,
+  "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/",
+  "docs": [
+    {
+      "slug": "install",
+      "title": "Install Jade's skills in your AI client",
+      "section": "Start",
+      "file": "data/docs/install.md",
+      "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/install.md",
+      "order": 0
+    },
+    {
+      "slug": "cli",
+      "title": "Jade CLI",
+      "section": "Start",
+      "file": "data/docs/cli.md",
+      "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/cli.md",
+      "order": 1
+    },
+    {
+      "slug": "desktop",
+      "title": "Jade Desktop",
+      "section": "Desktop",
+      "file": "data/docs/desktop.md",
+      "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/desktop.md",
+      "order": 2
+    },
+    {
+      "slug": "desktop-themes",
+      "title": "Desktop themes",
+      "section": "Desktop",
+      "file": "data/docs/desktop-themes.md",
+      "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/desktop-themes.md",
+      "order": 3
+    },
+    {
+      "slug": "gateway",
+      "title": "Messaging gateway",
+      "section": "Desktop",
+      "file": "data/docs/gateway.md",
+      "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/gateway.md",
+      "order": 4
+    },
+    {
+      "slug": "mcp",
+      "title": "MCP servers in Jade",
+      "section": "Integrations",
+      "file": "data/docs/mcp.md",
+      "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/mcp.md",
+      "order": 5
+    },
+    {
+      "slug": "connectors",
+      "title": "Connecting the tools",
+      "section": "Integrations",
+      "file": "data/docs/connectors.md",
+      "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/connectors.md",
+      "order": 6
+    },
+    {
+      "slug": "validation",
+      "title": "Validation of release 2.0.0",
+      "section": "Quality",
+      "file": "data/docs/validation.md",
+      "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/validation.md",
+      "order": 7
+    },
+    {
+      "slug": "evaluation-scenarios",
+      "title": "Scenarios to validate in the team's environment",
+      "section": "Quality",
+      "file": "data/docs/evaluation-scenarios.md",
+      "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/evaluation-scenarios.md",
+      "order": 8
+    },
+    {
+      "slug": "orchestrator-prompt",
+      "title": "Orchestrator prompt for Jade",
+      "section": "Quality",
+      "file": "data/docs/orchestrator-prompt.md",
+      "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/orchestrator-prompt.md",
+      "order": 9
+    },
+    {
+      "slug": "site",
+      "title": "The website",
+      "section": "Quality",
+      "file": "data/docs/site.md",
+      "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/site.md",
+      "order": 10
+    },
+    {
+      "slug": "adr/0001-jade-cli",
+      "title": "ADR 0001: Jade CLI, a standalone terminal agent",
+      "section": "Decisions",
+      "file": "data/docs/adr/0001-jade-cli.md",
+      "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/adr/0001-jade-cli.md",
+      "order": 11
+    },
+    {
+      "slug": "adr/0002-bridge-backends",
+      "title": "ADR 0002: Bridge backends (use the user's existing Claude Code, Codex and Kiro login)",
+      "section": "Decisions",
+      "file": "data/docs/adr/0002-bridge-backends.md",
+      "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/adr/0002-bridge-backends.md",
+      "order": 12
+    },
+    {
+      "slug": "adr/0003-jade-desktop",
+      "title": "ADR 0003: Jade Desktop (Electron) on top of the Python engine",
+      "section": "Decisions",
+      "file": "data/docs/adr/0003-jade-desktop.md",
+      "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/adr/0003-jade-desktop.md",
+      "order": 13
+    }
+  ],
+  "images": {
+    "cli-boot.png": {
+      "src": "assets/docs/cli-boot.png",
+      "width": 1000,
+      "height": 640
+    },
+    "cli-picker.png": {
+      "src": "assets/docs/cli-picker.png",
+      "width": 1000,
+      "height": 470
+    },
+    "cli-bridge.png": {
+      "src": "assets/docs/cli-bridge.png",
+      "width": 1000,
+      "height": 430
+    },
+    "desktop-hero.png": {
+      "src": "assets/desktop-hero.png",
+      "width": 1440,
+      "height": 900
+    },
+    "desktop-newchat.png": {
+      "src": "assets/desktop-newchat.png",
+      "width": 1440,
+      "height": 900
+    },
+    "desktop-rail.png": {
+      "src": "assets/desktop-rail.png",
+      "width": 1440,
+      "height": 900
+    },
+    "desktop-code.png": {
+      "src": "assets/desktop-code.png",
+      "width": 1440,
+      "height": 900
+    },
+    "desktop-agents.png": {
+      "src": "assets/desktop-agents.png",
+      "width": 1440,
+      "height": 900
+    },
+    "desktop-board.png": {
+      "src": "assets/desktop-board.png",
+      "width": 1440,
+      "height": 900
+    },
+    "desktop-workspaces.png": {
+      "src": "assets/desktop-workspaces.png",
+      "width": 1440,
+      "height": 900
+    },
+    "desktop-mcp.png": {
+      "src": "assets/desktop-mcp.png",
+      "width": 1440,
+      "height": 900
+    },
+    "desktop-gateway.png": {
+      "src": "assets/desktop-gateway.png",
+      "width": 1440,
+      "height": 900
+    },
+    "desktop-reports.png": {
+      "src": "assets/desktop-reports.png",
+      "width": 1120,
+      "height": 900
+    },
+    "desktop-usage.png": {
+      "src": "assets/desktop-usage.png",
+      "width": 1440,
+      "height": 900
+    },
+    "desktop-settings.png": {
+      "src": "assets/desktop-settings.png",
+      "width": 1440,
+      "height": 900
+    },
+    "desktop-report-pdf.png": {
+      "src": "assets/desktop-report-pdf.png",
+      "width": 794,
+      "height": 1869
+    },
+    "desktop-uplinks.png": {
+      "src": "assets/desktop-uplinks.png",
+      "width": 1440,
+      "height": 900
+    }
+  }
+}

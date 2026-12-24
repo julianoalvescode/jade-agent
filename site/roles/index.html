@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roles and lifecycle | Jade</title>
+  <meta name="description" content="The critical team lifecycle, the ten roles, how risk levels R0 to R3 pick them, and the evidence states Jade uses to close a task.">
+  <meta property="og:title" content="Roles and lifecycle | Jade">
+  <meta property="og:description" content="The critical team lifecycle, the ten roles, how risk levels R0 to R3 pick them, and the evidence states Jade uses to close a task.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jade Agent">
+  <meta property="og:url" content="https://julianoalvescode.github.io/jade-agent/roles/">
+  <meta property="og:image" content="https://julianoalvescode.github.io/jade-agent/assets/desktop-hero.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0b0b1f">
+  <link rel="canonical" href="https://julianoalvescode.github.io/jade-agent/roles/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="../styles.css">
+  <script>document.documentElement.classList.replace('no-js', 'js');</script>
+</head>
+<body data-page="roles" data-root="../">
+  <a class="skip-link" href="#main">Skip to content</a>
+  
+  <header class="site-header">
+    <nav class="container nav" aria-label="Main">
+      <ul class="nav-links nav-left" id="nav-links" data-nav-links>
+        <li><a href="../desktop/">Desktop</a></li>
+        <li><a href="../cli/">CLI</a></li>
+        <li><a href="../skills/">Skills</a></li>
+        <li><a href="../roles/" aria-current="page">Roles</a></li>
+        <li class="nav-m"><a href="../docs/">Docs</a></li>
+        <li class="nav-m"><a href="../changelog/">Changelog</a></li>
+        <li class="nav-m"><a href="../faq/">FAQ</a></li>
+        <li class="nav-m"><a href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
+      </ul>
+      <a class="wordmark" href="../" aria-label="Jade Agent, home" translate="no"><span>Jade</span><span>Agent</span></a>
+      <ul class="nav-links nav-right">
+        <li><a href="../docs/">Docs</a></li>
+        <li><a href="../changelog/">Changelog</a></li>
+        <li><a href="../faq/">FAQ</a></li>
+        <li><a class="nav-box" href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
+      </ul>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" data-nav-toggle>
+        <span class="sr-only">Menu</span>
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="page-head" aria-labelledby="page-title">
+      <div class="container">
+        <p class="eyebrow">The team</p>
+        <h1 class="display" id="page-title">A role for every task</h1>
+        <p class="lead">On every task that changes behavior Jade runs a critical team lifecycle. Roles add checks. They never add permissions.</p>
+      </div>
+    </section>
+    <section class="section alt" id="lifecycle" aria-labelledby="lifecycle-title">
+      <div class="container">
+        <h2 class="sub-display" id="lifecycle-title">The lifecycle</h2>
+        <p class="lead">Eight steps from the first read to the closing verdict. Depth follows the risk of the change.</p>
+        <ol class="phases">
+          <li><span class="step-n" aria-hidden="true">0</span><div><h3>Context 360</h3><p class="who">Tech Lead, every role</p><p>Read every repo, doc, ticket, design and signal the change touches. List the blind spots and ask for access.</p></div></li>
+          <li><span class="step-n" aria-hidden="true">1</span><div><h3>Intake</h3><p class="who">Scrum Master</p><p>Write the goal and testable criteria.</p></div></li>
+          <li><span class="step-n" aria-hidden="true">2</span><div><h3>Functional refinement</h3><p class="who">Product, UX/UI, QA</p><p>Does the rule make sense? Verdict: READY, READY WITH ASSUMPTIONS or NEEDS REFINEMENT.</p></div></li>
+          <li><span class="step-n" aria-hidden="true">3</span><div><h3>Technical refinement</h3><p class="who">Tech Lead, Back end, Front end, Security, SRE</p><p>Does the back end support it? Verdict: FRONT ONLY, NEEDS BACK END (with an owner) or BLOCKED.</p></div></li>
+          <li><span class="step-n" aria-hidden="true">4</span><div><h3>Design critique</h3><p class="who">UX/UI, Front end</p><p>Is the UI/UX good? No open serious finding before building.</p></div></li>
+          <li><span class="step-n" aria-hidden="true">5</span><div><h3>Build</h3><p class="who">Owner roles</p><p>Checks are defined before editing, then small steps.</p></div></li>
+          <li><span class="step-n" aria-hidden="true">6</span><div><h3>Critical review</h3><p class="who">Every selected role</p><p>No open blocker.</p></div></li>
+          <li><span class="step-n" aria-hidden="true">7</span><div><h3>Close</h3><p class="who">QA, Scrum Master</p><p>The team verdict table and the gate states.</p></div></li>
+        </ol>
+        <h3 class="sub">The five core questions</h3>
+        <ol class="qs"><li>Does this rule make sense?</li><li>Does it break a business rule?</li><li>Does the back end support it?</li><li>Is the UI/UX good?</li><li>How do we prove it works?</li></ol>
+      </div>
+    </section>
+
+    <section class="section" id="risk" aria-labelledby="risk-title">
+      <div class="container">
+        <h2 class="sub-display" id="risk-title">Risk picks the roles</h2>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Risk levels, scrollable table">
+          <table class="roles risk">
+            <thead><tr><th scope="col">Level</th><th scope="col">Typical change</th><th scope="col">Who joins</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">R0</th><td>Copy, style tweak, comment, docs</td><td>The owner role. The five questions in one line each.</td></tr>
+              <tr><th scope="row">R1</th><td>One layer, no contract, data or auth change</td><td>Owner role, Product and QA. Back end when data moves, UX/UI when the UI changes.</td></tr>
+              <tr><th scope="row">R2</th><td>UI plus API, a new endpoint, flow or dependency</td><td>Tech Lead, Front end and/or Back end, QA, plus UX/UI or Observability by trigger.</td></tr>
+              <tr><th scope="row">R3</th><td>Auth, permissions, money, personal data, migration, infra, deploy</td><td>Every role that applies. Security and SRE are mandatory, and a human approves before any external action.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="art wide" data-art="avatar-wide" data-cell="6" aria-hidden="true">
+          <canvas></canvas>
+          <img class="art-img" src="../jade-avatar-classic.svg" alt="" width="600" height="800">
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="roles" aria-labelledby="roles-title">
+      <div class="container">
+        <h2 class="sub-display" id="roles-title">The roles</h2>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Roles and skills, scrollable table">
+          <table class="roles">
+            <thead>
+              <tr><th scope="col">Role</th><th scope="col">The question it asks</th><th scope="col">Skill</th></tr>
+            </thead>
+            <tbody>
+              <tr class="team"><th scope="row">The whole team <span class="badge">Always</span></th><td>Does the rule make sense? Does it break a business rule? Does the back end support it? Is the UI/UX good? How do we prove it?</td><td><a class="skill-link" href="../skills/#jade-team"><code>jade-team</code></a></td></tr>
+              <tr><th scope="row">Tech Lead</th><td>Is this the simplest change that fits our design?</td><td><a class="skill-link" href="../skills/#jade-architecture"><code>jade-architecture</code></a></td></tr>
+              <tr><th scope="row">Front end</th><td>Does it reuse components and cover every state?</td><td><a class="skill-link" href="../skills/#jade-frontend"><code>jade-frontend</code></a></td></tr>
+              <tr><th scope="row">Back end</th><td>Is the contract validated, authorized and idempotent?</td><td><a class="skill-link" href="../skills/#jade-backend"><code>jade-backend</code></a></td></tr>
+              <tr><th scope="row">UX/UI</th><td>Is the flow clear, accessible and on the design system?</td><td><a class="skill-link" href="../skills/#jade-ux-ui"><code>jade-ux-ui</code></a></td></tr>
+              <tr><th scope="row">Security</th><td>What can an attacker do at this boundary?</td><td><a class="skill-link" href="../skills/#jade-security"><code>jade-security</code></a></td></tr>
+              <tr><th scope="row">Observability</th><td>Will we see it fail, without leaking personal data?</td><td><a class="skill-link" href="../skills/#jade-observability"><code>jade-observability</code></a></td></tr>
+              <tr><th scope="row">DevOps</th><td>Can it build, roll out and roll back safely?</td><td><a class="skill-link" href="../skills/#jade-devops"><code>jade-devops</code></a></td></tr>
+              <tr><th scope="row">SRE</th><td>What are the failure modes and who gets paged?</td><td><a class="skill-link" href="../skills/#jade-sre"><code>jade-sre</code></a></td></tr>
+              <tr><th scope="row">QA</th><td>Which scenarios prove it, at which test level?</td><td><a class="skill-link" href="../skills/#jade-test-scenarios"><code>jade-test-scenarios</code></a></td></tr>
+              <tr><th scope="row">Scrum Master</th><td>Are the criteria testable and the slices small?</td><td><a class="skill-link" href="../skills/#jade-agile"><code>jade-agile</code></a></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Each skill name links to the skills page.</p>
+      </div>
+    </section>
+
+    <section class="section" id="evidence" aria-labelledby="evidence-title">
+      <div class="container split">
+        <div>
+          <h2 class="sub-display" id="evidence-title">No proof, no “done”</h2>
+          <p class="lead">Written, validated, PR open, merged and deployed are never mixed up. Every task ends with a matrix of criterion, implementation, evidence and state.</p>
+        </div>
+        <ul class="states" aria-label="Evidence states">
+          <li><span class="state s-pass">PASS</span> Checked, with concrete evidence.</li>
+          <li><span class="state s-fail">FAIL</span> Checked, and the requirement broke.</li>
+          <li><span class="state s-blocked">BLOCKED</span> Access, data or a decision is missing.</li>
+          <li><span class="state s-idle">NOT RUN</span> Relevant but not run. Reason and risk stated.</li>
+          <li><span class="state s-idle">N/A</span> The change does not touch it.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-meta">
+        <p>Jade 2.6.1 · the agent that thinks like a team</p>
+        <ul>
+          <li><a href="../desktop/">Desktop</a></li>
+          <li><a href="../cli/">CLI</a></li>
+          <li><a href="../skills/">Skills</a></li>
+          <li><a href="../roles/">Roles</a></li>
+          <li><a href="../docs/">Docs</a></li>
+          <li><a href="../changelog/">Changelog</a></li>
+          <li><a href="../faq/">FAQ</a></li>
+          <li><a href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
+          <li><a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a></li>
+        </ul>
+      </div>
+      <p class="footer-word" aria-hidden="true">JADE</p>
+    </div>
+  </footer>
+
+  <script src="../script.js" defer></script>
+</body>
+</html>

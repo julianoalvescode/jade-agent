@@ -8,7 +8,7 @@ const core = require('../renderer/features/projects-core');
 function sampleProjects() {
   let s = core.initial();
   const add = (a) => { s = core.reduce(s, a); return s; };
-  add({ type: 'addGroup', name: 'Riachuelo' }); add({ type: 'addGroup', name: 'Pessoal' });
+  add({ type: 'addGroup', name: 'Riachuelo' }); add({ type: 'addGroup', name: 'Personal' });
   const g = s.groups.map((x) => x.id);
   add({ type: 'addProject', path: 'C:\\work\\riachuelo\\checkout-web', name: 'checkout-web', group: g[0] });
   add({ type: 'addProject', path: 'C:\\work\\riachuelo\\platform', name: 'platform (api, web, infra)', group: g[0] });
@@ -79,7 +79,7 @@ function orcaSample() {
     { id: 'o-h2', title: 'Review the cart total rules', root: 'C:\\wt\\upp-2303', backend: 'codex', model: 'gpt-5-codex', time: iso(19 * h) },
     { id: 'o-h3', title: 'Map the billing flow', root: 'C:\\w\\upp-checkout', backend: 'kiro', model: 'auto', time: iso(3 * d) },
   ];
-  return { state: s, trees, history, live: { path: 'C:\\wt\\upp-2303', busy: false, waiting: false }, lang: 'pt-BR' };
+  return { state: s, trees, history, live: { path: 'C:\\wt\\upp-2303', busy: false, waiting: false } };
 }
 
 async function tourWorkspaces({ call, root, js, until, shot, sleep }) {

@@ -974,10 +974,10 @@ async function tourMcp(js, until, shot, sleep) {
 // markdown tour: the table from a user's screenshot plus a task list, rendered by the real renderer inside a chat answer
 async function tourMarkdown(js, shot) {
   const md = [
-    'Resumo do dia, direto da sessão:',
-    '| Horário | Frente | O que foi feito |', '|---|:---:|---|',
-    '| 09:00 | **Chat** | Corrigi o `parse()` das tabelas GFM |', '| 10:30 | Agentes | Cards e drawer usam o mesmo `markdown.js` |', '| 14:00 | ~~Docs~~ | Adiado |',
-    '', '- [x] Tabelas', '- [ ] Revisar o drawer', '  - item aninhado', '', '> Streaming: a tabela incompleta aparece como texto até fechar.',
+    'Summary of the day, straight from the session:',
+    '| Time | Area | What was done |', '|---|:---:|---|',
+    '| 09:00 | **Chat** | Fixed `parse()` for GFM tables |', '| 10:30 | Agents | Cards and drawer share one `markdown.js` |', '| 14:00 | ~~Docs~~ | Postponed |',
+    '', '- [x] Tables', '- [ ] Review the drawer', '  - nested item', '', '> Streaming: an incomplete table shows as text until it closes.',
   ].join('\n');
   await js(`(() => { const chat = document.getElementById('chat'); const wrap = document.createElement('div'); wrap.className = 'msg msg-jade'; const a = document.createElement('div'); a.className = 'answer'; wrap.appendChild(a); chat.appendChild(wrap); const m = window.JadeMarkdown; m.render(document, m.parse(${JSON.stringify(md)}), a, {}); chat.scrollTop = chat.scrollHeight; })()`);
   await shot('markdown-table');
