@@ -11,7 +11,7 @@ Requests (one JSON object per line, `id` is echoed in the `reply`):
   checkpoints   rewind {checkpoint, mode}   steer {text}   side_ask {text}   (run control: serve_control.py)
   gh_status   gh_checks   gh_pr_create   ado_status   ado_work_item   ado_my_items   ado_pr_status   (Connections: serve_connect.py)
   report_data {from, to, sources, project?, group_by}   report_export {format, data, path}   (reports: serve_reports.py)
-  compare {text, targets}   set_auto_review {enabled}   (serve_auto.py)   start_session also takes tags: ["scheduled"]
+  compare {text, targets}   set_auto_review {enabled}   (serve_auto.py)   start_session also takes tags: ["scheduled" | "telegram"]
   recall_search {query, limit?, project?, backend?, since?, until?}   recall_summary {session_id | hits, query?}   recall_rebuild   set_recall {enabled}   (serve_recall.py)
   mcp_catalog   mcp_test {server}   (serve_mcp.py)   start_session also takes mcp_servers: [{id, transport, command, args, url, env, headers, enabled, write}]
 Events: reply, uplinks, session, phase, text_delta, tool_call, diff, approval_request, usage, critique, verdict,
@@ -301,8 +301,8 @@ class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMix
             raise ValueError("yolo is only for claude, codex and kiro backends")
         rt.agents_mode, rt.agents_max = amode, amax
         tags = req.get("tags", [])
-        if not isinstance(tags, list) or any(t not in ("scheduled",) for t in tags):
-            raise ValueError("tags may only contain scheduled")
+        if not isinstance(tags, list) or any(t not in ("scheduled", "telegram") for t in tags):
+            raise ValueError("tags may only contain scheduled or telegram")
         rt.tags = list(dict.fromkeys(tags))
         rt.recall = self.recall_on
         self.rt = rt

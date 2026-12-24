@@ -83,6 +83,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     add_report(sub, com)
     add_search(sub, com)
+    from .gateway_cmd import add_parser as add_gateway
+
+    add_gateway(sub, com)
     return ap
 
 
@@ -632,6 +635,10 @@ def main(argv=None, provider=None, input_fn=None, out=None) -> int:
         from .serve import main as serve_main
 
         return serve_main(args)
+    if args.cmd == "gateway":
+        from .gateway_cmd import cmd_gateway
+
+        return cmd_gateway(args)
     console = Console(out=out, plain=True if getattr(args, "plain", False) else None, anim=not getattr(args, "no_anim", False))
     input_fn = input_fn or input
     cmd = args.cmd

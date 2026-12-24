@@ -368,6 +368,7 @@ function autoReview(p) {
 
 const SCHEDULE_BACKENDS = ['claude', 'codex', 'kiro', 'api'];
 const SCHEDULE_ACCESS = ['read', 'edit']; // yolo is never allowed in an unattended run
+const SCHEDULE_DELIVER = ['desktop', 'telegram', 'slack', 'discord', 'teams']; // where the result goes (src/gateway.js)
 const MAX_SCHEDULES = 20;
 const SCHEDULE_ID = /^[0-9a-f-]{8,40}$/;
 function scheduleId(p) {
@@ -385,6 +386,7 @@ function schedule(p) {
   const out = {
     title: title.trim(), prompt, root: folder(p.root, 'root'),
     backend: oneOf(p.backend, SCHEDULE_BACKENDS, 'backend'), access: oneOf(p.access ?? 'read', SCHEDULE_ACCESS, 'access'),
+    deliver: oneOf(p.deliver ?? 'desktop', SCHEDULE_DELIVER, 'deliver'),
     mode: oneOf(p.mode, ['days', 'hours'], 'mode'), enabled: p.enabled !== false,
   };
   if (out.mode === 'days') {

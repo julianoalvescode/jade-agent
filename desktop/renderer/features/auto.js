@@ -122,13 +122,14 @@
   }
 
   /** Form values to the payload the main process validates. Returns { error } for the first problem. */
+  const DELIVER = [['desktop', 'This computer (notification)'], ['telegram', 'Telegram'], ['slack', 'Slack'], ['discord', 'Discord'], ['teams', 'Microsoft Teams']];
   function scheduleForm(f) {
     const title = String(f.title || '').trim();
     if (!title) return { error: 'Give the schedule a title.' };
     if (!String(f.prompt || '').trim()) return { error: 'Write the prompt Jade should run.' };
     if (!f.root) return { error: 'Choose the project folder.' };
     if (!BACKENDS.includes(f.backend)) return { error: 'Choose an AI.' };
-    const out = { title, prompt: String(f.prompt), root: f.root, backend: f.backend, access: f.access === 'edit' ? 'edit' : 'read', mode: f.mode === 'hours' ? 'hours' : 'days', enabled: f.enabled !== false };
+    const out = { title, prompt: String(f.prompt), root: f.root, backend: f.backend, access: f.access === 'edit' ? 'edit' : 'read', deliver: DELIVER.some((d) => d[0] === f.deliver) ? f.deliver : 'desktop', mode: f.mode === 'hours' ? 'hours' : 'days', enabled: f.enabled !== false };
     if (f.id) out.id = f.id;
     if (out.mode === 'days') {
       const days = [...(f.days || [])].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
@@ -444,6 +445,9 @@
     sf.backend = el('select', 'field');
     BACKENDS.forEach((n) => { const o = el('option', '', NICE[n]); o.value = n; sf.backend.appendChild(o); });
     field('AI', sf.backend);
+    sf.deliver = el('select', 'field');
+    DELIVER.forEach(([v, n]) => { const o = el('option', '', n); o.value = v; sf.deliver.appendChild(o); });
+    field('Deliver to', sf.deliver, 'The result is always saved to your sessions. To also send it to a chat app, set that app up on the Gateway page first.');
     sf.access = seg('Permission', [['read', 'plan', 'Reads and plans only'], ['edit', 'auto', 'May edit files in the project']]);
     const wa = el('div', 'sch-field');
     wa.appendChild(el('p', 'sch-label', 'Permission'));
@@ -515,7 +519,7 @@
     sf.id = s ? s.id : null;
     sf.heading.textContent = editing ? 'Edit schedule' : 'New schedule';
     sf.title.value = v.title; sf.prompt.value = v.prompt; sf.root.value = v.root || ''; sf.backend.value = v.backend;
-    sf.access.set(v.access); sf.mode.set(v.mode);
+    sf.access.set(v.access); sf.mode.set(v.mode); sf.deliver.value = v.deliver || 'desktop';
     sf.dayBtns.forEach((b) => b.setAttribute('aria-pressed', String((v.days || []).includes(Number(b.dataset.day)))));
     sf.time.value = v.time || '09:00'; sf.hours.value = String(v.everyHours || 6); sf.enabled.checked = v.enabled !== false;
     sf.msg.textContent = '';
@@ -526,7 +530,7 @@
   sf.form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const days = sf.dayBtns.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => Number(b.dataset.day));
-    const r = scheduleForm({ id: sf.id, title: sf.title.value, prompt: sf.prompt.value, root: sf.root.value, backend: sf.backend.value, access: sf.access.value,
+    const r = scheduleForm({ id: sf.id, title: sf.title.value, prompt: sf.prompt.value, root: sf.root.value, backend: sf.backend.value, access: sf.access.value, deliver: sf.deliver.value,
       mode: sf.mode.value, days, time: sf.time.value, everyHours: sf.hours.value, enabled: sf.enabled.checked });
     if (r.error) { sf.msg.textContent = r.error; return; }
     sf.save.disabled = true;
@@ -560,7 +564,7 @@
     c.appendChild(top);
     c.appendChild(el('p', 'sch-when', describeSchedule(s)));
     const project = String(s.root || '').split(/[\\/]/).filter(Boolean).pop() || s.root;
-    c.appendChild(el('p', 'sch-meta', `${project} \u00b7 ${NICE[s.backend] || s.backend} \u00b7 ${s.access === 'edit' ? 'auto' : 'plan'}`));
+    c.appendChild(el('p', 'sch-meta', `${project} \u00b7 ${NICE[s.backend] || s.backend} \u00b7 ${s.access === 'edit' ? 'auto' : 'plan'}${s.deliver && s.deliver !== 'desktop' ? ' \u00b7 to ' + s.deliver : ''}`));
     const facts = el('dl', 'sch-facts');
     const fact = (k, v) => { facts.appendChild(el('dt', '', k)); facts.appendChild(el('dd', '', v)); };
     fact('Last run', s.lastRun ? `${fmtWhen(s.lastRun.at)} \u00b7 ${RUN_WORD[s.lastRun.status] || s.lastRun.status}${s.lastRun.detail ? ' \u00b7 ' + s.lastRun.detail : ''}` : 'never');

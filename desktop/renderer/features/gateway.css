@@ -1,0 +1,37 @@
+/* Jade Desktop: Gateway page and dialogs. Uses the tokens from styles.css. 8-point grid. */
+
+.gw-root { display: flex; flex-direction: column; gap: 24px; }
+.gw-notes { display: flex; flex-direction: column; gap: 8px; }
+.gw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)); gap: 16px; }
+.gw-card { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.gw-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gw-card-title { margin: 0; font: 600 16px/1.4 var(--font-body); color: var(--text); overflow-wrap: anywhere; }
+.gw-blurb { margin: 0; flex: 1 1 auto; color: var(--text); font-size: 14px; }
+.gw-detail { margin: 0; font: 12px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.gw-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.gw-lower { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.gw-box { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.gw-box-title { margin: 0; font: 300 32px/1.1 var(--font-display); color: var(--text); }
+.gw-sub { margin: 8px 0 0; font: 600 14px var(--font-body); color: var(--text); }
+
+.gw-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 16px; background: var(--bg-alt); border: 1px solid var(--line); border-radius: var(--radius); }
+.gw-pair-code { margin: 0; font: 500 32px/1 var(--font-mono); letter-spacing: 0.16em; color: var(--text); }
+.gw-pair-info { flex: 1 1 200px; min-width: 0; }
+.gw-pair-who { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+
+.gw-user { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.gw-user-name { flex: 1 1 auto; font-size: 14px; overflow-wrap: anywhere; }
+
+.gw-msgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.gw-msg { display: flex; flex-direction: column; gap: 4px; padding: 8px 16px; border-left: 2px solid var(--line); }
+.gw-msg.out { border-left-color: var(--accent, var(--text)); }
+.gw-msg-meta { font: 12px var(--font-mono); color: var(--muted); }
+.gw-msg-text { font-size: 14px; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.gw-dlg .modal-title { font-size: 40px; }
+.gw-field { display: flex; flex-direction: column; gap: 4px; }
+.gw-field .field { width: 100%; }
+.gw-label { margin: 0; font: 500 14px var(--font-body); color: var(--text); }
+.gw-folder { display: flex; gap: 8px; }
+.gw-folder .field { flex: 1 1 auto; min-width: 0; }
