@@ -7,9 +7,9 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; };
 
   const PHASES = ['CONTEXT 360', 'INTAKE', 'FUNCTIONAL', 'TECHNICAL', 'DESIGN', 'BUILD', 'REVIEW', 'CLOSE'];
-  const LABEL = { claude: 'CLAUDE CODE', codex: 'CODEX', kiro: 'KIRO', api: 'API', gemini: 'GEMINI' };
-  const NICE = { claude: 'Claude Code', codex: 'Codex', kiro: 'Kiro', api: 'API key', gemini: 'Gemini CLI' };
-  const NICE_LABEL = { 'CLAUDE CODE': 'Claude Code', CODEX: 'Codex', KIRO: 'Kiro', 'GEMINI CLI': 'Gemini CLI', 'API KEY': 'API key' };
+  const LABEL = { claude: 'CLAUDE CODE', codex: 'CODEX', kiro: 'KIRO', api: 'API', gemini: 'GEMINI', opencode: 'OPENCODE', copilot: 'COPILOT', aider: 'AIDER', goose: 'GOOSE', amp: 'AMP', qwen: 'QWEN', grok: 'GROK', custom: 'CUSTOM' };
+  const NICE = { claude: 'Claude Code', codex: 'Codex', kiro: 'Kiro', api: 'API key', gemini: 'Gemini CLI', opencode: 'OpenCode', copilot: 'Copilot CLI', aider: 'Aider', goose: 'Goose', amp: 'Amp', qwen: 'Qwen Code', grok: 'Grok Build', custom: 'Custom CLI' };
+  const NICE_LABEL = { 'CLAUDE CODE': 'Claude Code', CODEX: 'Codex', KIRO: 'Kiro', 'GEMINI CLI': 'Gemini CLI', 'API KEY': 'API key', OPENCODE: 'OpenCode', 'COPILOT CLI': 'Copilot CLI', AIDER: 'Aider', GOOSE: 'Goose', AMP: 'Amp', 'QWEN CODE': 'Qwen Code', 'GROK BUILD': 'Grok Build', 'CUSTOM CLI': 'Custom CLI' };
   const STATE_CLASS = { PASS: 'st-pass', FAIL: 'st-fail', BLOCKED: 'st-blocked', 'NOT RUN': 'st-idle', 'N/A': 'st-idle' };
 
   const state = {
@@ -404,7 +404,7 @@
   async function useBackend(name) {
     if (state.session && !state.pendingNewChat) {
       clearChat();
-      try { await call('setBackend', { backend: name }); toast(`Now using ${NICE[name]}. The conversation starts fresh.`); return; }
+      try { await call('setBackend', { backend: name }); toast(`Now using ${NICE[name] || name}. The conversation starts fresh.`); return; }
       catch (e) { toast(e.message); return; }
     }
     state.pendingNewChat = false;
@@ -414,7 +414,7 @@
   async function continueSession(s) {
     if (state.busy) { toast('Jade is working. Stop it first.'); return; }
     if (s.root && s.root !== state.root) setRoot(s.root);
-    const backend = (s.backend && NICE[s.backend] && s.backend !== 'gemini') ? s.backend : state.backend;
+    const backend = (s.backend && NICE[s.backend]) ? s.backend : state.backend;
     state.pendingResume = s;
     if (!backend) { state.pendingNewChat = true; openUplinks(); return; }
     const ok = await startSession(backend);
@@ -545,6 +545,19 @@
     openSession: (id) => (id === state.liveId && state.session ? Promise.resolve(showLive()) : call('history', { sessionId: id })),
     focusComposer: () => $('composer-input').focus(),
     attachPath: (p) => { if (!state.attachments.includes(p)) state.attachments.push(p); renderAttachments(); },
+    setRoot,
+    // `jade app new-chat`: start a chat on the folder in the window (or the one given), with the AI in use or the saved one, then send the prompt.
+    appNewChat: async (p) => {
+      if (state.busy) throw new Error('Jade is working. Stop it first.');
+      if (p.root && p.root !== state.root) setRoot(p.root);
+      if (!state.root) throw new Error('Open a folder first (jade app open <folder>).');
+      const backend = p.backend || state.backend || (state.saved && state.saved !== 'auto' ? state.saved : null);
+      if (!backend) throw new Error('Choose an AI once in the app first, or pass --backend.');
+      state.pendingNewChat = false;
+      if (!(await startSession(backend))) throw new Error('The chat did not start. See the app for the reason.');
+      if (p.prompt) await sendText(p.prompt, [], false);
+      return { root: state.root, backend: state.backend, sent: !!p.prompt };
+    },
     appendComposer: (text) => { input.value = (input.value ? input.value + '\n\n' : '') + text; autosize(); input.focus(); },
   });
 

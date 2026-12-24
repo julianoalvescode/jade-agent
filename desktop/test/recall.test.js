@@ -44,7 +44,7 @@ test('validators accept good requests and reject bad ones', () => {
     { query: 'coupon', limit: 5, project: 'shop', backend: 'codex', since: '2026-12-01', until: '2026-12-31' });
   assert.deepEqual(rc.recallSearch({ query: 'x', backend: '', project: '' }), { query: 'x' });
   for (const bad of [null, {}, { query: '' }, { query: '   ' }, { query: 'x'.repeat(301) }, { query: 5 }, { query: 'a', limit: 0 }, { query: 'a', limit: 51 }, { query: 'a', limit: 1.5 },
-    { query: 'a', backend: 'gemini' }, { query: 'a', since: '12/01/2026' }, { query: 'a', since: '2026-13-45' }, { query: 'a', since: '2026-12-31', until: '2026-12-01' }, { query: 'a\u0000b' }]) {
+    { query: 'a', backend: 'nope' }, { query: 'a', since: '12/01/2026' }, { query: 'a', since: '2026-13-45' }, { query: 'a', since: '2026-12-31', until: '2026-12-01' }, { query: 'a\u0000b' }]) {
     assert.throws(() => rc.recallSearch(bad), v.ValidationError, JSON.stringify(bad));
   }
   assert.deepEqual(rc.recallSummary({ sessionIds: ['20261210-100000', 'abc_1'], query: 'coupon' }), { hits: [{ session_id: '20261210-100000' }, { session_id: 'abc_1' }], query: 'coupon' });

@@ -60,7 +60,7 @@ test('validate: start session', () => {
   assert.deepEqual(v.startSession({ root: 'C:\\p', backend: 'codex', access: 'edit' }), { root: 'C:\\p', access: 'edit', memory: true, backend: 'codex' });
   assert.throws(() => v.startSession({ root: 'C:\\p', access: 'yolo' }), v.ValidationError); // no confirmation
   assert.equal(v.startSession({ root: 'p', access: 'yolo', yoloConfirmed: true }).access, 'yolo');
-  for (const bad of [null, [], 'x', { root: '' }, { root: 5 }, { root: 'p', backend: 'gemini' }, { root: 'p', access: 'root' }, { root: 'a\u0000b' }, { root: 'x'.repeat(2000) },
+  for (const bad of [null, [], 'x', { root: '' }, { root: 5 }, { root: 'p', backend: 'nope' }, { root: 'p', access: 'root' }, { root: 'a\u0000b' }, { root: 'x'.repeat(2000) },
     { root: 'p', model: 5 }]) {
     assert.throws(() => v.startSession(bad), v.ValidationError, JSON.stringify(bad)?.slice(0, 40));
   }
@@ -74,7 +74,7 @@ test('validate: send, approve, backend, access, history, settings', () => {
     assert.throws(() => v.approve(bad), v.ValidationError);
   }
   assert.equal(v.backend({ backend: 'kiro' }).backend, 'kiro');
-  assert.throws(() => v.backend({ backend: 'gemini' }), v.ValidationError);
+  assert.throws(() => v.backend({ backend: 'nope' }), v.ValidationError);
   assert.equal(v.remember({ backend: 'auto' }).backend, 'auto');
   assert.throws(() => v.access({ access: 'yolo' }), v.ValidationError);
   assert.equal(v.access({ access: 'yolo', yoloConfirmed: true }).access, 'yolo');

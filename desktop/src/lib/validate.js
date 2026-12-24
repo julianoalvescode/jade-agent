@@ -1,7 +1,7 @@
 'use strict';
 // Every payload that comes from the renderer is validated here before it reaches the engine or the OS.
 const { parsePreviewInput, checkCommand } = require('./verify');
-const BACKENDS = ['claude', 'codex', 'kiro', 'api'];
+const BACKENDS = ['claude', 'codex', 'kiro', 'gemini', 'opencode', 'copilot', 'aider', 'goose', 'amp', 'qwen', 'grok', 'custom', 'api']; // the bridge CLIs + the API key path
 const ACCESS = ['read', 'edit', 'yolo'];
 const AGENT_MODES = ['single', 'parallel'];
 const MAX_TEXT = 200000;
@@ -44,6 +44,8 @@ function startSession(p) {
   const out = { root: folder(p.root, 'root'), access, memory: p.memory !== false };
   const backend = oneOf(p.backend ?? undefined, BACKENDS, 'backend', true);
   if (backend) out.backend = backend;
+  const account = str(p.account, 'account', { max: 40, optional: true });
+  if (account) { if (!/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/.test(account)) bad('account has a bad format'); out.account = account; }
   const model = str(p.model, 'model', { max: 100, optional: true });
   if (model) out.model = model;
   const am = oneOf(p.agentsMode ?? undefined, AGENT_MODES, 'agentsMode', true);

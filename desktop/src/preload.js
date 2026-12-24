@@ -13,7 +13,7 @@ const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'star
   'gatewayState', 'gatewaySave', 'gatewayStart', 'gatewayStop', 'gatewayPair', 'gatewayUnpair', 'gatewayTest',
   'modelsState', 'modelsSave', 'modelsList', 'modelsTest', 'modelsPick', 'modelsRoutes',
   'runtimeGet', 'runtimeSet', 'runtimeTest', 'exportSessions',
-  'editorTree', 'editorFiles', 'editorRead', 'editorWrite', 'editorCreate', 'editorRename', 'editorDelete', 'editorStat', 'editorSearch', 'editorHead', 'workspaceBranches', 'workspaceCreate', 'workspaceList', 'workspaceMerge', 'workspaceArchive', 'workspaceDeleteBranch', 'workspacePr', 'workspaceTouch', 'reposStatus', 'dropPrepare', 'dropCopy', 'projectsGet', 'projectsDispatch', 'projectsTree', 'projectReveal'];
+  'editorTree', 'editorFiles', 'editorRead', 'editorWrite', 'editorCreate', 'editorRename', 'editorDelete', 'editorStat', 'editorSearch', 'editorHead', 'workspaceBranches', 'workspaceCreate', 'workspaceList', 'workspaceMerge', 'workspaceArchive', 'workspaceDeleteBranch', 'workspacePr', 'workspaceTouch', 'reposStatus', 'dropPrepare', 'dropCopy', 'projectsGet', 'projectsDispatch', 'projectsTree', 'projectReveal', 'agentsInfo', 'usage', 'accountSave', 'accountRemove', 'accountDefault', 'setAccount', 'customCliSave', 'customCliClear', 'customCliTest', 'appReply'];
 
 const LEARN = ['learnCandidates', 'learnEdit', 'learnApprove', 'learnReject', 'skillPatchList', 'skillPatchApprove', 'skillPatchReject', 'memorySuggest', 'memorySave', 'profileGet', 'profileSet', 'learnSettings'];
 INVOKE.push(...LEARN);
@@ -35,5 +35,6 @@ api.onEvent = listen('jade:event');
 api.onEngine = listen('jade:engine');
 api.onPreview = listen('jade:preview');
 api.onTerm = listen('jade:term');
+api.onAppAction = listen('jade:appaction');
 
 contextBridge.exposeInMainWorld('jade', Object.freeze(api));

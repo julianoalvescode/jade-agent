@@ -45,7 +45,7 @@ def _common() -> argparse.ArgumentParser:
     p.add_argument("--max-tokens", dest="max_tokens", type=int, default=s, help="stop after this many tokens (in+out)")
     p.add_argument("--max-cost", dest="max_cost", type=float, default=s, help="stop at this estimated USD cost")
     p.add_argument("--auto", action="store_true", default=s, help="auto-approve file edits (commands and external actions still ask)")
-    p.add_argument("--backend", choices=backmod.CHOICES, default=s, help="claude|codex|kiro use your existing login (no API key); api uses an API key")
+    p.add_argument("--backend", choices=backmod.CHOICES, default=s, help="claude|codex|kiro|gemini|opencode|copilot|aider|goose|amp|qwen|grok|custom use the CLI's own login or key; api uses an API key")
     p.add_argument("--no-picker", dest="no_picker", action="store_true", default=s, help="do not ask which AI to use at startup")
     p.add_argument("--title", default=s, help="title for the memory handoff and history (default: the first task line)")
     p.add_argument("--yolo", action="store_true", default=s, help="bridge backends: run tools WITHOUT approval or sandbox (dangerous)")
@@ -92,6 +92,9 @@ def build_parser() -> argparse.ArgumentParser:
     from .gateway_cmd import add_parser as add_gateway
 
     add_gateway(sub, com)
+    from .app_cmd import add_parser as add_app
+
+    add_app(sub, com)
     from .export_cmd import add_parser as add_export
     from .script_cmd import add_parser as add_script
 
@@ -164,6 +167,7 @@ class Runtime:
         self.last_status = "done"
         self.last_text = ""
         self.agents_mode, self.agents_max = "single", agentmod.DEFAULT_MAX
+        self.account = (getattr(args, "account", None) or None)  # a named login of the chosen CLI (backends.<name>.accounts)
         self.history_id = None  # set by the desktop engine: the history file this live session keeps rewriting
 
     def attach_runtime(self, bridge: bool) -> None:
@@ -242,13 +246,10 @@ class Runtime:
         if name == "api":
             self.backend_name, self.bridge = "api", None
             return True
-        if name == "gemini":
-            self.console.status("err", "gemini bridge is not supported yet (headless flags not verified). Use claude, codex, kiro or api.")
-            return False
         if name not in backmod.BACKENDS:
             self.console.status("err", f"unknown backend '{name}'")
             return False
-        b = backmod.make(name, self.cfg, self.root, "yolo" if self.yolo else ("edit" if self.sess.auto else "read"))
+        b = backmod.make(name, self.cfg, self.root, "yolo" if self.yolo else ("edit" if self.sess.auto else "read"), getattr(self, "account", None))
         if not b.locate():
             self.console.status("err", f"{b.label} is not installed (or not found). Install it, or set backends.{name}.path, or use --backend api.")
             return False
@@ -688,6 +689,10 @@ def main(argv=None, provider=None, input_fn=None, out=None) -> int:
         from .serve import main as serve_main
 
         return serve_main(args)
+    if args.cmd == "app":
+        from .app_cmd import cmd_app
+
+        return cmd_app(args)
     if args.cmd == "gateway":
         from .gateway_cmd import cmd_gateway
 

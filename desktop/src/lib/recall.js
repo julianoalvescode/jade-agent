@@ -4,7 +4,7 @@ const { ValidationError } = require('./validate');
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const bad = (m) => { throw new ValidationError(m); };
-const BACKENDS = ['claude', 'codex', 'kiro', 'api'];
+const BACKENDS = ['claude', 'codex', 'kiro', 'gemini', 'opencode', 'copilot', 'aider', 'goose', 'amp', 'qwen', 'grok', 'custom', 'api'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SESSION = /^[0-9A-Za-z_-]{1,40}$/;
 const MAX_SESSIONS = 8;

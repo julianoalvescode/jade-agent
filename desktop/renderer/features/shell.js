@@ -423,7 +423,7 @@
       { label: 'New chat', group: 'Chat', hint: '', icon: 'chat', run: () => a.newChat() },
       { label: 'Choose the AI\u2026', group: 'AI', run: () => a.chooseAI() },
     ];
-    [['claude', 'Claude Code'], ['codex', 'Codex'], ['kiro', 'Kiro'], ['api', 'API key']].forEach(([name, nice]) => {
+    [['claude', 'Claude Code'], ['codex', 'Codex'], ['kiro', 'Kiro'], ['gemini', 'Gemini CLI'], ['opencode', 'OpenCode'], ['copilot', 'Copilot CLI'], ['aider', 'Aider'], ['goose', 'Goose'], ['amp', 'Amp'], ['qwen', 'Qwen Code'], ['grok', 'Grok Build'], ['custom', 'Custom CLI'], ['api', 'API key']].forEach(([name, nice]) => {
       list.push({ label: 'Use ' + nice, group: 'AI', hint: s.backend === name ? 'current' : '', run: () => a.useBackend(name) });
     });
     [['read', 'plan (read only)'], ['edit', 'auto (edits files)'], ['yolo', 'yolo (no approvals)']].forEach(([mode, nice]) => {
@@ -433,7 +433,7 @@
       list.push({ label: 'Agents: ' + mode, group: 'Agents', hint: hooks.agents && hooks.agents.mode() === mode ? 'current' : '', run: () => a.setAgents(mode) });
     });
     list.push({ label: 'Open Settings', group: 'App', hint: '', icon: 'settings', run: () => a.openSettings() });
-    [['memory', 'Memory'], ['skills', 'Skills'], ['board', 'Board'], ['connections', 'Connections'], ['mcp', 'MCP servers'], ['schedules', 'Schedules'], ['gateway', 'Gateway'], ['reports', 'Reports'], ['recall', 'Search sessions'], ['chat', 'Chat']].forEach(([page, nice]) => {
+    [['memory', 'Memory'], ['skills', 'Skills'], ['board', 'Board'], ['connections', 'Connections'], ['mcp', 'MCP servers'], ['schedules', 'Schedules'], ['gateway', 'Gateway'], ['reports', 'Reports'], ['recall', 'Search sessions'], ['usage', 'Usage and accounts'], ['chat', 'Chat']].forEach(([page, nice]) => {
       list.push({ label: 'Open ' + nice, group: 'App', hint: '', icon: page, run: () => { if (hooks.openPage) hooks.openPage(page); } });
     });
     if (hooks.editor && hooks.editor.paletteActions) hooks.editor.paletteActions().forEach((a) => list.push(a));
