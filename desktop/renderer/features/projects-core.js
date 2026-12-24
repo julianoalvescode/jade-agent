@@ -12,7 +12,8 @@
 
   const MAX_PROJECTS = 300; // a workspace folder can hold up to 200 repositories
   const MAX_GROUPS = 40;
-  const COLORS = ['#9d9dff', '#6fb7e9', '#7fd1ae', '#f2c14e', '#ef8354', '#d77fa1', '#c3c3d9', '#ffffff'];
+  // color-lint-allow: these are the stored ids of the eight swatches (settings keep them); they are never painted. cssColor() gives the theme's --chart-N.
+const COLORS = ['#9d9dff', '#6fb7e9', '#7fd1ae', '#f2c14e', '#ef8354', '#d77fa1', '#c3c3d9', '#ffffff']; // color-lint-allow
   const SIDES = ['left', 'right'];
   const DENSITY = ['compact', 'comfortable'];
   const ID = /^[pg]\d{1,5}$/;
@@ -215,19 +216,17 @@
     return !w.main && w.mergedAt ? 'done' : 'idle';
   }
   const ACTIVE = new Set(['waiting', 'running', 'review']);
-  const MANY_HIDDEN = 3; // from this many hidden worktrees a project also shows the "N worktrees ocultas" pill
+  const MANY_HIDDEN = 3; // from this many hidden worktrees a project also shows the "N hidden worktrees" pill
   const STALE_DAYS = 14; // an idle worktree untouched for this long is drawn dimmed
 
-  /** "19h" / "38d" (en) or "19 h" / "38 dias" (pt) from a unix time in seconds. '' when unknown. */
-  function relTime(sec, now, lang) {
+  /** "19h" / "38d" from a unix time in seconds. '' when unknown. */
+  function relTime(sec, now) {
     if (!sec) return '';
-    const pt = /^pt/i.test(String(lang || ''));
     const d = Math.max(0, (now || Date.now() / 1000) - sec);
-    if (d < 45) return pt ? 'agora' : 'now';
-    if (d < 3600) { const n = Math.round(d / 60); return pt ? n + ' min' : n + 'm'; }
-    if (d < 86400) { const n = Math.round(d / 3600); return pt ? n + ' h' : n + 'h'; }
-    const n = Math.round(d / 86400);
-    return pt ? n + (n === 1 ? ' dia' : ' dias') : n + 'd';
+    if (d < 45) return 'now';
+    if (d < 3600) return Math.round(d / 60) + 'm';
+    if (d < 86400) return Math.round(d / 3600) + 'h';
+    return Math.round(d / 86400) + 'd';
   }
   /** Seconds from the saved-chat time ("2026-12-24T09:32:00", local) or a number. 0 when unreadable. */
   function toSec(t) {
@@ -241,6 +240,8 @@
     const m = /[\p{L}\p{N}]/u.exec(String(nameText || ''));
     return m ? m[0].toLocaleUpperCase() : '?';
   }
+  /** The CSS value that paints a stored swatch: the theme's chart color of the same position. */
+  const cssColor = (c) => `var(--chart-${Math.max(0, COLORS.indexOf(c)) + 1})`;
   /** Badge colour: the project's own colour when it is one of the palette, else a stable pick from the name. */
   function badgeColor(p) {
     if (p && COLORS.includes(p.color)) return p.color;
@@ -311,5 +312,5 @@
       && !state.groups.some((g) => g.root && norm(g.root) === norm(p.path)));
   }
 
-  return { initial, reduce, sanitize, convertible, rows, wtStatus, norm, relTime, toSec, badgeLetter, badgeColor, wtLabel, hiddenOf, isStale, COLORS, MAX_PROJECTS, MAX_GROUPS, MANY_HIDDEN, ACTIVE };
+  return { initial, reduce, sanitize, convertible, rows, wtStatus, norm, relTime, toSec, badgeLetter, badgeColor, wtLabel, hiddenOf, isStale, COLORS, cssColor, MAX_PROJECTS, MAX_GROUPS, MANY_HIDDEN, ACTIVE };
 }));

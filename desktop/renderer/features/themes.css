@@ -1,0 +1,34 @@
+/* Jade Desktop: the theme picker (features/themes.js). Tokens from styles.css, 8-point grid. The mini app in each card gets its own
+   copy of the theme variables (set on .th-mock by the script), so every card shows its own theme while the card itself follows the app's. */
+.th-picker { display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px; }
+.th-grid { grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); }
+.th-card { gap: 8px; padding: 8px 8px 16px; width: 100%; }
+.th-card > .st-theme-name, .th-card > .st-theme-meta { padding: 0 8px; }
+.th-mock { display: grid; grid-template-columns: 28% minmax(0, 1fr); width: 100%; height: 104px; overflow: hidden; background: var(--win); border: 1px solid var(--line); border-radius: 4px; color: var(--text); }
+.th-side { display: flex; flex-direction: column; gap: 4px; padding: 8px 6px; background: var(--side); border-right: 1px solid var(--line); }
+.th-line { display: block; height: 4px; background: var(--muted); border-radius: 2px; opacity: 0.55; }
+.th-line.on { background: var(--blue); opacity: 1; }
+.th-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 6px; }
+.th-bar { display: block; height: 6px; background: var(--bar); border-radius: 2px; }
+.th-msg { display: block; border-radius: 4px; }
+.th-user { align-self: flex-end; width: 46%; height: 10px; background: var(--bubble); }
+.th-bot { display: flex; flex-direction: column; gap: 3px; width: 78%; padding: 4px; background: var(--bg-card); border: 1px solid var(--line); }
+.th-ln { display: block; height: 3px; width: 100%; background: var(--text); border-radius: 2px; opacity: 0.75; }
+.th-ln.short { width: 60%; background: var(--muted); }
+.th-code { display: flex; gap: 3px; padding: 3px; background: var(--code-bg); border-radius: 3px; }
+.th-code span { display: block; height: 4px; width: 16%; border-radius: 2px; }
+.th-k { background: var(--syn-keyword); }
+.th-s { background: var(--syn-string); }
+.th-n { background: var(--syn-number); }
+.th-f { background: var(--syn-func); }
+.th-foot { display: flex; gap: 4px; margin-top: auto; }
+.th-field { display: block; flex: 1; height: 8px; background: var(--field); border: 1px solid var(--line); border-radius: 3px; }
+.th-btn { display: block; width: 22%; height: 8px; background: var(--blue); border-radius: 3px; }
+.th-follow, .th-accent, .th-fonts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.th-select { max-width: 220px; }
+.th-hex { width: 112px; font-family: var(--font-mono); }
+.th-color { width: 40px; height: 40px; padding: 2px; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); }
+.th-font { display: flex; flex-direction: column; gap: 4px; }
+.th-font .field { min-width: 200px; }
+.th-report { padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--radius); }
+.th-keys { font-family: var(--font-mono); overflow-wrap: anywhere; }

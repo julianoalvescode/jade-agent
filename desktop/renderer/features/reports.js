@@ -33,7 +33,7 @@
     const btn = (text, fn, cls) => { const b = el('button', cls || 'btn btn-ghost', text); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; };
 
     const S = { period: 'this-week', from: '', to: '', sources: { jade: true, azure: true, github: true }, group: 'day', data: null, loading: false, err: '', query: '',
-      sort: { key: 'date', dir: 'asc' }, semicolon: true, busy: '', saved: null, saveErr: '', demo: false, seq: 0 };
+      sort: { key: 'date', dir: 'asc' }, paper: 'print', semicolon: true, busy: '', saved: null, saveErr: '', demo: false, seq: 0 };
     const setPeriod = (kind) => { S.period = kind; const p = C.period(kind); if (p) { S.from = p.from; S.to = p.to; } };
     setPeriod('this-week');
     const ui = {}; // the nodes that change while the page is open
@@ -65,7 +65,7 @@
       if (!S.data || !S.data.rows.length) return;
       S.busy = format; S.saveErr = ''; paintActions();
       try {
-        const r = await call('reportSave', { format, data: S.data, group_by: S.group, ...(format === 'csv' ? { separator: S.semicolon ? ';' : ',' } : {}) });
+        const r = await call('reportSave', { format, data: S.data, group_by: S.group, ...(format === 'pdf' ? { paper: S.paper } : {}), ...(format === 'csv' ? { separator: S.semicolon ? ';' : ',' } : {}) });
         if (!r.canceled) { S.saved = r; toast('Report saved.'); }
       } catch (e) { S.saveErr = e.message; }
       S.busy = ''; paintActions();
@@ -111,7 +111,8 @@
         l.appendChild(i); l.appendChild(el('span', '', C.SOURCE_NAME[s])); src.appendChild(l);
       });
       c.appendChild(src);
-      c.appendChild(field('Group by', select('rpt-group', C.GROUPS, S.group, (v) => { S.group = v; if (S.demo) paintData(); else later(); }), 'rpt-group'));
+      c.appendChild(field('PDF colors', select('rpt-paper', [['print', 'Print (light)'], ['theme', 'App theme']], S.paper, (v) => { S.paper = v; }), 'rpt-paper'));
+    c.appendChild(field('Group by', select('rpt-group', C.GROUPS, S.group, (v) => { S.group = v; if (S.demo) paintData(); else later(); }), 'rpt-group'));
       c.appendChild(btn('Refresh', () => { S.demo = S.demo && !!S.data; load(); }));
       return c;
     }

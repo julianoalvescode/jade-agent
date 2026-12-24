@@ -13,14 +13,12 @@
   'use strict';
 
   const STATUS_TEXT = { waiting: 'waiting on you', running: 'running', review: 'to review', done: 'done', idle: 'idle' };
-  const ago = (sec, now, lang) => C.relTime(sec, now, lang);
+  const ago = (sec, now) => C.relTime(sec, now);
   const AGENTS = { claude: 'Claude', codex: 'Codex', kiro: 'Kiro', jade: 'Jade' };
   const agentOf = (b) => { const k = String(b || '').toLowerCase().split(/[^a-z]/)[0]; return AGENTS[k] ? k : 'jade'; };
-  /** Hint under a project: "Ocultando 2 worktrees descobertas" (pt) / "Hiding 2 discovered worktrees" (en). */
-  const hintText = (n, lang) => (/^pt/i.test(lang || '')
-    ? `Ocultando ${n} worktree${n === 1 ? '' : 's'} descoberta${n === 1 ? '' : 's'}`
-    : `Hiding ${n} discovered worktree${n === 1 ? '' : 's'}`);
-  const pillText = (n, lang) => (/^pt/i.test(lang || '') ? `${n} worktree${n === 1 ? '' : 's'} ocultas` : `${n} hidden worktree${n === 1 ? '' : 's'}`);
+  /** Hint under a project: "Hiding 2 discovered worktrees". */
+  const hintText = (n) => `Hiding ${n} discovered worktree${n === 1 ? '' : 's'}`;
+  const pillText = (n) => `${n} hidden worktree${n === 1 ? '' : 's'}`;
   // 16px line icons, one entry per icon: [tag, attributes]. Drawn with createElementNS, so no markup string is ever parsed.
   const ICONS = {
     branch: [['circle', { cx: 4.5, cy: 3.5, r: 1.6 }], ['circle', { cx: 4.5, cy: 12.5, r: 1.6 }], ['circle', { cx: 11.5, cy: 5.5, r: 1.6 }], ['path', { d: 'M4.5 5.1v5.8M11.5 7.1c0 3-7 1.6-7 3.8' }]],
@@ -54,7 +52,6 @@
     if (!app) return;
     const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; };
     const toast = (t) => { if (hub.toast) hub.toast(t); };
-    const lang = () => (P.demo && P.demo.lang) || (win.navigator && win.navigator.language) || doc.documentElement.lang || 'en';
     const NS = 'http://www.w3.org/2000/svg';
     const ico = (name, cls) => {
       const s = doc.createElementNS(NS, 'svg');
@@ -352,7 +349,7 @@
         const open = !r.p.collapsed;
         b.setAttribute('aria-expanded', String(open));
         b.classList.toggle('closed', !open);
-        const chip = el('span', 'pr-chip'); chip.style.background = C.badgeColor(r.p);
+        const chip = el('span', 'pr-chip'); chip.style.background = C.cssColor(C.badgeColor(r.p));
         const icon = r.tree && typeof r.tree.icon === 'string' && /^data:image\/(png|x-icon|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(r.tree.icon) ? r.tree.icon : '';
         if (icon) { chip.classList.add('img'); const im = doc.createElement('img'); im.alt = ''; im.src = icon; im.draggable = false; chip.appendChild(im); } else chip.textContent = C.badgeLetter(r.p.name);
         b.appendChild(chip);
@@ -360,7 +357,7 @@
         if (r.missing) { li.classList.add('missing'); const ms = el('span', 'pr-missing', 'missing'); ms.title = 'This folder is no longer in the workspace folder. Rescan, or remove it from the list.'; b.appendChild(ms); }
         if (r.waiting) { const w = el('span', 'pr-badge', r.waiting); w.title = r.waiting + ' waiting on you'; b.appendChild(w); }
         if (r.many) {
-          const pill = el('button', 'pr-pill' + (r.p.showHidden ? ' on' : ''), pillText(r.hidden, lang())); pill.type = 'button';
+          const pill = el('button', 'pr-pill' + (r.p.showHidden ? ' on' : ''), pillText(r.hidden)); pill.type = 'button';
           pill.setAttribute('aria-pressed', String(!!r.p.showHidden)); pill.title = r.p.showHidden ? 'Hide the discovered worktrees' : 'Show the discovered worktrees';
           pill.addEventListener('click', (e) => { e.stopPropagation(); dispatch({ type: 'hidden', id: r.p.id, open: !r.p.showHidden }); });
           b.appendChild(pill);
@@ -387,7 +384,7 @@
         b.appendChild(nm);
         if (w.main) { const h = ico('home', 'pr-home'); h.setAttribute('role', 'img'); h.removeAttribute('aria-hidden'); h.setAttribute('aria-label', 'Main checkout'); b.appendChild(h); }
         if (w.ahead > 0) { const ab = el('span', 'pr-ahead'); ab.appendChild(ico('branch')); ab.appendChild(el('span', '', w.ahead)); ab.title = w.ahead + ' commit' + (w.ahead === 1 ? '' : 's') + ' ahead of ' + (w.base || 'base'); b.appendChild(ab); }
-        const tm = ago(w.last, undefined, lang());
+        const tm = ago(w.last);
         if (tm) b.appendChild(el('span', 'pr-time', tm));
         const hov = el('span', 'pr-hov');
         hov.appendChild(iconBtn('dots', 'Worktree menu', (e) => showMenu(e.currentTarget, wtMenu(w))));
@@ -399,7 +396,7 @@
         b.classList.add('pr-hint-row');
         b.setAttribute('aria-expanded', String(r.open));
         const ch = ico('chevron', 'pr-hchev' + (r.open ? ' open' : ''));
-        const txt = el('span', 'pr-htext', r.open ? (/^pt/i.test(lang()) ? `Mostrando ${r.hidden} worktree${r.hidden === 1 ? '' : 's'} descoberta${r.hidden === 1 ? '' : 's'}` : `Showing ${r.hidden} discovered worktree${r.hidden === 1 ? '' : 's'}`) : hintText(r.hidden, lang()));
+        const txt = el('span', 'pr-htext', r.open ? `Showing ${r.hidden} discovered worktree${r.hidden === 1 ? '' : 's'}` : hintText(r.hidden));
         b.appendChild(txt); b.appendChild(ch);
         const x = iconBtn('x', 'Dismiss this hint', () => dispatch({ type: 'hidden', id: r.p.id, dismissed: true, open: false }), 'pr-hx');
         if (!r.open) b.appendChild(x);
@@ -412,7 +409,7 @@
         const ai = ico(ag, 'pr-agent a-' + ag); ai.setAttribute('role', 'img'); ai.removeAttribute('aria-hidden'); ai.setAttribute('aria-label', AGENTS[ag]); b.appendChild(ai);
         const t = el('span', 'pr-sess'); t.appendChild(doc.createTextNode(r.label)); t.appendChild(el('span', 'pr-sagent', ' - ' + AGENTS[ag])); b.appendChild(t);
         if (h.model) b.appendChild(el('span', 'pr-chipm', h.model)).title = h.model;
-        const tm = ago(C.toSec(h.time), undefined, lang());
+        const tm = ago(C.toSec(h.time));
         if (tm) b.appendChild(el('span', 'pr-time', tm));
         b.setAttribute('aria-label', `${r.label}, ${AGENTS[ag]}${h.model ? ', ' + h.model : ''}${h.live ? ', open' : ''}`);
         r.act = () => { if (P.demo) return; if (hub.closePage && hub.currentPage && hub.currentPage() !== 'chat') hub.closePage(); if (hub.actions && hub.actions.openSession) hub.actions.openSession(r.session.id).catch((e) => toast(e.message)); };

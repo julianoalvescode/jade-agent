@@ -8,13 +8,13 @@ const path = require('node:path');
 const core = require('../renderer/studio-core');
 const S = require('../src/lib/studio');
 
-test('built-in themes are valid, three of them, with readable contrast', () => {
-  assert.deepEqual(core.BUILTIN_THEMES.map((t) => t.name), ['Jade Navy', 'Jade Light', 'High contrast']);
+test('built-in themes are valid, the first three keep their place, with readable contrast', () => {
+  assert.deepEqual(core.BUILTIN_THEMES.slice(0, 3).map((t) => t.name), ['Jade Navy', 'Jade Light', 'High Contrast Dark']);
   for (const t of core.BUILTIN_THEMES) {
     const r = core.validateTheme({ name: t.name, version: 1, mode: t.mode, colors: t.colors, radius: t.radius });
     assert.ok(r.ok, t.name + ': ' + r.error);
     assert.deepEqual(r.warnings, [], t.name);
-    assert.ok(core.contrast(t.colors.text, t.colors.win) >= 7, t.name + ' text contrast');
+    assert.ok(core.contrast(t.colors.text, t.colors.win) >= (core.BUILTIN_THEMES.indexOf(t) < 3 ? 7 : 4.5), t.name + ' text contrast');
   }
 });
 
@@ -24,8 +24,8 @@ test('theme validator accepts a good file and keeps only known fields', () => {
   assert.equal(r.theme.fonts.body, '"Inter", sans-serif');
   assert.equal(r.theme.radius, 12);
   const v = core.themeVars(r.theme);
-  assert.equal(v['--win'], '#1b1020'); assert.equal(v['--bg'], '#0b0b1f', 'missing colors come from Jade Navy'); assert.equal(v['--radius'], '12px'); assert.equal(v['--font-display'], null);
-  assert.equal(core.themeVars({ mode: 'light', colors: {}, fonts: {} })['--text'], '#14143a');
+  assert.equal(v['--win'], '#1b1020'); assert.match(v['--bg'], /^#[0-9a-f]{6}$/, 'missing colors are derived from the ones given'); assert.equal(v['--radius'], '12px'); assert.equal(v['--font-display'], null);
+  assert.equal(core.themeVars({ mode: 'light', colors: {}, fonts: {} })['--text'], '#14143a', 'a light theme without colors is Jade Light');
 });
 
 test('theme validator refuses bad input', () => {

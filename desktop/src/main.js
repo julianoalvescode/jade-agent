@@ -571,9 +571,16 @@ function harden() {
   });
 }
 
+// the window's first paint: the saved theme's background, not a fixed navy
+function startBackground() {
+  const st = require('./lib/themestate').resolveState(readSettings(), nativeTheme.shouldUseDarkColors);
+  const t = st.themes.find((x) => x.id === st.effective) || st.themes[0];
+  return require('../renderer/themes-core').resolveColors(t).win;
+}
+
 function createWindow() {
   win = new BrowserWindow({
-    width: 1280, height: 820, minWidth: 880, minHeight: 600, show: false, backgroundColor: '#07071a', title: 'Jade',
+    width: 1280, height: 820, minWidth: 880, minHeight: 600, show: false, backgroundColor: startBackground(), title: 'Jade',
     // packaged builds have no build/ folder: the icon ships in renderer/assets (copied by prepare-assets.js)
     icon: path.join(__dirname, '..', 'renderer', 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), autoHideMenuBar: true,
     webPreferences: {
@@ -969,10 +976,10 @@ async function tourMcp(js, until, shot, sleep) {
 // markdown tour: the table from a user's screenshot plus a task list, rendered by the real renderer inside a chat answer
 async function tourMarkdown(js, shot) {
   const md = [
-    'Resumo do dia, direto da sessão:',
-    '| Horário | Frente | O que foi feito |', '|---|:---:|---|',
-    '| 09:00 | **Chat** | Corrigi o `parse()` das tabelas GFM |', '| 10:30 | Agentes | Cards e drawer usam o mesmo `markdown.js` |', '| 14:00 | ~~Docs~~ | Adiado |',
-    '', '- [x] Tabelas', '- [ ] Revisar o drawer', '  - item aninhado', '', '> Streaming: a tabela incompleta aparece como texto até fechar.',
+    'Summary of the day, straight from the session:',
+    '| Time | Area | What was done |', '|---|:---:|---|',
+    '| 09:00 | **Chat** | Fixed `parse()` for GFM tables |', '| 10:30 | Agents | Cards and drawer share one `markdown.js` |', '| 14:00 | ~~Docs~~ | Postponed |',
+    '', '- [x] Tables', '- [ ] Review the drawer', '  - nested item', '', '> Streaming: an incomplete table shows as text until it closes.',
   ].join('\n');
   await js(`(() => { const chat = document.getElementById('chat'); const wrap = document.createElement('div'); wrap.className = 'msg msg-jade'; const a = document.createElement('div'); a.className = 'answer'; wrap.appendChild(a); chat.appendChild(wrap); const m = window.JadeMarkdown; m.render(document, m.parse(${JSON.stringify(md)}), a, {}); chat.scrollTop = chat.scrollHeight; })()`);
   await shot('markdown-table');
@@ -1019,6 +1026,7 @@ async function tour() {
     await js("document.querySelector('#panel .file-row').click()");
     await until("document.querySelectorAll('#panel .panel-diff span').length > 1", 15000);
     await shot('panel-diff');
+    await require('./themes-tour').tourThemes({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await js("document.getElementById('panel-tab-context').click()");
     await shot('panel-context');
     await js("document.getElementById('panel-tab-files').click()");

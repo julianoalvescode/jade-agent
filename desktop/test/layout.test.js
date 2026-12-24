@@ -93,7 +93,7 @@ test('keyboard focus is never removed without a replacement', () => {
     if (/outline\s*:\s*(none|0)\b/.test(r.body) && !/(box-shadow|border-color|background)/.test(r.body) && !/::-|:not\(:focus-visible\)|h1:focus|-resize:focus-visible/.test(r.sel)) bad.push(`${r.file}: ${r.sel}`);
   }
   assert.deepEqual(bad, []);
-  assert.match(POLISH, /:focus-visible \{ outline: 2px solid #fff/);
+  assert.match(POLISH, /:focus-visible \{ outline: 2px solid var\(--focus\)/);
 });
 
 test('pinned pages: defaults, unknown names, Chat stays, toggling', () => {

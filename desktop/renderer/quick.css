@@ -8,6 +8,6 @@ body.quick { background: var(--win); overflow: hidden; }
 .q-row { display: flex; align-items: center; gap: 8px; }
 .q-target { display: inline-flex; gap: 4px; padding: 4px; background: var(--field); border-radius: var(--radius); }
 .q-chip { border: 0; background: transparent; color: var(--muted); padding: 4px 8px; border-radius: 4px; font-size: 13px; }
-.q-chip[aria-checked="true"] { background: var(--blue); color: #fff; }
+.q-chip[aria-checked="true"] { background: var(--blue); color: var(--on-blue); }
 .q-msg { flex: 1; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-box .btn, .q-box .icon-btn { flex: none; }

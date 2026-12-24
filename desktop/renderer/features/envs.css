@@ -1,7 +1,7 @@
 /* Environments: page, rail badge and composer chip. Shared tokens; the four state colors are the ones the app already uses (green, amber, red, link). */
-.env-t-ok { --env-c: #4ade80; }
-.env-t-warn { --env-c: #fbbf24; }
-.env-t-bad { --env-c: #f87171; }
+.env-t-ok { --env-c: var(--success); }
+.env-t-warn { --env-c: var(--warning); }
+.env-t-bad { --env-c: var(--danger); }
 .env-t-busy { --env-c: var(--link); }
 .env-t-idle { --env-c: var(--muted); }
 .env-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--env-c, var(--muted)); flex: 0 0 auto; vertical-align: middle; }
@@ -22,22 +22,22 @@
 .env-sec { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .env-sum { margin: 0; }
 .env-note { margin: 0; padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--radius); }
-.env-note.ok { border-color: #4ade80; }
-.env-note.warn { border-left: 3px solid #fbbf24; }
-.env-note.bad { border-left: 3px solid #f87171; }
+.env-note.ok { border-color: var(--success); }
+.env-note.warn { border-left: 3px solid var(--warning); }
+.env-note.bad { border-left: 3px solid var(--danger); }
 .env-note.muted { color: var(--muted); }
 .env-note.small { font-size: 13px; }
 
 .env-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
 .env-card { padding: 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; gap: 16px; }
 .env-card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
-.env-name { background: none; border: 0; padding: 0; color: #fff; font: 600 18px var(--font-body); cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.env-name { background: none; border: 0; padding: 0; color: var(--text); font: 600 18px var(--font-body); cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 .env-name:hover { text-decoration-color: var(--link); }
 .env-pill { display: inline-flex; align-items: center; gap: 8px; padding: 2px 12px; border: 1px solid var(--env-c, var(--line)); border-radius: 14px; font-size: 13px; }
 .env-tag { padding: 2px 8px; border: 1px solid var(--line); border-radius: 4px; font: 12px var(--font-mono); color: var(--muted); }
-.env-tag-warn { color: #fbbf24; border-color: #fbbf24; }
+.env-tag-warn { color: var(--warning); border-color: var(--warning); }
 .env-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.env-danger { color: #f87171; }
+.env-danger { color: var(--danger); }
 .env-dhead { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .env-title { margin: 0; font: 600 22px var(--font-body); }
 .env-mono { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
@@ -58,8 +58,8 @@
 .env-logline { display: flex; gap: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .env-logsvc { color: var(--link); flex: 0 0 auto; min-width: 56px; }
 .env-logts { color: var(--muted); flex: 0 0 auto; }
-.env-lv-error .env-logtext { color: #f87171; }
-.env-lv-warn .env-logtext { color: #fbbf24; }
+.env-lv-error .env-logtext { color: var(--danger); }
+.env-lv-warn .env-logtext { color: var(--warning); }
 
 .env-editor { display: flex; flex-direction: column; gap: 16px; max-width: 720px; }
 .env-field { display: flex; flex-direction: column; gap: 8px; }

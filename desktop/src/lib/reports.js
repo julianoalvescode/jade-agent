@@ -86,6 +86,8 @@ function reportSave(p) {
   if (!isObj(p)) bad('payload must be an object');
   if (!FORMATS.includes(p.format)) bad('format must be xlsx, csv or pdf');
   const out = { format: p.format, data: data(p.data), group_by: groupBy(p.group_by ?? 'day') };
+  if (p.paper !== undefined && p.paper !== 'print' && p.paper !== 'theme') bad('paper must be print or theme');
+  out.paper = p.paper || 'print';
   if (p.format === 'csv') { if (p.separator !== undefined && !SEPARATORS.includes(p.separator)) bad('separator must be , or ;'); out.separator = p.separator || ','; }
   return out;
 }

@@ -198,7 +198,7 @@
 
   const avatar = new Image();
   const avatarReady = new Promise((resolve) => { avatar.onload = () => resolve(true); avatar.onerror = () => resolve(false); });
-  avatar.src = 'jade-avatar-classic.svg'; // the site keeps Jade's classic avatar; the app icon uses the gem
+  avatar.src = new URL('jade-avatar-classic.svg', document.currentScript ? document.currentScript.src : location.href).href; // the site keeps Jade's classic avatar; the app icon uses the gem
 
   const drawAvatar = (c, w, h, wide) => {
     // cover fit; the wide banner keeps the face and hood, cropped from the top
@@ -232,6 +232,7 @@
   };
 
   const arts = Array.from(document.querySelectorAll('[data-art]'));
+  if (!arts.length) return;
   const renderAll = () => arts.forEach(render);
   renderAll();
   let timer;
