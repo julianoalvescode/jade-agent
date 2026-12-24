@@ -50,6 +50,10 @@ function startSession(p) {
   if (am) { out.agents_mode = am; out.agents_max = agentsMax(p.agentsMax ?? 3); }
   const title = str(p.title, 'title', { max: 200, optional: true });
   if (title) out.title = title;
+  if (p.resume !== undefined && p.resume !== null) {
+    out.resume = str(p.resume, 'resume', { min: 1, max: 40 });
+    if (!/^[0-9A-Za-z_-]+$/.test(out.resume)) bad('resume has a bad format');
+  }
   return out;
 }
 

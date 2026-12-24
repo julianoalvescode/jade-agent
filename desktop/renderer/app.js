@@ -14,7 +14,7 @@
 
   const state = {
     root: null, backend: null, access: 'read', session: false, busy: false, uplinks: [], selected: null, saved: null,
-    attachments: [], answer: null, answerText: '', phase: null, history: [], engine: 'starting', pendingNewChat: false,
+    liveId: null, viewing: null, pendingResume: null, attachments: [], answer: null, answerText: '', phase: null, history: [], engine: 'starting', pendingNewChat: false,
   };
 
   // Small shared hook object (additive: other modules add to it too). Events: on(name, fn) / emit(name, data).
@@ -127,23 +127,61 @@
       ul.appendChild(li);
     });
   }
-  function showTranscript(s) {
-    clearChat();
-    append(el('p', 'status-line', `History: ${s.title} (${s.status}). Read only; start a new chat to continue.`));
+  // A saved transcript as plain nodes. It never touches the live chat, so reading a past session cannot disturb the running one.
+  function transcriptNodes(s) {
+    const nodes = [];
     (s.transcript || []).forEach((m) => {
       let content = m.content;
       try { content = JSON.parse(m.content); } catch { /* plain text */ }
-      if (m.role === 'user' && typeof content === 'string') addUser(content, [], true);
+      if (m.role === 'user' && typeof content === 'string') nodes.push(JadeChat.userMessage(content, [], { plain: true }));
       else if (m.role === 'assistant') {
         const text = typeof content === 'string' ? content : (Array.isArray(content) ? content.filter((b) => b.type === 'text').map((b) => b.text).join('') : '');
-        if (text) { const a = addAnswer(true); a.text = text; a.noOptions = true; renderAnswer(a, false); }
-      } else if (m.role === 'tool' && content && content.name) addTool(content.name, '');
+        if (!text) return;
+        const wrap = el('div', 'msg msg-jade');
+        const img = el('img', 'avatar');
+        img.src = 'assets/jade-avatar.svg';
+        img.alt = '';
+        const body = el('div', 'answer');
+        md.render(document, md.parse(JadeChat.parseOptions(text).text), body, { copy: copyText });
+        wireLinks(body);
+        wrap.appendChild(img);
+        wrap.appendChild(body);
+        nodes.push(wrap);
+      } else if (m.role === 'tool' && content && content.name) nodes.push(el('p', 'status-line', 'Tool: ' + content.name));
     });
-    JadeChat.settle('done');
+    return nodes;
   }
+  // The live chat stays in #chat (hidden, never emptied) while a past session is shown in #past.
+  function showLive() {
+    $('past').hidden = true;
+    chat.hidden = false;
+    state.viewing = null;
+    $('past-body').textContent = '';
+    hooks.emit('view', { id: state.liveId });
+    scrollDown(true);
+  }
+  function showTranscript(s) {
+    if (s.live || (s.id && s.id === state.liveId)) { showLive(); return; }
+    state.viewing = s;
+    $('past-note').textContent = `${s.title || 'Untitled'} (${s.status || 'done'}). This is a saved copy.`;
+    $('past-back').hidden = !state.session;
+    const body = $('past-body');
+    body.textContent = '';
+    transcriptNodes(s).forEach((n) => body.appendChild(n));
+    if (!body.children.length) body.appendChild(el('p', 'status-line', 'This session has no saved messages.'));
+    chat.hidden = true;
+    $('past').hidden = false;
+    $('past').scrollTop = 0;
+    hooks.emit('view', { id: s.id });
+  }
+  $('past-back').addEventListener('click', showLive);
+  $('past-continue').addEventListener('click', () => { if (state.viewing) continueSession(state.viewing); });
 
   // -- chat items --------------------------------------------------------------
   function clearChat() {
+    $('past').hidden = true;
+    chat.hidden = false;
+    state.viewing = null;
     Array.from(chat.children).forEach((c) => { if (c.id !== 'empty') c.remove(); });
     $('empty').hidden = false;
     if (window.jadeHalftone) window.jadeHalftone();
@@ -242,6 +280,7 @@
       case 'error': JadeChat.settle('failed', 'error'); addStatus(ev.message, 'err'); break;
       case 'session':
         state.session = true; state.backend = ev.backend; state.access = ev.access;
+        if (ev.history_id) { state.liveId = ev.history_id; hooks.emit('view', { id: ev.history_id }); loadHistory(); }
         $('model-name').textContent = ev.model || '-';
         $('memory-state').textContent = ev.memory || 'off';
         renderTop();
@@ -349,10 +388,16 @@
   async function startSession(backend) {
     if (!state.root) { await chooseProject(); if (!state.root) return false; }
     const access = backend === 'api' && state.access === 'yolo' ? 'read' : state.access;
+    const resume = state.pendingResume;
+    state.pendingResume = null;
     clearChat();
     try {
-      await call('startSession', { root: state.root, backend, access, yoloConfirmed: access === 'yolo', ...(hooks.agents ? hooks.agents.startArgs() : {}) });
+      await call('startSession', { root: state.root, backend, access, yoloConfirmed: access === 'yolo', ...(resume ? { resume: resume.id } : {}), ...(hooks.agents ? hooks.agents.startArgs() : {}) });
       state.backend = backend;
+      if (resume) {
+        transcriptNodes(resume).forEach((n) => append(n));
+        addStatus(`Continued from "${resume.title || 'Untitled'}". Jade keeps the earlier context.`);
+      }
       return true;
     } catch (e) { console.warn('startSession failed:', e.message); toast(e.message); addStatus(e.message, 'err'); return false; }
   }
@@ -364,6 +409,16 @@
     }
     state.pendingNewChat = false;
     await startSession(name);
+  }
+  // Continue a saved session: a new live session seeded with it (the engine resumes the CLI thread, or sends a summary).
+  async function continueSession(s) {
+    if (state.busy) { toast('Jade is working. Stop it first.'); return; }
+    if (s.root && s.root !== state.root) setRoot(s.root);
+    const backend = (s.backend && NICE[s.backend] && s.backend !== 'gemini') ? s.backend : state.backend;
+    state.pendingResume = s;
+    if (!backend) { state.pendingNewChat = true; openUplinks(); return; }
+    const ok = await startSession(backend);
+    if (!ok) state.pendingResume = null;
   }
   async function chooseProject() {
     const folder = await call('pickFolder').catch((e) => { toast(e.message); return null; });
@@ -441,6 +496,7 @@
   async function sendText(text, files, team) {
     if (!text || !text.trim()) return;
     if (!state.session) { state.pendingNewChat = true; await openUplinks(); toast('Choose an AI first.'); return; }
+    if (state.viewing) showLive();
     if (state.busy) {
       if (hooks.control && await hooks.control.steer(text, files || [])) { renderTop(); return; } // live steer first; the queue is the fallback
       JadeChat.enqueue(text, files || [], null); renderTop(); return;
@@ -479,7 +535,7 @@
     chooseAI: () => openUplinks(),
     useBackend, setAccess, toast, loadHistory,
     openSettings: () => { if (hooks.openPage) hooks.openPage('settings'); },
-    openSession: (id) => call('history', { sessionId: id }),
+    openSession: (id) => (id === state.liveId && state.session ? Promise.resolve(showLive()) : call('history', { sessionId: id })),
     focusComposer: () => $('composer-input').focus(),
     attachPath: (p) => { if (!state.attachments.includes(p)) state.attachments.push(p); renderAttachments(); },
     appendComposer: (text) => { input.value = (input.value ? input.value + '\n\n' : '') + text; autosize(); input.focus(); },

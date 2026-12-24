@@ -179,7 +179,7 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
 
     def _session_event(self, rt, access: str) -> None:
         self.emit({"event": "session", "backend": rt.backend_name, "access": access, "root": str(rt.root), "project": rt.root.name,
-                   "model": rt.agent.provider.model if rt.agent else "", "provider": rt.cfg.get("provider") if rt.backend_name == "api" else "", "memory": rt.mem_status,
+                   "model": rt.agent.provider.model if rt.agent else "", "provider": rt.cfg.get("provider") if rt.backend_name == "api" else "", "memory": rt.mem_status, "history_id": rt.history_id,
                    "agents_mode": rt.agents_mode, "agents_max": rt.agents_max})
 
     # -- loop -----------------------------------------------------------
@@ -254,6 +254,9 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
         self.emit({"event": "doctor", "rows": [{"check": r.get("check", r.get("role", "")), "evidence": r.get("evidence", ""), "state": r.get("state", "")} for r in rows]})
         self.reply(rid)
 
+    def _live_id(self):
+        return getattr(self.rt, "history_id", None) if self.rt else None
+
     def do_history(self, rid, req):
         items = flows.list_history(200)
         if req.get("session_id") is not None:
@@ -263,9 +266,10 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
                 raise ValueError("no such session")
             d = flows.load_history(hit)
             self.emit({"event": "history", "session": {"id": hit.stem, "title": d.get("title", ""), "status": d.get("status", ""),
-                                                       "transcript": d.get("transcript", [])[-200:]}})
+                                                       "transcript": d.get("transcript", [])[-200:], "backend": d.get("backend", ""),
+                                                       "root": d.get("root", ""), "live": hit.stem == self._live_id()}})
         else:
-            out, pins = [], set(pinned_ids())
+            out, pins, live = [], set(pinned_ids()), self._live_id()
             for p in items:
                 try:
                     d = flows.load_history(p)
@@ -273,7 +277,7 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
                     continue
                 out.append({"id": p.stem, "title": d.get("title", ""), "status": d.get("status", ""), "project": d.get("project", ""),
                             "cost": d.get("cost_estimate_usd", 0), "time": d.get("time", ""), "pinned": p.stem in pins,
-                            "tags": d.get("tags", [])})
+                            "tags": d.get("tags", []), "live": p.stem == live})
             self.emit({"event": "history", "sessions": out})
         self.reply(rid)
 
@@ -298,6 +302,13 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
             raise ValueError("unknown provider")
         runtime = parse_runtime(req)
         root = self._root(req)
+        resume = None
+        if req.get("resume") is not None:
+            from .serve_shell import session_file
+
+            resume = flows.load_history(session_file(req["resume"]))
+            if backend is None and resume.get("backend") in backmod.CHOICES:
+                backend = resume["backend"]
         self.close_session("replaced")
         args = SimpleNamespace(root=str(root), backend=backend, model=req.get("model") or None, auto=access == "edit", yolo=access == "yolo",
                                no_picker=True, title=req.get("title") or None, max_tokens=int(req.get("max_tokens") or 0),
@@ -317,12 +328,36 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
         rt.tags = list(dict.fromkeys(tags))
         rt.recall = self.recall_on
         self.rt = rt
+        rt.history_id = req["resume"] if resume else flows.new_session_id()  # a continued session keeps writing its own file
         brief = rt.start_memory(req.get("title") or f"{root.name} session") if req.get("memory", True) else ""
         rt.build_agent(brief)
+        if resume:
+            self.seed_from(rt, resume)
         start_hub(rt, mcp_servers, self.console.status)
         self._session_event(rt, access)
         rt.show_hud()
         self.reply(rid)
+
+    def seed_from(self, rt, old: dict) -> None:
+        """Continue a saved session: keep its transcript; a bridge CLI resumes its saved thread when the backend is the same,
+        otherwise (and for the API) the model gets a compact summary of the earlier conversation."""
+        from .serve_control import digest
+
+        a = rt.agent
+        a.transcript[:] = [e for e in old.get("transcript", []) if isinstance(e, dict)]
+        rt.title = old.get("title") or rt.title
+        rt.first_task = rt.title or "continued session"
+        if getattr(a, "backend", None) is not None and old.get("backend") == rt.backend_name and old.get("thread_id"):
+            a.session_id = str(old["thread_id"])
+            return
+        summary = digest(a.transcript)
+        if not summary:
+            return
+        note = "Context: this is a continuation of an earlier session. Summary of the conversation so far:\n" + summary + "\n\n"
+        if getattr(a, "backend", None) is not None:
+            a.seed = note
+        else:
+            a.messages[:] = [{"role": "user", "content": note.strip()}, {"role": "assistant", "content": "Understood. I will continue from there."}]
 
     def _need_session(self):
         if not self.rt or not self.rt.agent:
@@ -370,6 +405,10 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
                 rt.agent.steering = False
                 self.learn_end(rt, text, final['status'], final['text'])  # candidate skills, skill patches, memory nudges (serve_learn.py)
                 rt.show_hud()
+                try:  # a click, a new chat or a crash must never lose the turn: the history file is rewritten after each one
+                    rt.save_history(session_title(getattr(rt, "first_task", None), rt.title))
+                except Exception:
+                    pass
                 self.running = False  # cleared before `done`, so the app can start the next request at once
                 self.emit(final)
 
@@ -438,6 +477,8 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
         self.reply(rid)
 
     def do_set_backend(self, rid, req):
+        from .app import session_title
+
         rt = self._need_session()
         name = req.get("backend")
         if name not in backmod.SLOTS or name == "gemini":
@@ -451,6 +492,12 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
         if name == "api" and rt.provider is None and not rt.ensure_provider():
             rt.backend_name, rt.bridge, rt.agent = old
             raise ValueError("no API key")
+        try:  # the conversation so far stays in history; the new backend starts a new entry
+            rt.save_history(session_title(getattr(rt, "first_task", None), rt.title))
+        except Exception:
+            pass
+        rt.history_id = flows.new_session_id()
+        rt.first_task = None
         rt.build_agent(getattr(rt, "brief", ""))
         self._session_event(rt, "yolo" if rt.yolo else ("edit" if rt.sess.auto else "read"))
         rt.show_hud()

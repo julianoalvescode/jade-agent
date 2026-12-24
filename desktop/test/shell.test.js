@@ -46,6 +46,23 @@ test('rename, delete and pin payloads are validated', () => {
   assert.throws(() => v.pinSession({ sessionId: 'ok', pinned: 'yes' }), v.ValidationError);
 });
 
+test('continuing a session passes a plain history id as resume', () => {
+  const base = { root: __dirname, access: 'read' };
+  assert.equal(v.startSession({ ...base, resume: '20260101-100000' }).resume, '20260101-100000');
+  assert.equal('resume' in v.startSession(base), false);
+  for (const bad of ['../x', 'a/b', '', 'x'.repeat(41), 5]) assert.throws(() => v.startSession({ ...base, resume: bad }), v.ValidationError);
+});
+
+test('the page has a separate past-session view next to the live chat', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '../renderer/index.html'), 'utf8');
+  for (const id of ['chat', 'past', 'past-body', 'past-continue', 'past-back']) assert.ok(html.includes(`id="${id}"`), id);
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '../renderer/app.js'), 'utf8');
+  const fn = app.slice(app.indexOf('function showTranscript'), app.indexOf('$(\'past-back\')'));
+  assert.ok(!/clearChat\(|resetTools\(/.test(fn), 'reading a past session must not wipe the live chat');
+  const shell = require('node:fs').readFileSync(require('node:path').join(__dirname, '../renderer/features/shell.js'), 'utf8');
+  assert.ok(!shell.includes('.then(renderSessions)'), 'the reply of a click must not replace the session list');
+});
+
 test('desktop notifications are short plain text', () => {
   assert.deepEqual(v.notify({ title: 'Run finished', body: 'Jade\ncompleted' }), { title: 'Run finished', body: 'Jade completed' });
   assert.throws(() => v.notify({ title: '', body: 'x' }), v.ValidationError);

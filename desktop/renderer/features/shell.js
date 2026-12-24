@@ -217,11 +217,12 @@
     }
     const main = btn('sx-main');
     main.appendChild(el('span', 'h-title', h.title || 'Untitled'));
+    if (h.live) main.appendChild(el('span', 'st st-ok sx-tag', 'live'));
     if ((h.tags || []).includes('scheduled')) main.appendChild(el('span', 'st st-idle sx-tag', 'scheduled'));
     if ((h.tags || []).includes('telegram')) main.appendChild(el('span', 'st st-idle sx-tag', 'telegram'));
     main.appendChild(el('span', 'h-meta', [fmtTime(h.time), h.project, h.status].filter(Boolean).join(' \u00b7 ')));
     if (sx.current === h.id) main.setAttribute('aria-current', 'true');
-    main.addEventListener('click', () => { sx.current = h.id; act().openSession(h.id).then(renderSessions).catch((e) => toast(e.message)); });
+    main.addEventListener('click', () => { act().openSession(h.id).then(() => renderSessions()).catch((e) => toast(e.message)); });
     main.addEventListener('dblclick', () => startEdit(h));
     main.addEventListener('keydown', (e) => { if (e.key === 'F2') { e.preventDefault(); startEdit(h); } });
     const star = btn('sx-star' + (h.pinned ? ' on' : ''), h.pinned ? '\u2605' : '\u2606', (h.pinned ? 'Unpin ' : 'Pin ') + (h.title || 'session'));
@@ -547,4 +548,5 @@
 
   hooks.shell = { renderSessions, toggleSidebar, openPalette, openHelp, notify, lib };
   renderSessions(appState().history || []);
+  hooks.on('view', (v) => { sx.current = v && v.id ? v.id : null; renderSessions(); });
 }());
