@@ -1,8 +1,9 @@
-"""Messaging gateway: talk to Jade from a phone (Telegram, two-way) and deliver results to Slack, Discord and Teams.
+"""Messaging gateway: talk to Jade from a phone (Telegram, Slack and Teams, two-way) and deliver results to Slack, Discord and Teams.
 
 Stdlib only. Telegram uses long polling (`getUpdates`), so no public URL is needed. Every chat gets its own engine process
 (`python -m jade_cli serve --jsonl`), so the session is a normal Jade session: tagged `telegram`, saved to the history when it closes
-and shown in the desktop sidebar. See docs/gateway.md. Entry points: `jade gateway ...` (gateway_cmd.py) and Jade Desktop (main process).
+and shown in the desktop sidebar. Slack (Socket Mode) and Teams (Microsoft Graph, device-code login) live in gateway_remote.py and reuse the Chat class below.
+See docs/gateway.md. Entry points: `jade gateway ...` (gateway_cmd.py) and Jade Desktop (main process).
 
 Security: only allow-listed Telegram user ids are served; a stranger can only start a pairing that the owner confirms on the computer
 (a code shown on both sides). Private chats only, rate limited, plan (read only) mode unless the owner enabled auto for the gateway,
@@ -54,6 +55,8 @@ def normalize_config(raw) -> dict:
     tg = raw.get("telegram") if isinstance(raw.get("telegram"), dict) else {}
     voice = raw.get("voice") if isinstance(raw.get("voice"), dict) else {}
     hooks = raw.get("webhooks") if isinstance(raw.get("webhooks"), dict) else {}
+    sl = raw.get("slack") if isinstance(raw.get("slack"), dict) else {}
+    tm = raw.get("teams") if isinstance(raw.get("teams"), dict) else {}
     allow, seen = [], set()
     for a in tg.get("allow") or []:
         uid = a.get("id") if isinstance(a, dict) else a
@@ -63,7 +66,27 @@ def normalize_config(raw) -> dict:
             seen.add(uid)
             allow.append({"id": uid, "name": str(a.get("name", ""))[:64] if isinstance(a, dict) else ""})
     env = os.environ.get
+    shared = {"root": str(tg.get("root") or "").strip(), "auto": tg.get("auto") is True,
+              "backend": tg.get("backend") if tg.get("backend") in ("claude", "codex", "kiro", "api") else None}
+
+    def str_allow(src):
+        out, ids = [], set()
+        for a in src.get("allow") or []:
+            uid = str(a.get("id") if isinstance(a, dict) else a or "").strip()
+            if re.fullmatch(r"[\w.@-]{1,80}", uid) and uid not in ids:
+                ids.add(uid)
+                out.append({"id": uid, "name": str(a.get("name", ""))[:64] if isinstance(a, dict) else ""})
+        return out
+
     return {
+        "slack": {"app_token": str(sl.get("app_token") or env("JADE_SLACK_APP_TOKEN") or "").strip(),
+                  "bot_token": str(sl.get("bot_token") or env("JADE_SLACK_BOT_TOKEN") or "").strip(),
+                  "allow": str_allow(sl), **shared},
+        "teams": {"tenant": str(tm.get("tenant") or "organizations").strip()[:80], "client_id": str(tm.get("client_id") or "").strip()[:80],
+                  "refresh_token": str(tm.get("refresh_token") or "").strip(), "chat_id": str(tm.get("chat_id") or "").strip()[:200],
+                  "me_id": str(tm.get("me_id") or "").strip()[:80], "allow": str_allow(tm), **shared},
+        "workspaces": [{"name": str(w.get("name", ""))[:80], "root": str(w.get("root", ""))}
+                       for w in (raw.get("workspaces") or [])[:100] if isinstance(w, dict) and w.get("root")],
         "telegram": {
             "token": str(tg.get("token") or env("JADE_TELEGRAM_TOKEN") or "").strip(),
             "allow": allow,
@@ -115,6 +138,8 @@ def public_view(cfg: dict) -> dict:
 
     out = json.loads(json.dumps(cfg))
     out["telegram"]["token"] = mask(out["telegram"]["token"])
+    out["slack"]["app_token"], out["slack"]["bot_token"] = mask(out["slack"]["app_token"]), mask(out["slack"]["bot_token"])
+    out["teams"]["refresh_token"] = "set" if out["teams"]["refresh_token"] else ''
     out["voice"]["api_key"] = mask(out["voice"]["api_key"])
     out["webhooks"] = {k: ("set" if v else "") for k, v in out["webhooks"].items()}
     return out
@@ -302,6 +327,12 @@ def deliver(cfg: dict, target: str, title: str, text: str, http=None) -> dict:
                 for chunk in split_text((title + "\n\n" if title else "") + text):
                     tg.send(u["id"], chunk)
             return {"ok": True, "sent": len(users), "error": ""}
+        if target in ("slack", "teams"):
+            from . import gateway_remote as gr  # an app / Graph chat is preferred over a webhook when it is set up
+
+            sent = gr.deliver_app(cfg, target, title, text, http)
+            if sent is not None:
+                return sent
         if target in HOOK_HOSTS:
             url = check_hook_url(target, cfg["webhooks"].get(target, ""))
             body = json.dumps(hook_payload(target, title, text)).encode("utf-8")
@@ -405,6 +436,9 @@ class Chat:
         self.prompts: dict[int, str] = {}
         self.info = {}
         self.last_used = time.monotonic()
+        self.root = None            # a workspace picked from the phone (`workspace <name>`); None means the gateway folder
+        self.files: list[str] = []  # files the run edited, for the "done" card
+        self.truncated = self.capped = False
 
     # -- user actions
     def submit(self, text: str) -> None:
@@ -412,21 +446,25 @@ class Chat:
             if self.busy:
                 self.gw.say(self.chat_id, "Jade is still working on the last message. Send /stop to cancel it.")
                 return
-            root = self.gw.cfg["telegram"]["root"]
+            root = self.root or self.gw.pcfg["root"]
             if not root or not Path(root).is_dir():
                 self.gw.say(self.chat_id, "No project folder is set for the gateway. Choose one in Jade Desktop (Gateway page) or run `jade gateway set root <folder>`.")
                 return
             self.busy, self.streamed, self.cur_id, self.cur_text, self.dirty = True, False, None, "", False
+            self.files, self.truncated, self.capped = [], False, False
             self.last_used = time.monotonic()
+            if self.gw.remote:  # the "running" card; the streamed answer then edits this same message
+                mid = self.gw.say(self.chat_id, "\u23f3 Jade is working\u2026")
+                self.cur_id = mid if self.gw.stream else None
             try:
                 if self.engine is None or not self.engine.alive:
                     self.info = {}
                     self.engine = self.gw.engine_factory(self.on_event, root)
                     self.engine.start()
                     self.pending_text = text
-                    req = {"root": root, "access": self.mode, "memory": True, "title": f"Telegram: {self.user.get('name') or self.user['id']}", "tags": ["telegram"]}
-                    if self.gw.cfg["telegram"]["backend"]:
-                        req["backend"] = self.gw.cfg["telegram"]["backend"]
+                    req = {"root": root, "access": self.mode, "memory": True, "title": f"{self.gw.platform.title()}: {self.user.get('name') or self.user['id']}", "tags": [self.gw.platform]}
+                    if self.gw.pcfg["backend"]:
+                        req["backend"] = self.gw.pcfg["backend"]
                     self.start_id = self.engine.request("start_session", **req)
                 else:
                     self.engine.request("send", text=text)
@@ -451,7 +489,7 @@ class Chat:
 
     def set_mode(self, mode: str) -> str:
         with self.lock:
-            if mode == "auto" and not self.gw.cfg["telegram"]["auto"]:
+            if mode == "auto" and not self.gw.pcfg["auto"]:
                 return "auto mode is off for the gateway. Turn it on in Jade Desktop (Gateway page) or with `jade gateway set auto on`."
             if self.busy:
                 return "Wait for the current task to finish (or /stop) before changing the mode."
@@ -497,14 +535,18 @@ class Chat:
                     threading.Thread(target=lambda: eng and eng.stop(3), daemon=True).start()
                 self._line("\u26a0 " + str(ev.get("message", "error"))[:300])
             elif kind == "text_delta":
-                self.cur_text += str(ev.get("text", ""))
                 self.streamed = self.streamed or bool(ev.get("text", "").strip())
+                if not self.capped:
+                    self.cur_text += str(ev.get("text", ""))
+                    self._cap()
                 self.dirty = True
-                if time.monotonic() - self.last_edit >= EDIT_INTERVAL:
+                if self.gw.stream and time.monotonic() - self.last_edit >= self.gw.edit_interval:
                     self.flush()
             elif kind == "tool_call":
                 self._line(f"\u2022 {ev.get('name', 'tool')} {str(ev.get('detail', ''))[:80]}".rstrip())
             elif kind == "diff":
+                if ev.get("name"):
+                    self.files.append(str(ev["name"])[:120])
                 self._line(f"\u270e edit: {ev.get('name', '')} ({len(ev.get('lines', []))} lines)")
             elif kind == "status" and ev.get("level") in ("warn", "err"):
                 self._line("\u26a0 " + str(ev.get("text", ""))[:200])
@@ -520,10 +562,19 @@ class Chat:
                     self.gw.say(self.chat_id, "The Jade engine stopped. Send a message to start again.")
                 self.engine = None
 
+    def _cap(self) -> None:
+        """Phone channels keep a short answer: past the limit the rest stays in the app."""
+        if self.gw.remote and len(self.cur_text) > self.gw.limit:
+            self.cur_text = self.cur_text[: self.gw.limit - 60].rstrip() + "\n\u2026 (full answer in the Jade app)"
+            self.truncated = self.capped = True
+
     def _line(self, text: str) -> None:
+        if self.capped:
+            return
         self.cur_text += ("\n" if self.cur_text and not self.cur_text.endswith("\n") else "") + text + "\n"
+        self._cap()
         self.dirty = True
-        if time.monotonic() - self.last_edit >= EDIT_INTERVAL:
+        if self.gw.stream and time.monotonic() - self.last_edit >= self.gw.edit_interval:
             self.flush()
 
     def flush(self) -> None:
@@ -532,7 +583,7 @@ class Chat:
         if not self.dirty or not self.cur_text.strip():
             return
         self.dirty = False
-        parts = split_text(self.cur_text)
+        parts = split_text(self.cur_text, self.gw.limit)
         try:
             for i, part in enumerate(parts):
                 last = i == len(parts) - 1
@@ -548,7 +599,7 @@ class Chat:
 
     def _reset_stream(self) -> None:
         self.flush()
-        self.cur_id, self.cur_text, self.dirty = None, "", False
+        self.cur_id, self.cur_text, self.dirty, self.capped = None, "", False, False
 
     def _approval(self, ev: dict) -> None:
         self._reset_stream()
@@ -556,8 +607,8 @@ class Chat:
         if not isinstance(aid, int):
             return
         prompt = redact(re.sub(r"\s*\[y\]es.*$", "", str(ev.get("prompt", "")), flags=re.S))[:600]
-        kb = {"inline_keyboard": [[{"text": "Approve once", "callback_data": f"a:{aid}:y"}, {"text": "Reject", "callback_data": f"a:{aid}:n"}]]}
-        mid = self.gw.say(self.chat_id, "Jade asks to:\n" + prompt, kb)
+        kb, hint = self.gw.approval_ui(aid)
+        mid = self.gw.say(self.chat_id, ("\u23f8 Waiting on you. " if self.gw.remote else "") + "Jade asks to:\n" + prompt + hint, kb)
         self.prompts[aid] = prompt[:200]
         if mid:
             self.approvals[aid] = mid
@@ -565,8 +616,11 @@ class Chat:
     def _done(self, ev: dict) -> None:
         if not self.streamed and ev.get("text"):
             self.cur_text += str(ev["text"])
+            self._cap()
             self.dirty = True
         self._reset_stream()
+        if self.gw.remote and ev.get("status") in ("done", None):
+            self.gw.say(self.chat_id, done_card(ev, self.files, self.truncated))
         if ev.get("status") not in ("done", None) and ev.get("detail"):
             self.gw.say(self.chat_id, f"Stopped ({ev.get('status')}): {str(ev['detail'])[:200]}")
         elif ev.get("status") == "interrupted":
@@ -575,12 +629,40 @@ class Chat:
         self.last_used = time.monotonic()
 
 
+PR_RE = re.compile(r"https?://[^\s)>\]]+/pull(?:s|-requests)?/\d+")
+
+
+def done_card(ev: dict, files: list, truncated: bool) -> str:
+    """The short "done" status card for phone channels: summary, changed files, PR link."""
+    text = str(ev.get("text") or "")
+    files = list(dict.fromkeys(files))
+    lines = ["\u2705 Done"]
+    if files:
+        lines.append(f"{len(files)} file{'s' if len(files) != 1 else ''} changed: " + ", ".join(files[:6]) + (" \u2026" if len(files) > 6 else ""))
+    pr = PR_RE.search(text)
+    if pr:
+        lines.append("PR: " + pr.group(0))
+    if truncated or len(text) > 1500:
+        lines.append("Full answer in the Jade app.")
+    return "\n".join(lines)
+
+
 # -- the gateway ----------------------------------------------------------------------------
 HELP = ("Jade gateway\n/new  start a new session\n/status  what is running\n/stop  cancel the current task\n"
         "/mode plan|auto  read only or may edit (auto must be enabled on the computer)\n\nSend a message or a voice note to talk to Jade.")
 
 
 class Gateway:
+    platform, remote, limit, stream, edit_interval = "telegram", False, TG_LIMIT, True, EDIT_INTERVAL
+
+    @property
+    def pcfg(self) -> dict:
+        return self.cfg["telegram"]
+
+    def approval_ui(self, aid: int):
+        """(buttons, text hint) for an approval message."""
+        return {"inline_keyboard": [[{"text": "Approve once", "callback_data": f"a:{aid}:y"}, {"text": "Reject", "callback_data": f"a:{aid}:n"}]]}, ""
+
     def __init__(self, cfg: dict, emit=None, http=None, engine_factory=None, on_allow_change=None, clock=time.monotonic, wall=time.time):
         self.cfg = normalize_config(cfg)
         self.emit = emit or (lambda ev: None)

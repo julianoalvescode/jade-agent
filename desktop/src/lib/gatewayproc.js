@@ -29,7 +29,8 @@ class GatewayProc extends EventEmitter {
 
   get running() { return !!this.proc; }
 
-  start(config) {
+  /** `channels` lists what to run (telegram, slack, teams); without it the process runs every channel whose settings are complete. */
+  start(config, channels) {
     if (this.proc) throw new Error('The gateway is already running.');
     const p = this.spawnFn(this.python.cmd, this.args, { cwd: this.cwd, env: baseEnv(this.enginePath), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     this.proc = p;
@@ -43,7 +44,7 @@ class GatewayProc extends EventEmitter {
       if (this.proc === p) this.proc = null;
       this.emit('exit', { code, detail: redact(this.stderrTail.trim().split('\n').slice(-2).join(' ')) });
     });
-    p.stdin.write(JSON.stringify({ type: 'config', config }) + '\n');
+    p.stdin.write(JSON.stringify(channels ? { type: 'config', config, channels } : { type: 'config', config }) + '\n');
   }
 
   command(obj) {
@@ -67,7 +68,7 @@ class GatewayProc extends EventEmitter {
 /** One notification through `gateway deliver`. Resolves { ok, sent, error }; never rejects. */
 function deliverOnce({ enginePath, python, cwd, config, target, title, text, spawnFn, timeoutMs }) {
   return new Promise((resolve) => {
-    const done = (r) => resolve({ ok: !!r.ok, sent: r.sent || 0, error: redact(String(r.error || '')).slice(0, 200) });
+    const done = (r) => resolve({ ok: !!r.ok, sent: r.sent || 0, error: redact(String(r.error || '')).slice(0, 200), ...(typeof r.refresh_token === 'string' ? { refreshToken: r.refresh_token } : {}) });
     let p;
     try {
       p = (spawnFn || spawn)(python.cmd, [...python.args, '-m', 'jade_cli', 'gateway', 'deliver'], { cwd: cwd || process.cwd(), env: baseEnv(enginePath), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
