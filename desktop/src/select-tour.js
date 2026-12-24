@@ -10,6 +10,7 @@ async function tourSelects({ js, until, shot, sleep, record }) {
   const fail = (m) => record('selects: ' + m);
   const open = (sel) => js(`(() => { const t = document.querySelector(${JSON.stringify(sel)}); if (t) t.click(); return !!t; })()`);
   const popReady = (n) => until(`!!document.querySelector('.jsel-pop') && document.querySelectorAll('.jsel-opt').length ${n}`, 5000);
+  const wasPanel = await js("document.getElementById('app').classList.contains('has-panel')");
   try {
     // 1. a dialog like New workspace, with a long branch list
     await js(`(() => {
@@ -54,6 +55,7 @@ async function tourSelects({ js, until, shot, sleep, record }) {
     await popReady('=== 5');
     const key = (k, target) => js(`document.${target || 'activeElement'}.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true }))`);
     await key('ArrowDown');
+    await key('ArrowDown');
     await key('Enter');
     const picked = JSON.parse(await js(`JSON.stringify({ v: document.getElementById('sel-demo-base').value, n: window.__selChanges, open: !!document.querySelector('.jsel-pop'), dlg: document.getElementById('sel-demo').open, exp: document.querySelector('#sel-demo .jsel-trigger').getAttribute('aria-expanded'), text: document.querySelector('#sel-demo .jsel-trigger').textContent, focus: document.activeElement === document.querySelector('#sel-demo .jsel-trigger') })`));
     if (picked.n !== 1 || picked.open || !picked.dlg || picked.exp !== 'false' || !picked.focus || picked.v !== picked.text || !/listagem|amostras/.test(picked.v)) fail('pick by keyboard: ' + JSON.stringify(picked));
@@ -70,12 +72,14 @@ async function tourSelects({ js, until, shot, sleep, record }) {
     // a short list opens without a search box and flips up near the bottom of the window
     await js("document.getElementById('sel-demo').close(); document.getElementById('sel-demo').remove()");
 
+    if (wasPanel) await js("document.getElementById('panel-toggle').click()"); // the panel would cover the settings fields
+    await sleep(300);
     // 5. the Settings page (a real select, 14 AIs) and no native select left anywhere
-    await js("window.jadeApp.openPage('settings')");
-    if (!(await until("!!document.querySelector('.page-host .jsel-trigger')", 10000))) { fail('settings has no themed select'); return; }
+    await js("window.jadeApp.openPage('settings', { tab: 'general' })");
+    if (!(await until("!!document.querySelector('.jsel-trigger[aria-label=\"Default AI\"]')", 10000))) { fail('settings has no themed select: ' + await js("JSON.stringify({ sel: document.querySelectorAll('select').length, trig: document.querySelectorAll('.jsel-trigger').length, host: !!document.querySelector('.page-host'), tab: (document.querySelector('[role=tab][aria-selected=true]') || {}).textContent, where: Array.from(document.querySelectorAll('.jsel-trigger')).map((x) => x.parentElement.className + '|' + x.getAttribute('aria-label')) })")); return; }
     const left = await js("document.querySelectorAll('select:not(.jsel-native)').length");
     if (left !== 0) fail(left + ' native select(s) left on the page');
-    await open('.page-host .jsel-trigger');
+    await open('.jsel-trigger[aria-label=\"Default AI\"]');
     await popReady('> 5');
     await sleep(250);
     await shot('select-settings');
@@ -85,7 +89,9 @@ async function tourSelects({ js, until, shot, sleep, record }) {
     for (const [theme, name] of [['solarized-light', 'select-light-theme'], ['dracula', 'select-dracula']]) {
       await js(`window.jadeApp.themes.select(${JSON.stringify(theme)})`);
       await sleep(600);
-      await open('.page-host .jsel-trigger');
+      await js("window.jadeApp.openPage('settings', { tab: 'general' })");
+      if (!(await until("!!document.querySelector('.jsel-trigger[aria-label=\"Default AI\"]')", 10000))) { fail(theme + ': settings did not draw'); continue; }
+      await open('.jsel-trigger[aria-label=\"Default AI\"]');
       await popReady('> 5');
       await js("(() => { const i = document.querySelector('.jsel-search'); i.value = 'c'; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
       await sleep(250);
@@ -93,6 +99,7 @@ async function tourSelects({ js, until, shot, sleep, record }) {
       await js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))");
     }
   } catch (e) { fail(e && e.message); } finally {
+    if (wasPanel && !(await js("document.getElementById('app').classList.contains('has-panel')").catch(() => true))) await js("document.getElementById('panel-toggle').click()").catch(() => {});
     await js("(() => { const d = document.getElementById('sel-demo'); if (d) { d.close(); d.remove(); } })()").catch(() => {});
     await js("window.jadeApp.themes.select('jade-navy')").catch(() => {});
     await js("window.jadeApp.openPage('chat')").catch(() => {});

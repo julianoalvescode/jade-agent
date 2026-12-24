@@ -202,6 +202,7 @@
       trigger.setAttribute('aria-controls', id + '-list');
       setActive(at >= 0 && !inst.items[at].disabled ? at : first);
       position();
+      setActive(inst.active); // scroll the chosen row into view now that the list has its final height
       const onDoc = (e) => { if (!pop.contains(e.target) && !trigger.contains(e.target)) inst.close(false); };
       const onMove = (e) => { if (e.type === 'scroll' && pop.contains(e.target)) return; if (trigger.isConnected) position(); else inst.close(false); };
       const onBlur = () => inst.close(false);
