@@ -329,7 +329,7 @@ class DocsTests(unittest.TestCase):
         for word in ("claude-code", "codex", "cursor", "github-copilot", "windsurf", "gemini-cli", "cline", "universal", "--replace",
                      ".jade/backups", "otherRepositories", "boards", "docs", "pipelines", "observability", "openspec init", "claude mcp add"):
             self.assertIn(word, inst, word)
-        for word in ("Which path is for me?", "docs/install.md", "docs/cli.md", "2.5.0", "julianoalvescode.github.io/jade-agent", "cli-picker.png"):
+        for word in ("Which path is for me?", "docs/install.md", "docs/cli.md", "2.6.0", "julianoalvescode.github.io/jade-agent", "cli-picker.png"):
             self.assertIn(word, readme, word)
 
     def test_every_documented_installer_target_exists(self):
