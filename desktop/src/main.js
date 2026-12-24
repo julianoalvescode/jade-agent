@@ -43,6 +43,7 @@ let companionApi = null; // LAN phone page (src/companion.js)
 let botsApi = null; // Jade Bots (src/bots.js)
 let modelsApi = null;
 let runtimeApi = null;
+let envsApi = null;
 let studioApi = null;
 let scheduler = null;
 let anyAgents = null;
@@ -262,6 +263,7 @@ function registerIpc() {
     if (servers.length) req.mcp_servers = servers;
     Object.assign(req, modelsApi.sessionExtras(req, p)); // provider, model, keys and routes from Settings > Models
     req.runtime = runtimeApi.forRoot(req.root); // API backend only; the bridge CLIs keep running their own tools
+    if (envsApi) await envsApi.applyToSession(req); // the project's environment, when the user turned that on (Environments > Settings)
     const knowledge = knowledgeApi.contextFor(req.root); // the project's instructions and knowledge files (Project settings)
     if (knowledge) req.project_context = knowledge;
     return call('start_session', req, 120000);
@@ -313,7 +315,8 @@ function registerIpc() {
   handle('jade:compare', async (p) => call('compare', v.compare(p), 30000));
   handle('jade:setAutoReview', async (p) => call('set_auto_review', v.autoReview(p)));
   require('./workspaces').register({ handle, call, pickedFiles });
-  const projectsApi = require('./projects').register({ handle, call, readSettings, writeSettings, shell }); // the Projects rail: saved projects and groups // worktree workspaces and dropped files
+  const projectsApi = require('./projects').register({ handle, call, readSettings, writeSettings, shell }); // the Projects rail: saved projects and groups
+  envsApi = require('./envs').register({ handle, call, send, readSettings, writeSettings, safeStorage: require('electron').safeStorage, clipboard, projects: () => projectsApi.list() }); // Environments: Docker / Podman per project // worktree workspaces and dropped files
   knowledgeApi = require('./knowledge').register({ handle, readSettings, writeSettings, getWin: () => win, dialog, projects: projectsApi }); // Project settings: instructions and knowledge files
   artifactsApi.register({ handle, getWin: () => win, dialog, protocol: require('electron').protocol }); // Artifacts panel: sandboxed frames and Download
   require('./claude').register({ handle, call }); // conversation branches and the session manager
@@ -1104,6 +1107,7 @@ async function tour() {
     await require('./remote-tour').tourRemote({ companion: companionApi, shotDir: SHOT_DIR, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./models-tour').tourModels({ js, until, shot, sleep });
     await require('./runtime-tour').tourRuntime({ js, until, shot, record: (m) => console.error('[tour] failed', m) });
+  await require('./envs-tour').tourEnvs({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./editor-tour').tourEditor({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./claude-tour').tourClaude({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m), root: TOUR_ROOT, readSettings, writeSettings, quick: quickApi, shotDir: SHOT_DIR });
     await require('./studio-tour').tourStudio({ studio: studioApi, panes: verifyPanes, root: TOUR_ROOT, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });

@@ -362,6 +362,7 @@
           pill.addEventListener('click', (e) => { e.stopPropagation(); dispatch({ type: 'hidden', id: r.p.id, open: !r.p.showHidden }); });
           b.appendChild(pill);
         }
+        (hub.railBadges || []).forEach((fn) => { try { fn(r.p, b); } catch (e) { /* a badge must not break the rail */ } }); // environment state (features/envs-live.js)
         const hov = el('span', 'pr-hov');
         hov.appendChild(iconBtn('chevron', open ? 'Collapse ' + r.p.name : 'Expand ' + r.p.name, () => r.act(), 'pr-chev'));
         hov.appendChild(iconBtn('dots', 'Project menu', (e) => showMenu(e.currentTarget, projMenu(r.p))));

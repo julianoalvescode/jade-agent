@@ -147,6 +147,26 @@
       ]
     },
     {
+      "name": "env",
+      "group": "Work",
+      "summary": "the project's Docker or Podman environment",
+      "usage": "jade env status|up|down|logs|exec|init|check|connect",
+      "examples": [
+        "jade env init --template node",
+        "jade env up"
+      ]
+    },
+    {
+      "name": "env",
+      "group": "Work",
+      "summary": "the project's Docker or Podman environment",
+      "usage": "jade env status|up|down|logs|exec|init|check|connect",
+      "examples": [
+        "jade env init --template node",
+        "jade env up"
+      ]
+    },
+    {
       "name": "export",
       "group": "Sessions and reports",
       "summary": "export sessions to a file",

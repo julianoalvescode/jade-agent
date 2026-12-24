@@ -13,6 +13,7 @@ Requests (one JSON object per line, `id` is echoed in the `reply`):
   report_data {from, to, sources, project?, group_by}   report_export {format, data, path}   (reports: serve_reports.py)
   compare {text, targets}   set_auto_review {enabled}   (serve_auto.py)   start_session also takes tags: ["scheduled" | "telegram"]
   recall_search {query, limit?, project?, backend?, since?, until?}   recall_summary {session_id | hits, query?}   recall_rebuild   set_recall {enabled}   (serve_recall.py)
+  env_status/env_up/env_stop/...   (project environments: serve_envs.py)   start_session also takes env_exec: {cli, container, workdir}
   runtime_test {runtime}   export_sessions {format, from, to, ids, path}   (serve_runtime.py)   start_session also takes runtime: {kind, image, host, path}
   editor_search {query, regex, case, word, include, limit}   editor_head {file}   (serve_editor.py)
   agents_info   usage {days?, weeks?}   account_save/account_remove/account_default   set_account {account}   custom_cli_save/clear/test   (serve_agents.py)
@@ -58,6 +59,7 @@ from .serve_services import ServicesMixin
 from .serve_recall import RecallMixin
 from .serve_learn import LearnMixin
 from .serve_runtime import RuntimeMixin, parse_runtime
+from .serve_envs import EnvsMixin
 from .serve_editor import EditorMixin
 from .serve_remote import RemoteMixin
 from .serve_bots import BotsMixin
@@ -136,7 +138,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin, RuntimeMixin, EditorMixin, WorkspacesMixin, AgentsMixin, PacingMixin, RemoteMixin, BotsMixin, NanoMixin, ClaudeMixin):
+class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin, RuntimeMixin, EnvsMixin, EditorMixin, WorkspacesMixin, AgentsMixin, PacingMixin, RemoteMixin, BotsMixin, NanoMixin, ClaudeMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider
@@ -336,6 +338,7 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
         rt.agents_mode, rt.agents_max = amode, amax
         if runtime is not None:
             rt.cfg["runtime"] = runtime
+        self.attach_env_exec(rt, req.get("env_exec"))  # a project environment: bridge CLIs run with `docker exec` only when installed in it
         tags = req.get("tags", [])
         if not isinstance(tags, list) or any(t not in ("scheduled", "telegram") for t in tags):
             raise ValueError("tags may only contain scheduled or telegram")
@@ -567,6 +570,7 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
         self.rt = None
 
     def shutdown(self) -> None:
+        self.stop_env_streams()
         self.nano_stop()
         self.close_session("shutdown")
 
