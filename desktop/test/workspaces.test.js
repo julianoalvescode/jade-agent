@@ -480,7 +480,7 @@ test('projects rail: hint texts, agent marks and icons', () => {
 
 // -- wiring and static rules -----------------------------------------------------------------------------------------------------------
 test('every new request is exposed by the preload and handled in the main process', () => {
-  const names = ['workspaceBranches', 'workspaceCreate', 'workspaceList', 'workspaceMerge', 'workspaceArchive', 'workspaceDeleteBranch', 'workspacePr', 'workspaceTouch', 'reposStatus', 'dropPrepare', 'dropCopy', 'projectsGet', 'projectsDispatch', 'projectsTree', 'projectReveal'];
+  const names = ['workspaceBranches', 'workspaceCreate', 'workspaceList', 'workspaceMerge', 'workspaceArchive', 'workspaceDeleteBranch', 'workspacePr', 'workspaceTouch', 'reposStatus', 'dropPrepare', 'dropCopy', 'projectsGet', 'projectsDispatch', 'projectsTree', 'projectsScan', 'projectReveal'];
   const handled = (read('src/workspaces.js') + read('src/projects.js')).match(/handle\('jade:(\w+)'/g).map((m) => /'jade:(\w+)'/.exec(m)[1]);
   const pre = read('src/preload.js');
   for (const n of names) { assert.ok(handled.includes(n), 'no handler for ' + n); assert.ok(pre.includes(`'${n}'`), 'not in the preload: ' + n); }
@@ -510,4 +510,93 @@ test('the pages have icons and the shell offers the new shortcuts', () => {
   assert.ok(shell.includes('paletteSources') && shell.includes("'+E'"));
   assert.ok(read('renderer/features/pages.js').includes('J.projects.settingRows'));
   assert.ok(read('renderer/features/panel.js').includes('hub.workspaces.repoBlock'));
+});
+
+// -- workspace folders: a group that remembers its folder, one project per repository --------------------------------------
+const repo = (p, n) => ({ path: p, name: n });
+const mika = () => [repo('C:\\w\\mika\\portal', 'portal'), repo('C:\\w\\mika\\services', 'services'), repo('C:\\w\\mika\\web', 'web')];
+
+test('workspace folder: add makes a group with its root and one project per repository', () => {
+  const s = P.reduce(P.initial(), { type: 'addWorkspace', root: 'C:\\w\\mika', repos: mika() });
+  assert.deepEqual(s.groups.map((g) => [g.name, g.root, g.depth]), [['mika', 'C:\\w\\mika', 1]]);
+  assert.deepEqual(s.projects.map((p) => [p.name, p.group]), [['portal', s.groups[0].id], ['services', s.groups[0].id], ['web', s.groups[0].id]]);
+  assert.throws(() => P.reduce(s, { type: 'addWorkspace', root: 'c:/w/mika/', repos: mika() }), /already a workspace/);
+  assert.throws(() => P.reduce(P.initial(), { type: 'addWorkspace', root: 'C:\\w\\x', repos: 'no' }), /repos/);
+  assert.equal(P.reduce(s, { type: 'addWorkspace', root: 'C:\\o\\mika', repos: [repo('C:\\o\\mika\\a', 'a')] }).groups[1].name, 'mika 2', 'a taken name gets a number');
+});
+
+test('workspace folder: repositories already in the list are merged, never duplicated; the parent project is replaced', () => {
+  let s = P.initial();
+  s = P.reduce(s, { type: 'addProject', path: 'C:\\w\\mika', name: 'mika' }); // today: the parent folder as one project
+  s = P.reduce(s, { type: 'addProject', path: 'c:/w/mika/web/', name: 'web' }); // same folder as a repository, other spelling
+  const before = s.projects.length;
+  s = P.reduce(s, { type: 'addWorkspace', root: 'C:\\w\\mika', repos: mika() });
+  assert.equal(before, 2);
+  assert.deepEqual(s.projects.map((p) => p.name).sort(), ['portal', 'services', 'web']);
+  const g = s.groups[0].id;
+  assert.ok(s.projects.every((p) => p.group === g), 'the existing web project moved into the workspace');
+  assert.equal(s.projects.find((p) => p.name === 'web').id, 'p2', 'and kept its id');
+  const dup = P.reduce(P.initial(), { type: 'addWorkspace', root: 'C:\\w\\mika', repos: [repo('C:\\w\\mika\\a', 'a'), repo('c:/w/mika/a', 'a')] });
+  assert.equal(dup.projects.length, 1);
+});
+
+test('workspace folder: rescan adds new repositories, flags removed ones and un-flags returned ones', () => {
+  let s = P.reduce(P.initial(), { type: 'addWorkspace', root: 'C:\\w\\mika', repos: mika() });
+  const g = s.groups[0].id;
+  s = P.reduce(s, { type: 'addProject', path: 'C:\\elsewhere\\tool', name: 'tool', group: g }); // put there by hand: outside the folder
+  s = P.reduce(s, { type: 'rescanWorkspace', id: g, repos: [mika()[0], mika()[1], repo('C:\\w\\mika\\api', 'api')] });
+  const by = (n) => s.projects.find((p) => p.name === n);
+  assert.deepEqual([by('web').missing, by('portal').missing, by('api').group === g, by('tool').missing], [true, false, true, undefined]);
+  s = P.reduce(s, { type: 'rescanWorkspace', id: g, repos: mika() });
+  assert.equal(by('web').missing, false);
+  assert.equal(s.projects.length, 5, 'nothing is deleted by a rescan');
+  assert.throws(() => P.reduce(P.reduce(P.initial(), { type: 'addGroup', name: 'plain' }), { type: 'rescanWorkspace', id: 'g1', repos: [] }), /not a workspace folder/);
+});
+
+test('workspace folder: remove drops the group and its projects only; rename keeps the root', () => {
+  let s = P.reduce(P.initial(), { type: 'addProject', path: 'C:\\w\\solo', name: 'solo' });
+  s = P.reduce(s, { type: 'addWorkspace', root: 'C:\\w\\mika', repos: mika() });
+  const g = s.groups[0].id;
+  s = P.reduce(s, { type: 'renameGroup', id: g, name: 'Mika team' });
+  assert.deepEqual([s.groups[0].name, s.groups[0].root], ['Mika team', 'C:\\w\\mika']);
+  s = P.reduce(s, { type: 'removeWorkspace', id: g });
+  assert.deepEqual([s.groups.length, s.projects.map((p) => p.name)], [0, ['solo']]);
+});
+
+test('workspace folder: saved settings keep roots and flags; old settings load unchanged; a bad root is dropped, not the group', () => {
+  const s = P.reduce(P.initial(), { type: 'addWorkspace', root: 'C:\\w\\mika', depth: 2, repos: mika() });
+  const flagged = P.reduce(s, { type: 'rescanWorkspace', id: s.groups[0].id, repos: [mika()[0]] });
+  const back = P.sanitize(JSON.parse(JSON.stringify(flagged)));
+  assert.deepEqual(back.groups.map((g) => [g.root, g.depth]), [['C:\\w\\mika', 2]]);
+  assert.deepEqual(back.projects.map((p) => !!p.missing), [false, true, true]);
+  const old = P.sanitize({ groups: [{ id: 'g1', name: 'Work' }, { id: 'g2', name: 'Bad', root: 7 }], projects: [{ path: '/a', name: 'a', group: 'g1' }, { path: '/mika', name: 'mika', group: 'g2' }] });
+  assert.deepEqual(old.groups.map((g) => [g.name, g.root]), [['Work', undefined], ['Bad', undefined]]);
+  assert.deepEqual(old.projects.map((p) => p.name), ['a', 'mika']);
+});
+
+test('workspace folder: a project that is a parent folder of repositories is offered for conversion until kept plain or converted', () => {
+  let s = P.reduce(P.initial(), { type: 'addProject', path: 'C:\\w\\mika', name: 'mika' });
+  s = P.reduce(s, { type: 'addProject', path: 'C:\\w\\solo', name: 'solo' });
+  const trees = { 'C:\\w\\mika': { multi: true, worktrees: [] }, 'C:\\w\\solo': { multi: false, worktrees: [] } };
+  assert.deepEqual(P.convertible(s, trees).map((p) => p.name), ['mika']);
+  assert.deepEqual(P.convertible(P.reduce(s, { type: 'setProject', id: 'p1', plain: true }), trees), []);
+  const done = P.reduce(s, { type: 'addWorkspace', root: 'C:\\w\\mika', repos: mika() });
+  assert.deepEqual(P.convertible(done, trees), [], 'converted: the parent project is gone');
+  assert.deepEqual(P.sanitize(JSON.parse(JSON.stringify(P.reduce(s, { type: 'setProject', id: 'p1', plain: true })))).projects[0].plain, true);
+});
+
+test('workspace folder: rows draw the header with its root and flag missing repositories', () => {
+  let s = P.reduce(P.initial(), { type: 'addWorkspace', root: 'C:\\w\\mika', repos: mika() });
+  s = P.reduce(s, { type: 'rescanWorkspace', id: s.groups[0].id, repos: [mika()[0]] });
+  const rows = P.rows(s, {});
+  assert.deepEqual([rows[0].kind, rows[0].ws, rows[0].count], ['group', true, 3]);
+  assert.deepEqual(rows.filter((r) => r.kind === 'project').map((r) => [r.label, r.missing]), [['portal', false], ['services', true], ['web', true]]);
+});
+
+test('workspace folder: the scan payload and the main-process guards', () => {
+  assert.deepEqual(wv.scan({ root: 'C:\\w\\mika' }), { root: 'C:\\w\\mika', depth: 1 });
+  assert.deepEqual(wv.scan({ root: '/w/mika', depth: 2 }), { root: '/w/mika', depth: 2 });
+  [{ root: '/w', depth: 3 }, { root: '/w', depth: '2' }, { root: '' }, { root: 'a\u0000b' }, { depth: 1 }, null, []].forEach((p) => assert.throws(() => wv.scan(p), /depth|root|object/));
+  const src = read('src/projects.js');
+  assert.ok(src.includes("handle('jade:projectsScan'") && src.includes('workspace_scan') && src.includes("existsSync(path.join(r.path, '.git'))"));
 });

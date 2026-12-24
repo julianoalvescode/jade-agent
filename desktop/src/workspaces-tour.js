@@ -131,6 +131,25 @@ async function tourWorkspaces({ call, root, js, until, shot, sleep }) {
     await sleep(500);
     await shot('rail-orca');
     await js('window.jadeApp.projects.demo(null)');
+
+    // 6. a workspace folder: a folder of three repositories becomes one header with a project per repository
+    const top = path.join(require('node:os').tmpdir(), 'jade-tour-ws-' + process.pid, 'mika');
+    const cp = require('node:child_process');
+    ['mika-onboarding-portal', 'mikaflex-portal', 'mikaflex-services'].forEach((n) => {
+      const d = path.join(top, n); fs.mkdirSync(d, { recursive: true });
+      cp.execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: d });
+      cp.execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init ' + n], { cwd: d });
+    });
+    fs.mkdirSync(path.join(top, 'notes'), { recursive: true }); // a plain folder is not a repository
+    await js(`window.jadeApp.projects.add(${JSON.stringify(top)}, { yes: true })`);
+    if (!(await until("document.querySelector('#projects-rail .k-group .pr-wsico') && document.querySelectorAll('#projects-rail .k-project').length >= 3", 15000))) fail('the workspace folder did not draw');
+    await js("(async () => { const s = window.jadeApp.projects.state(); for (const p of s.projects.filter((x) => x.collapsed)) await window.jade.projectsDispatch({ action: { type: 'collapse', id: p.id, collapsed: false } }); })()");
+    await js('window.jadeApp.projects.refresh()');
+    await until("document.querySelectorAll('#projects-rail .k-worktree').length >= 3", 15000);
+    await sleep(500);
+    await shot('rail-workspace-folder');
+    await js("(async () => { const g = window.jadeApp.projects.state().groups.find((x) => x.root); if (g) await window.jade.projectsDispatch({ action: { type: 'removeWorkspace', id: g.id } }); })()");
+    try { fs.rmSync(path.dirname(top), { recursive: true, force: true, maxRetries: 3 }); } catch { /* git objects are read-only on Windows; the OS temp folder is cleaned later */ }
   } catch (e) { fail(e && e.message); }
 }
 

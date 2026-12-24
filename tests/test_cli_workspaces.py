@@ -330,5 +330,101 @@ class ServeCase(unittest.TestCase):
         self.assertEqual(self.ask(type="workspace_pr", id="0" * 12, title="a\nb")["event"], "error")
 
 
+class ScanWorkspaceTests(unittest.TestCase):
+    """scan_workspace reads `.git` by hand: no git binary is needed, so these use plain folders."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve() / "mika"
+        self.root.mkdir()
+
+    def repo(self, rel, head="ref: refs/heads/main\n"):
+        p = self.root / rel
+        (p / ".git").mkdir(parents=True)
+        (p / ".git" / "HEAD").write_text(head)
+        return p
+
+    def names(self, **kw):
+        return [r["name"] for r in ws.scan_workspace(self.root, **kw)["repos"]]
+
+    def test_finds_direct_repos_with_branch_and_skips_noise(self):
+        self.repo("b-api", "ref: refs/heads/feat/x\n")
+        self.repo("a-web", "0123456789abcdef\n")
+        self.repo("node_modules/dep")
+        self.repo(".hidden")
+        (self.root / "docs").mkdir()
+        (self.root / "file.txt").write_text("x")
+        r = ws.scan_workspace(self.root)
+        self.assertEqual([(x["name"], x["branch"], x["isWorktree"]) for x in r["repos"]], [("a-web", "(detached)", False), ("b-api", "feat/x", False)])
+        self.assertFalse(r["isRepo"] or r["truncated"])
+
+    def test_git_file_is_a_worktree_and_its_head_is_followed(self):
+        real = self.root.parent / "gitdirs" / "wt1"
+        real.mkdir(parents=True)
+        (real / "HEAD").write_text("ref: refs/heads/jade/job\n")
+        wt = self.root / "wt1"
+        wt.mkdir()
+        (wt / ".git").write_text(f"gitdir: {real}\n")
+        self.assertEqual([(r["branch"], r["isWorktree"]) for r in ws.scan_workspace(self.root)["repos"]], [("jade/job", True)])
+
+    def test_depth_two_finds_nested_repos_and_does_not_enter_a_repo(self):
+        self.repo("group/svc")
+        self.repo("top")
+        self.repo("top/inner")
+        self.assertEqual(self.names(), ["top"])
+        self.assertEqual(self.names(depth=2), ["svc", "top"])
+
+    def test_a_repo_folder_is_not_scanned_and_cap_truncates(self):
+        for i in range(5):
+            self.repo(f"r{i}")
+        r = ws.scan_workspace(self.root, cap=3)
+        self.assertEqual((len(r["repos"]), r["truncated"]), (3, True))
+        self.assertTrue(ws.scan_workspace(self.root / "r0")["isRepo"])
+        with self.assertRaises(ValueError):
+            ws.scan_workspace(self.root / "nope")
+
+    def test_symlinks_are_not_followed_and_time_limit_truncates(self):
+        self.repo("real")
+        try:
+            os.symlink(self.root, self.root / "loop", target_is_directory=True)
+            os.symlink(self.root / "real", self.root / "alias", target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks are not allowed here")
+        self.assertEqual(self.names(depth=2), ["real"])
+        self.assertTrue(ws.scan_workspace(self.root, seconds=-1)["truncated"])
+
+
+class ScanRequestTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve()
+        (self.root / "one" / ".git").mkdir(parents=True)
+        self.out = io.StringIO()
+        self.srv = serve.Server(io.StringIO(), self.out)
+
+    def ask(self, **req):
+        self.out.seek(0)
+        self.out.truncate()
+        self.srv.handle({"id": 1, **req})
+        return [json.loads(x) for x in self.out.getvalue().splitlines() if x][-1]
+
+    def test_scan_request_and_bad_input(self):
+        import time
+        self.out.seek(0)
+        self.out.truncate()
+        self.srv.handle({"id": 1, "type": "workspace_scan", "root": str(self.root), "depth": 1})
+        for _ in range(100):  # the scan runs in the background; wait for its reply
+            if self.out.getvalue().strip():
+                break
+            time.sleep(0.05)
+        r = json.loads(self.out.getvalue().splitlines()[-1])
+        self.assertEqual([x["name"] for x in r["repos"]], ["one"])
+        self.assertEqual(self.ask(type="workspace_scan", root=str(self.root), depth=3)["event"], "error")
+        self.assertEqual(self.ask(type="workspace_scan", root=str(self.root / "x"))["event"], "error")
+        self.assertEqual(self.ask(type="workspace_scan", root=7)["event"], "error")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -140,6 +140,73 @@ def scan_repos(parent: Path) -> list[Path]:
     return found
 
 
+SCAN_MAX = 200
+SCAN_SECONDS = 15.0
+
+
+def _git_head(entry: Path) -> tuple[str, bool]:
+    """(branch, is_worktree) read from `<entry>/.git` without running git. A `.git` file ("gitdir: ...") is a linked worktree or a submodule."""
+    dot, is_wt, head = entry / ".git", False, None
+    try:
+        if dot.is_file():
+            is_wt = True
+            line = dot.read_text(encoding="utf-8", errors="replace")[:1024].strip()
+            if line.startswith("gitdir:"):
+                gd = Path(line[7:].strip())
+                head = (gd if gd.is_absolute() else entry / gd) / "HEAD"
+        else:
+            head = dot / "HEAD"
+        text = head.read_text(encoding="utf-8", errors="replace")[:512].strip() if head else ""
+    except OSError:
+        return "", is_wt
+    if text.startswith("ref:"):
+        return text[4:].strip().removeprefix("refs/heads/"), is_wt
+    return ("(detached)" if text else ""), is_wt
+
+
+def scan_workspace(root: Path, depth: int = 1, cap: int = SCAN_MAX, seconds: float = SCAN_SECONDS) -> dict:
+    """Repositories inside a folder: [{name, path, branch, isWorktree}], sorted by name. `isRepo` is true when the folder itself has a `.git`
+    (then nothing is scanned). A repository is a folder with a `.git` directory or file; it is not searched further. Hidden folders,
+    SKIP folders and symlinks are never entered, so a link loop cannot trap the walk. Stops at `cap` repositories or after `seconds`
+    (`truncated` is then true). Standard library only, no git process."""
+    root = Path(root).resolve()
+    if not root.is_dir():
+        raise ValueError("root is not a folder")
+    if (root / ".git").exists():
+        return {"root": str(root), "isRepo": True, "repos": [], "truncated": False}
+    depth = max(1, min(int(depth), 2))
+    deadline = time.monotonic() + seconds
+    found: list[dict] = []
+    truncated = False
+    level = [root]
+    for _ in range(depth):
+        nxt: list[Path] = []
+        for parent in level:
+            try:
+                names = sorted(os.listdir(parent), key=str.lower)
+            except OSError:
+                continue
+            for n in names:
+                if time.monotonic() > deadline or len(found) >= cap:
+                    truncated = True
+                    break
+                p = parent / n
+                if n in SKIP or n.startswith(".") or p.is_symlink() or not p.is_dir():
+                    continue
+                if (p / ".git").exists():
+                    branch, is_wt = _git_head(p)
+                    found.append({"name": n, "path": str(p), "branch": branch, "isWorktree": is_wt})
+                else:
+                    nxt.append(p)
+            if truncated:
+                break
+        if truncated:
+            break
+        level = nxt
+    found.sort(key=lambda r: (r["name"].lower(), r["path"]))
+    return {"root": str(root), "isRepo": False, "repos": found, "truncated": truncated}
+
+
 def _status(path: Path) -> list[dict]:
     from .serve_panel import parse_status
     rc, out, _ = run_git(["status", "--porcelain", "-z", "-uall"], path)

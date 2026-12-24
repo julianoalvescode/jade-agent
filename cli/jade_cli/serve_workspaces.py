@@ -9,6 +9,7 @@
   workspace_pr {id, title, body?, draft?, base?}   -> {url}           pushes the branch, then `gh pr create`
   workspace_touch {id}
   repos_status {root}                              -> {multi, repos: [{name, branch, changed, files}]}
+  workspace_scan {root, depth?}                    -> {root, isRepo, repos: [{name, path, branch, isWorktree}], truncated}   repos inside a folder (depth 1 or 2)
   projects_tree {roots: [..]}                      -> {trees: [{root, multi, worktrees: [...]}]}   worktrees of each project folder
 
 Only the registry id picks a folder; the caller never sends a path to merge, archive or delete.
@@ -90,6 +91,12 @@ class WorkspacesMixin:
 
     def do_repos_status(self, rid, req):
         self.reply(rid, **ws.repos_status(self._ws_root(req)))
+
+    def do_workspace_scan(self, rid, req):
+        root, depth = self._ws_root(req), req.get("depth", 1)
+        if isinstance(depth, bool) or depth not in (1, 2):
+            raise ValueError("depth must be 1 or 2")
+        self._bg(rid, lambda: ws.scan_workspace(root, depth))
 
     def do_projects_tree(self, rid, req):
         roots = req.get("roots")
