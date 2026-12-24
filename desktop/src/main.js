@@ -1029,6 +1029,7 @@ async function tour() {
     await until("document.querySelectorAll('#panel .panel-diff span').length > 1", 15000);
     await shot('panel-diff');
     await require('./themes-tour').tourThemes({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
+    await require('./select-tour').tourSelects({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await js("document.getElementById('panel-tab-context').click()");
     await shot('panel-context');
     await js("document.getElementById('panel-tab-files').click()");
