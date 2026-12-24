@@ -3,7 +3,11 @@
   agents_info {}                         -> reply {backends: [{name, label, docs_url, modes, account_env, accounts, account, keeps_env_key}], custom}
   usage {days?, weeks?}                  -> reply {backends: [{name, today, week, total, days, weeks, accounts, limits}], since, days, weeks}
   account_save {backend, name, dir}      -> reply {accounts}   a named login = a separate config folder (CLAUDE_CONFIG_DIR, CODEX_HOME, COPILOT_HOME)
-  account_remove {backend, name}         -> reply {accounts}
+  account_remove {backend, name, delete?} -> reply {accounts, deleted}   delete=true also removes the folder, only when Jade created it
+  usage_live {force?, identities?}       -> reply {agents: [{name, label, plan, windows: [{id, used_percent, resets_at}], accounts, ...}]}   percent per window (usage_live.py)
+  account_add {backend, name}            -> reply {accounts, dir, login}   creates an isolated folder under <config>/accounts and runs the CLI's own login with its env var
+  account_status {backend, name}         -> reply {identity, output}   who is logged in (the CLI's own status command) and what the login printed
+  account_rename {backend, name, new_name} -> reply {accounts}
   account_default {backend, name}        -> reply {account}    name "" = the CLI's own default login
   set_account {account}                  -> reply              switch the live session's account; a new history entry starts (threads are per login)
   custom_cli_save {spec}                 -> reply {custom}     the Custom CLI template, validated by providers/bridge_plain.validate_custom
@@ -22,7 +26,9 @@ from pathlib import Path
 from . import backends as backmod
 from . import config as cfgmod
 from . import flows
+from . import accounts as accmod
 from . import usage
+from . import usage_live
 from .providers.bridge_plain import validate_custom
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$")
@@ -116,10 +122,51 @@ class AgentsMixin:
         accs = backmod.accounts_of(cfg, n)
         if name not in accs:
             raise ValueError("no such account")
-        del accs[name]  # the folder and the login inside it stay on disk: Jade only forgets the name
+        d = accs.pop(name)  # without delete, the folder and the login inside it stay on disk: Jade only forgets the name
         _save_accounts(n, accs)
         if ((cfg.get("backends") or {}).get(n) or {}).get("account") == name:
             cfgmod.set_value(f"backends.{n}.account", '""')
+        self.reply(rid, accounts=accs, deleted=bool(req.get("delete") is True and accmod.delete_dir(d)))
+
+    def do_usage_live(self, rid, req):
+        self.reply(rid, **usage_live.view(cfgmod.load(), force=req.get("force") is True, identities=req.get("identities") is True))
+
+    def do_account_add(self, rid, req):
+        n, name = _backend(req), _name(req)
+        accs = backmod.accounts_of(cfgmod.load(), n)
+        if name in accs:
+            raise ValueError("an account with that name exists")
+        if len(accs) >= 12:
+            raise ValueError("up to 12 accounts per CLI")
+        d = accmod.new_dir(n, name, accs)
+        d.mkdir(parents=True, exist_ok=True)
+        try:
+            login = accmod.start_login(n, str(d))
+        except ValueError:
+            accmod.delete_dir(str(d))  # nothing was logged in: do not leave an empty folder behind
+            raise
+        accs[name] = str(d)
+        _save_accounts(n, accs)
+        self.reply(rid, accounts=accs, dir=str(d), login=login)
+
+    def do_account_status(self, rid, req):
+        n, name = _backend(req), _name(req)
+        d = backmod.accounts_of(cfgmod.load(), n).get(name)
+        if not d:
+            raise ValueError("no such account")
+        ident = usage_live.refresh(n, name, d, with_identity=True).get("identity") or {}
+        self.reply(rid, identity=ident, output=accmod.login_output(n, d))
+
+    def do_account_rename(self, rid, req):
+        n, name, new = _backend(req), _name(req), _name(req, "new_name")
+        cfg = cfgmod.load()
+        accs = backmod.accounts_of(cfg, n)
+        if name not in accs or (new in accs and new != name):
+            raise ValueError("no such account, or the new name is taken")
+        accs = {(new if k == name else k): v for k, v in accs.items()}
+        _save_accounts(n, accs)
+        if ((cfg.get("backends") or {}).get(n) or {}).get("account") == name:
+            cfgmod.set_value(f"backends.{n}.account", json.dumps(new))
         self.reply(rid, accounts=accs)
 
     def do_account_default(self, rid, req):

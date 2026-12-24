@@ -11,6 +11,7 @@ from .agent import Budget, Result
 from .providers.base import Usage
 from .providers.bridge_base import Backend
 from . import usage as usagemod
+from . import usage_live
 from .safety import redact
 from .skills import find_skill, parse_frontmatter
 
@@ -189,6 +190,7 @@ class BridgeSession:
                             int(u.get("out_tokens", 0)), float(u.get("cost_usd", 0)), res.estimated, res.limits)
         except OSError:
             pass
+        usage_live.after_run(self.backend.name, getattr(self.backend, "account_name", ""), getattr(self.backend, "account_dir", ""))  # percent bars refresh after each run
         self._log("assistant", res.text)
         if self.hud:
             self.hud(self.state())

@@ -50,8 +50,15 @@ def save_limits(backend: str, account: str, info: dict) -> None:
     if not isinstance(data, dict):
         data = {}
     clean = {k: v for k, v in info.items() if isinstance(v, (str, int, float)) and not isinstance(v, bool)}
-    data[f"{backend}:{account or ''}"] = {**clean, "seen": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    key = f"{backend}:{account or ''}"
+    seen = time.strftime("%Y-%m-%dT%H:%M:%S")
+    prev = data.get(key) if isinstance(data.get(key), dict) else {}
+    types = prev.get("types") if isinstance(prev.get("types"), dict) else {}  # one entry per window type (five_hour, seven_day): usage_live.py shows them as percent
+    if isinstance(clean.get("rateLimitType"), str):
+        types = {**types, clean["rateLimitType"]: {**clean, "seen": seen}}
+    data[key] = {**clean, "seen": seen, "types": types}
     tmp = p.with_suffix(".tmp")
+    p.parent.mkdir(parents=True, exist_ok=True)
     tmp.write_text(json.dumps(data), encoding="utf-8")
     tmp.replace(p)
 
@@ -138,6 +145,7 @@ def aggregate(rows: list[dict] | None = None, today: date | None = None, days: i
     wk_keys = list(dict.fromkeys(_week((today - timedelta(days=i)).isoformat()) for i in range(weeks * 7 - 1, -1, -1)))
     week_start = (today - timedelta(days=6)).isoformat()
     per: dict[str, dict] = {}
+    acc_days: dict[tuple, dict] = {}  # (backend, account) -> {day: totals}, for the history chart per account
     for r in rows:
         d = _day(r["t"])
         try:
@@ -148,6 +156,7 @@ def aggregate(rows: list[dict] | None = None, today: date | None = None, days: i
         _add(b["days"].setdefault(d, _zero()), r)
         _add(b["weeks"].setdefault(_week(d), _zero()), r)
         _add(b["accounts"].setdefault(r.get("account") or "", _zero()), r)
+        _add(acc_days.setdefault((r["backend"], r.get("account") or ""), {}).setdefault(d, _zero()), r)
         _add(b["total"], r)
     for name, accs in (accounts or {}).items():
         b = per.setdefault(name, {"days": {}, "weeks": {}, "accounts": {}, "total": _zero()})
@@ -163,7 +172,8 @@ def aggregate(rows: list[dict] | None = None, today: date | None = None, days: i
                     wk[k] += v[k]
                 wk["cost"] = round(wk["cost"] + v["cost"], 6)
                 wk["estimated"] = wk["estimated"] or v["estimated"]
-        accs = [{"name": a or "default", "key": a, "limits": limits_view(name, a), **v} for a, v in sorted(b["accounts"].items())]
+        accs = [{"name": a or "default", "key": a, "limits": limits_view(name, a), **v, "days": [{"date": k, **acc_days.get((name, a), {}).get(k, _zero())} for k in day_keys]}
+                for a, v in sorted(b["accounts"].items())]
         out.append({"name": name, "today": b["days"].get(today.isoformat(), _zero()), "week": wk, "total": b["total"],
                     "days": [{"date": k, **b["days"].get(k, _zero())} for k in day_keys],
                     "weeks": [{"week": k, **b["weeks"].get(k, _zero())} for k in wk_keys],
