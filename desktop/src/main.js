@@ -6,6 +6,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { Engine, findPython } = require('./lib/engine');
 const v = require('./lib/validate');
+const studioLib = require('./lib/studio');
 const vl = require('./lib/learn');
 const { allowExternal, isOwnPage } = require('./lib/urlallow');
 const { redact, scrub } = require('./lib/redact');
@@ -36,6 +37,7 @@ let reportsApi = null;
 let gatewayApi = null;
 let modelsApi = null;
 let runtimeApi = null;
+let studioApi = null;
 let scheduler = null;
 const pickedFiles = new Set();
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -214,6 +216,7 @@ function registerIpc() {
   gatewayApi = require('./gateway').register({ handle, send, readSettings, writeSettings, safeStorage: require('electron').safeStorage, getPython: () => python, enginePath, home: () => app.getPath('home'), folderExists: (f) => fs.existsSync(f) && fs.statSync(f).isDirectory() });
   modelsApi = require('./models').register({ handle, call, readSettings, writeSettings });
   runtimeApi = require('./runtime').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-runtime-tour', name) : null });
+  studioApi = require('./studio').register({ handle, getWin: () => win, send, readSettings, writeSettings, pickedFiles, userData: () => app.getPath('userData'), dialog, preview: verifyPanes, models: modelsApi, gateway: gatewayApi });
   handle('jade:status', async () => ({
     engine: engine && engine.ready ? 'ready' : (engineError === 'python-missing' ? 'python-missing' : (engine ? 'starting' : 'stopped')),
     python: python ? python.version : null, pythonCmd: python ? [python.cmd, ...python.args].join(' ') : null, version: app.getVersion(), home: app.getPath('home'),
@@ -503,16 +506,19 @@ function registerIpc() {
 // -- window and hardening ------------------------------------------------------
 function harden() {
   const ses = session.defaultSession;
-  ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
-  ses.setPermissionCheckHandler(() => false);
+  // the microphone (audio only, the app's own page only) is the one permission ever granted: dictation. Everything else stays denied.
+  const mainWc = (wc) => !!win && !win.isDestroyed() && wc === win.webContents;
+  ses.setPermissionRequestHandler((wc, perm, cb, details) => cb(studioLib.allowPermission(perm, details, mainWc(wc))));
+  ses.setPermissionCheckHandler((wc, perm, _origin, details) => studioLib.allowPermission(perm, details, mainWc(wc)));
   ses.webRequest.onBeforeRequest((details, cb) => {
     // only the app's own files load; everything else (http, https, ws) is cancelled
     const ok = details.url.startsWith('file:') || details.url.startsWith('devtools:') || details.url.startsWith('data:image/');
     cb({ cancel: !ok });
   });
+  require('./studio').getPdfSession(); // the PDF preview has its own session too
   verify.getPreviewSession(); // the preview pane has its own session and its own (local-only) rules in verify.js
   app.on('web-contents-created', (_e, contents) => {
-    if (verify.isPreviewSession(contents.session)) return;
+    if (verify.isPreviewSession(contents.session) || require('./studio').isPdfSession(contents.session)) return;
     contents.setWindowOpenHandler(({ url }) => {
       const safe = allowExternal(url);
       if (safe) shell.openExternal(safe);
@@ -537,7 +543,7 @@ function createWindow() {
   win.once('ready-to-show', () => win.show());
   if (SHOT_DIR) win.webContents.on('console-message', (e) => console.log('[renderer]', e.level, e.message));
   win.loadFile(RENDERER);
-  win.on('closed', () => { if (verifyPanes) verifyPanes.destroy(); win = null; });
+  win.on('closed', () => { if (verifyPanes) verifyPanes.destroy(); if (studioApi) studioApi.destroy(); win = null; });
 }
 
 // -- evidence tour (only with --capture-dir and --tour): drives the real UI and saves screenshots -------------------
@@ -1039,6 +1045,7 @@ async function tour() {
     await require('./gateway-tour').tourGateway({ gateway: gatewayApi, js, until, shot });
     await require('./models-tour').tourModels({ js, until, shot, sleep });
     await require('./runtime-tour').tourRuntime({ js, until, shot, record: (m) => console.error('[tour] failed', m) });
+    await require('./studio-tour').tourStudio({ studio: studioApi, panes: verifyPanes, root: TOUR_ROOT, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');

@@ -211,6 +211,8 @@ function register(ctx) {
   handle('jade:runOutput', async () => ({ text: redact(L.tailText(run ? run.buf.text() : lastOutput)), running: !!run }));
 
   return {
+    /** The preview page's webContents (Studio design mode injects its picker here), or null. */
+    webContents: () => wc(),
     /** Tour only: makes the preview paint once, so a window capture right after shows it. */
     async paint() {
       const c = wc();

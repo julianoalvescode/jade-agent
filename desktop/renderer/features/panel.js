@@ -533,6 +533,7 @@
           s.setAttribute('role', 'treeitem');
           s.appendChild(el('span', 'tree-caret', ''));
           s.appendChild(el('span', 'tree-name', e.name));
+          if (hub.studio && hub.studio.canPreview(e.path)) { s.dataset.stFile = e.path; s.classList.add('can-open'); s.tabIndex = 0; s.title = 'Preview ' + e.name; } // Studio: Preview file tab
           li.appendChild(s);
         }
         ul.appendChild(li);

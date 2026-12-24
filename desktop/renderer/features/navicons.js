@@ -19,6 +19,7 @@
     reports: { name: 'Reports', shapes: [path('M2 14h12M4 14V8.5M8 14V3M12 14V6')] },
     recall: { name: 'Search sessions', short: 'Search', shapes: [['circle', { cx: 7, cy: 7, r: 4.5 }], path('M10.4 10.4L14 14')] },
     gateway: { name: 'Gateway', shapes: [path('M2 7.5L14 2.5l-3 11-3.5-4z'), path('M7.5 9.5L14 2.5')] },
+    studio: { name: 'Studio', shapes: [path('M2.5 4.5h11M2.5 8h11M2.5 11.5h11'), ['circle', { cx: 10, cy: 4.5, r: 1.5 }], ['circle', { cx: 5.5, cy: 8, r: 1.5 }], ['circle', { cx: 9, cy: 11.5, r: 1.5 }]] },
     settings: { name: 'Settings', shapes: [['circle', { cx: 8, cy: 8, r: 4.5 }], ['circle', { cx: 8, cy: 8, r: 1.5 }],
       path('M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3')] },
   };

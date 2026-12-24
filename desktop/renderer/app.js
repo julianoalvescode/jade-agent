@@ -469,6 +469,7 @@
     hub.emit('state');
     state.attachments.forEach((p, i) => {
       const a = el('span', 'att', p);
+      a.dataset.path = p; // Studio: click to preview the file
       const x = el('button', '', '×');
       x.type = 'button';
       x.setAttribute('aria-label', 'Remove ' + p);
