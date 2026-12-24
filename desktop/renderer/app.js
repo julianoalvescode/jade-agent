@@ -496,7 +496,7 @@
     queueChanged: () => renderTop(),
   });
   window.jadeApp = window.jadeApp || {};
-  Object.assign(window.jadeApp, { handleEvent, addUser, sendText, state, renderTop }); // the evidence tour drives the chat through these
+  Object.assign(window.jadeApp, { handleEvent, addUser, sendText, state, renderTop, useBackend }); // the evidence tour drives the chat through these
   // -- hooks for feature modules (additive: other modules may add their own keys to window.jadeApp) --
   window.jadeApp = window.jadeApp || {};
   window.jadeApp.getState = window.jadeApp.getState || (() => state);

@@ -35,6 +35,7 @@ from . import __version__
 from . import backends as backmod
 from . import agents as agentmod
 from . import config as cfgmod
+from . import models as modelsmod
 from . import flows
 from . import serve_panel
 from . import tools as toolmod
@@ -42,6 +43,7 @@ from .safety import redact
 from .serve_control import ControlMixin
 from .serve_shell import ShellRequests, pinned_ids
 from .serve_pages import PagesMixin
+from .serve_models import ModelsMixin, parse_keys
 from .serve_review import ReviewRequests
 from .serve_connect import ConnectMixin
 from .serve_reports import ReportsMixin
@@ -120,7 +122,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin):
+class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider
@@ -175,7 +177,7 @@ class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMix
 
     def _session_event(self, rt, access: str) -> None:
         self.emit({"event": "session", "backend": rt.backend_name, "access": access, "root": str(rt.root), "project": rt.root.name,
-                   "model": rt.agent.provider.model if rt.agent else "", "memory": rt.mem_status,
+                   "model": rt.agent.provider.model if rt.agent else "", "provider": rt.cfg.get("provider") if rt.backend_name == "api" else "", "memory": rt.mem_status,
                    "agents_mode": rt.agents_mode, "agents_max": rt.agents_max})
 
     # -- loop -----------------------------------------------------------
@@ -278,7 +280,7 @@ class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMix
 
         if self._busy():
             raise ValueError("a task is running; cancel it first")
-        backend = req.get("backend") or None
+        backend = req.get("backend") or ("api" if req.get("provider") else None)  # a chosen API provider means the api backend
         access = req.get("access") or "read"
         if backend is not None and backend not in backmod.CHOICES:
             raise ValueError("unknown backend")
@@ -289,12 +291,16 @@ class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMix
                 raise ValueError(f"{k} must be a string")
         amode, amax = agentmod.validate_settings(req.get("agents_mode", "single"), req.get("agents_max", agentmod.DEFAULT_MAX))
         mcp_servers = self.parse_mcp_servers(req)
+        keys, routes = parse_keys(req.get("keys")), modelsmod.parse_routes(req.get("routes"))
+        if req.get("provider") is not None and req["provider"] not in modelsmod.INFO:
+            raise ValueError("unknown provider")
         root = self._root(req)
         self.close_session("replaced")
         args = SimpleNamespace(root=str(root), backend=backend, model=req.get("model") or None, auto=access == "edit", yolo=access == "yolo",
                                no_picker=True, title=req.get("title") or None, max_tokens=int(req.get("max_tokens") or 0),
-                               max_cost=float(req.get("max_cost") or 0.0), provider=None, base_url=None)
+                               max_cost=float(req.get("max_cost") or 0.0), provider=req.get("provider") or None, base_url=req.get("base_url") or None)
         rt = Runtime(args, self.console, self.ask, self.provider)
+        rt.keys, rt.routes = keys, routes
         if not rt.ensure_provider():
             raise ValueError("no usable backend (see the status events)")
         if access == "yolo" and not rt.bridge:

@@ -56,7 +56,7 @@ class Agent:
         self.messages: list = []
         self.usage = Usage()
         self.transcript: list = []
-        self.price = cfgmod.price_for(sess.cfg, provider.model)
+        self.price = (0.0, 0.0) if getattr(provider, "name", "") == "ollama" else cfgmod.price_for(sess.cfg, provider.model)
         self.cancelled = threading.Event()
         self.notes: list[str] = []  # live steer: user notes injected before the next model call
         self.on_note = None
@@ -92,6 +92,8 @@ class Agent:
     def cost(self) -> float:
         pin, pout = self.price
         u = self.usage
+        if u.cost > 0:  # the provider reported the real cost
+            return u.cost
         return (u.input_tokens * pin + u.output_tokens * pout + u.cache_read * pin * 0.1 + u.cache_write * pin * 1.25) / 1_000_000
 
     def over_budget(self) -> str:

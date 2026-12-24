@@ -1,8 +1,12 @@
 from .anthropic import AnthropicProvider
 from .base import Provider, ProviderError, Response, Usage
+from .compat import CustomProvider, OpenRouterProvider
+from .gemini import GeminiProvider
+from .ollama import OllamaProvider
 from .openai import OpenAIProvider
 
-PROVIDERS = {"anthropic": AnthropicProvider, "openai": OpenAIProvider}
+PROVIDERS = {"anthropic": AnthropicProvider, "openai": OpenAIProvider, "openrouter": OpenRouterProvider, "custom": CustomProvider,
+             "ollama": OllamaProvider, "gemini": GeminiProvider}
 
 
 def make_provider(name: str, key: str, model: str, base_url: str = "", max_tokens: int = 4096) -> Provider:

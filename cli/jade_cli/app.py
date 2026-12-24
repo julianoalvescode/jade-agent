@@ -20,12 +20,13 @@ from .agent import Agent, Budget
 from .bridge import BridgeSession, compact_system
 from . import learn as learn_mod
 from .memory_bridge import Memory
-from .providers import ProviderError, make_provider
+from . import models as modelsmod
+from .providers import PROVIDERS, ProviderError, make_provider
 from .safety import redact
 from .ui import PHASES, Console
 
 SLASH_HELP = [
-    ("/help", "this list"), ("/model [id]", "show or change the model"), ("/phase [0-7]", "show or set the lifecycle phase"),
+    ("/help", "this list"), ("/model [provider/id|list|test]", "show, list or switch the model (no restart)"), ("/phase [0-7]", "show or set the lifecycle phase"),
     ("/team <task>", "critique only, no edits"), ("/gate", "quality gate matrix of this session"), ("/memory [cmd]", "memory brief|search|list|stats"),
     ("/backend [name]", "show or switch backend (claude|codex|kiro|api)"), ("/cost", "tokens and estimated cost"), ("/diff", "git diff of the project"), ("/undo-last-edit", "revert the last approved edit"),
     ("/agents [mode] [n]", "single or parallel sub-agents (n = 2..4)"), ("/recall <words>", "search earlier sessions"), ("/learn [cmd]", "candidate skills, skill patches, memory nudges"), ("/skills [candidates]", "list skills or the learned candidates"),
@@ -37,7 +38,7 @@ def _common() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(add_help=False)
     s = argparse.SUPPRESS
     p.add_argument("--model", default=s)
-    p.add_argument("--provider", choices=["anthropic", "openai"], default=s)
+    p.add_argument("--provider", choices=list(PROVIDERS), default=s)
     p.add_argument("--base-url", dest="base_url", default=s)
     p.add_argument("--max-tokens", dest="max_tokens", type=int, default=s, help="stop after this many tokens (in+out)")
     p.add_argument("--max-cost", dest="max_cost", type=float, default=s, help="stop at this estimated USD cost")
@@ -73,6 +74,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("sub", choices=["explore", "propose", "status"])
     s.add_argument("rest", nargs="*")
     sub.add_parser("gate", parents=[com], help="quality gate matrix from the last session")
+    md = sub.add_parser("model", parents=[com], help="providers and models: list|use|test|route")
+    md.add_argument("sub", nargs="?", choices=["list", "use", "test", "route"], default="list")
+    md.add_argument("rest", nargs="*")
     c = sub.add_parser("config", parents=[com], help="config get|set|path")
     c.add_argument("sub", choices=["get", "set", "path"])
     c.add_argument("rest", nargs="*")
@@ -242,11 +246,12 @@ class Runtime:
             self.console.status("info", "falling back to the API provider")
             self.backend_name = "api"
         prov = self.cfg["provider"]
-        key, _src = cfgmod.resolve_key(prov)
-        if not key:
+        key = modelsmod.key_for(self, prov)
+        if not key and prov not in cfgmod.NO_KEY:
             key = cfgmod.prompt_for_key(prov)
-        if not key:
-            self.console.status("err", f"no API key for '{prov}'. Set ANTHROPIC_API_KEY, OPENAI_API_KEY or JADE_API_KEY, or run in a terminal to be prompted.")
+        if not key and prov not in cfgmod.NO_KEY:
+            env = cfgmod.KEY_ENVS[prov][0]
+            self.console.status("err", f"no API key for '{prov}'. Set {env} (or JADE_API_KEY), or run in a terminal to be prompted.")
             return False
         try:
             self.provider = make_provider(prov, key, self.cfg["model"], self.cfg.get("base_url", ""), int(self.cfg.get("max_tokens_out", 4096)))
@@ -358,6 +363,10 @@ def slash(rt: Runtime, line: str) -> bool:
             rt.show_hud()
         else:
             rt.backend_name, rt.bridge, rt.agent = old
+    elif cmd == "/model" and rest and not rt.bridge:
+        modelsmod.slash_model(rt, rest)
+    elif cmd == "/model" and not rest and not rt.bridge:
+        modelsmod.slash_model(rt, "")
     elif cmd == "/model":
         if rt.bridge and rest:
             rt.bridge.model = rest
@@ -657,6 +666,8 @@ def main(argv=None, provider=None, input_fn=None, out=None) -> int:
             from .recall_cmd import cmd_search
 
             return cmd_search(args, console)
+        if cmd == "model":
+            return modelsmod.cmd_model(args, console)
         handler = {"doctor": cmd_doctor, "skills": cmd_skills, "memory": cmd_memory, "spec": cmd_spec, "gate": cmd_gate,
                    "config": cmd_config, "history": cmd_history}[cmd]
         return handler(args, console)

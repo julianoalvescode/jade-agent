@@ -10,7 +10,8 @@ const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'star
   'connectState', 'connectSave', 'jiraStatus', 'jiraIssue', 'jiraMyIssues', 'figmaStatus', 'figmaFile', 'figmaAttach', 'datadogStatus', 'datadogMonitors', 'datadogLogs',
   'mcpState', 'mcpSave', 'mcpCustomSave', 'mcpRemove', 'mcpTest', 'mcpDocs', 'mcpPlan', 'mcpApply', 'reportData', 'reportSave', 'reportOpen', 'reportReveal',
   'recallSearch', 'recallSummary', 'recallRebuild', 'recallSet',
-  'gatewayState', 'gatewaySave', 'gatewayStart', 'gatewayStop', 'gatewayPair', 'gatewayUnpair', 'gatewayTest'];
+  'gatewayState', 'gatewaySave', 'gatewayStart', 'gatewayStop', 'gatewayPair', 'gatewayUnpair', 'gatewayTest',
+  'modelsState', 'modelsSave', 'modelsList', 'modelsTest', 'modelsPick', 'modelsRoutes'];
 
 const LEARN = ['learnCandidates', 'learnEdit', 'learnApprove', 'learnReject', 'skillPatchList', 'skillPatchApprove', 'skillPatchReject', 'memorySuggest', 'memorySave', 'profileGet', 'profileSet', 'learnSettings'];
 INVOKE.push(...LEARN);
