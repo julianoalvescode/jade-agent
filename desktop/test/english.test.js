@@ -19,6 +19,7 @@ const ALLOW_FILES = new Set([
   'cli/jade_cli/serve_services.py', // recognises "criterios de aceite" in tickets written in Portuguese
   'desktop/renderer/themes-data.js', // third-party theme names: Catppuccin Frappe, Rose Pine
   'docs/desktop-themes.md', // the same names
+  'site/data/docs/desktop-themes.md', // generated copy of the same names
   'desktop/scripts/site-shots.js', // rewrites Portuguese sample data to English for the site screenshots
 ]);
 // symbols that are not letters of a language

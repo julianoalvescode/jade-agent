@@ -80,5 +80,5 @@
     };
   }
 
-  return { LEVELS, RANK, PLANS, labels, langOf, planLabel, key, weeks, primary, barModel, chartModel, toneClass, worstLevel, settingsPatch };
+  return { LEVELS, RANK, PLANS, labels, planLabel, key, weeks, primary, barModel, chartModel, toneClass, worstLevel, settingsPatch };
 }));

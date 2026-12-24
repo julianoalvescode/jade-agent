@@ -13,13 +13,13 @@ const R = path.resolve(__dirname, '..', 'renderer');
 
 test('the bar shows the engine text and a tone per level', () => {
   const d = sample();
-  const m = core.barModel(d.statuses, 'claude', '', 'pt');
+  const m = core.barModel(d.statuses, 'claude', '');
   assert.equal(m.tone, 'bad');
-  assert.equal(m.text, 'hoje 18% de 15%');
-  assert.match(m.title, /Muito acima do ritmo/);
-  const ok = core.barModel([d.statuses[2]], 'claude', 'personal', 'pt');
+  assert.equal(m.text, 'today 18% of 15%');
+  assert.match(m.title, /Way over pace/);
+  const ok = core.barModel([d.statuses[2]], 'claude', 'personal');
   assert.equal(ok.tone, 'ok');
-  assert.equal(core.barModel([], 'claude', '', 'en').hidden, true);
+  assert.equal(core.barModel([], 'claude', '').hidden, true);
 });
 
 test('the bar picks the live session login, else the one furthest over pace', () => {
@@ -30,10 +30,10 @@ test('the bar picks the live session login, else the one furthest over pace', ()
 });
 
 test('an unknown limit asks for the plan instead of showing a number', () => {
-  const m = core.barModel([{ key: 'codex:', backend: 'codex', account: '', window: 'week', level: 'unknown', needs_plan: true, text: { line: 'Informe seu plano' } }], 'codex', '', 'pt');
+  const m = core.barModel([{ key: 'codex:', backend: 'codex', account: '', window: 'week', level: 'unknown', needs_plan: true, text: { line: 'Enter your plan' } }], 'codex', '');
   assert.equal(m.tone, 'none');
   assert.equal(m.needsPlan, true);
-  assert.equal(m.text, 'Informe seu plano');
+  assert.equal(m.text, 'Enter your plan');
 });
 
 test('chart geometry keeps every point inside the plot and marks today and the run-out', () => {
@@ -56,16 +56,13 @@ test('settings patch becomes the engine shape', () => {
   assert.equal(p.reserve, 15);
 });
 
-test('labels follow the language, with pt-BR wording', () => {
-  assert.equal(core.langOf('pt-BR'), 'pt');
-  assert.equal(core.langOf('en-US'), 'en');
-  assert.equal(core.labels('pt').economy, 'Modo economia');
-  assert.equal(core.labels('en').economy, 'Economy mode');
+test('labels are English', () => {
+  assert.equal(core.labels().economy, 'Economy mode');
 });
 
 test('validators accept the expected shapes and refuse the rest', () => {
   assert.deepEqual(pv.pacing(undefined), {});
-  assert.deepEqual(pv.pacing({ lang: 'pt-BR', quiet: true }), { lang: 'pt-BR', quiet: true });
+  assert.deepEqual(pv.pacing({ lang: 'en-US', quiet: true }), { lang: 'en-US', quiet: true });
   assert.throws(() => pv.pacing({ quiet: 'yes' }));
   assert.throws(() => pv.pacingSave({ settings: 'x' }));
   assert.deepEqual(pv.pacingPlan({ key: 'claude:work', plan: 'max5x', budget_tokens: 1000, used_percent: 40 }), { key: 'claude:work', plan: 'max5x', budget_tokens: 1000, used_percent: 40 });
