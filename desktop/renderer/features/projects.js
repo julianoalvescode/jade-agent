@@ -352,7 +352,7 @@
         const open = !r.p.collapsed;
         b.setAttribute('aria-expanded', String(open));
         b.classList.toggle('closed', !open);
-        const chip = el('span', 'pr-chip'); chip.style.background = C.badgeColor(r.p);
+        const chip = el('span', 'pr-chip'); chip.style.background = C.cssColor(C.badgeColor(r.p));
         const icon = r.tree && typeof r.tree.icon === 'string' && /^data:image\/(png|x-icon|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(r.tree.icon) ? r.tree.icon : '';
         if (icon) { chip.classList.add('img'); const im = doc.createElement('img'); im.alt = ''; im.src = icon; im.draggable = false; chip.appendChild(im); } else chip.textContent = C.badgeLetter(r.p.name);
         b.appendChild(chip);

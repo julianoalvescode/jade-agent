@@ -1,0 +1,12 @@
+/* Jade Desktop: the print palette of the PDF report (light paper, safe on any printer). A theme file: hex colors are allowed here.
+   "PDF colors: App theme" (Reports page) replaces these eight variables with the colors of the theme in use (report.js setPaper). */
+:root {
+  --rp-ink: #14143a;
+  --rp-muted: #55557a;
+  --rp-accent: #1f1fff;
+  --rp-on-accent: #ffffff;
+  --rp-line: #d6d6ee;
+  --rp-soft: #f0f0ff;
+  --rp-paper: #ffffff;
+  --rp-desk: #c9c9dc;
+}

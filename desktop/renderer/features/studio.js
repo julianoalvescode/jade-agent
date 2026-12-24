@@ -1,5 +1,5 @@
 /* Jade Desktop: Studio, part 1. Design mode in the Preview pane (pick elements of a local page and send them to Jade)
-   and dictation (a mic button and Ctrl+Shift+Space in the message box and the terminal input). Applies the saved theme at start.
+   and dictation (a mic button and Ctrl+Shift+Space in the message box and the terminal input).
    Every node is built with textContent. Pure helpers are exported for node tests; the DOM part only runs in the renderer. */
 (function () {
   'use strict';
@@ -52,23 +52,6 @@
     return r.value;
   }
   const act = () => hub.actions || {};
-
-  // ============================== theme at start ==============================
-  const core = window.jadeStudioCore;
-  hub.studioTheme = {
-    /** Applies a validated theme to the page (CSS custom properties on <html>). */
-    apply(theme) {
-      if (!core || !theme) return;
-      const vars = core.themeVars(theme);
-      const s = document.documentElement.style;
-      Object.keys(vars).forEach((k) => { if (vars[k] === null) s.removeProperty(k); else s.setProperty(k, vars[k]); });
-      document.documentElement.dataset.themeMode = theme.mode === 'light' ? 'light' : 'dark';
-      s.setProperty('color-scheme', theme.mode === 'light' ? 'light' : 'dark');
-    },
-  };
-  if (typeof api.themesState === 'function') {
-    call('themesState').then((s) => { const t = s.themes.find((x) => x.id === s.current); if (t) hub.studioTheme.apply(t); }).catch(() => {});
-  }
 
   // ============================== design mode ==============================
   function mountDesign() {

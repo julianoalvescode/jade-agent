@@ -3,6 +3,8 @@
 (function () {
   'use strict';
   const api = window.jade;
+  // the theme of the main window (the same variables), and every change of it while this window is open
+  if (window.jadeThemeApply && api.themesState) { api.themesState().then((st) => window.jadeThemeApply.apply(st)).catch(() => {}); if (api.onTheme) api.onTheme((st) => window.jadeThemeApply.apply(st)); }
   const $ = (id) => document.getElementById(id);
   const text = $('q-text');
   const files = [];

@@ -1,5 +1,5 @@
 /* Jade Desktop: Studio, part 3. The Studio page (theme packs and plugins) and the "Plugins" side-panel tab.
-   Themes: JSON of Jade tokens (colors, fonts, radius); three built in; import and export a file; a click previews it live, "Use this theme" keeps it.
+   Themes: the picker of features/themes.js (JSON of Jade tokens, built-in themes, import and export).
    Plugins: data only. A folder .jade/plugins/<name>/plugin.json with static HTML panels (sandboxed iframe, no scripts, strict CSP of its own)
    and prompt templates that go into the message box. No remote install and no code with app privileges.
    Every node is built with textContent. */
@@ -19,75 +19,14 @@
     if (!r || !r.ok) throw new Error((r && r.error) || 'request failed');
     return r.value;
   }
-  const apply = (t) => { if (hub.studioTheme) hub.studioTheme.apply(t); };
-
-  const S = { section: 'themes', themes: [], current: 'jade-navy', shown: 'jade-navy', msg: '', warn: [], plugins: null, pmsg: '' };
+  const S = { section: 'themes', plugins: null, pmsg: '' };
   let body = null;
 
-  const SAMPLE = '{\n  "name": "Sunset",\n  "version": 1,\n  "mode": "dark",\n  "colors": { "win": "#1b1020", "blue": "#ff5c8a", "text": "#fdf0f5" },\n  "fonts": { "body": "Inter, sans-serif" },\n  "radius": 12\n}';
-
   // ============================== themes ==============================
-  async function loadThemes() {
-    try { const s = await call('themesState'); S.themes = s.themes; S.current = s.current; if (!S.themes.some((t) => t.id === S.shown)) S.shown = s.current; } catch (e) { S.msg = e.message; }
-  }
-  function themeCard(t) {
-    const v = core.themeVars(t);
-    const card = el('button', 'st-theme');
-    card.type = 'button';
-    card.setAttribute('role', 'radio');
-    card.setAttribute('aria-checked', String(S.shown === t.id));
-    const sw = el('span', 'st-swatches');
-    sw.setAttribute('aria-hidden', 'true');
-    ['--win', '--bg-card', '--blue', '--text', '--link'].forEach((k) => { const s = el('span', 'st-sw'); s.style.background = v[k]; sw.appendChild(s); });
-    card.appendChild(sw);
-    card.appendChild(el('span', 'st-theme-name', t.name));
-    const meta = [t.mode, t.builtin ? 'built in' : 'imported', S.current === t.id ? 'in use' : ''].filter(Boolean).join(' \u00b7 ');
-    card.appendChild(el('span', 'st-theme-meta', meta));
-    card.addEventListener('click', () => { S.shown = t.id; S.warn = []; apply(t); S.msg = ''; paint(); });
-    return card;
-  }
+  // The picker (live preview cards, follow system, accent, fonts, import and export) is shared with Settings > Appearance: features/themes.js.
   function renderThemes(box) {
-    box.appendChild(el('p', 'page-lead', 'A theme is a small JSON file of Jade tokens: colors, fonts and the corner radius. Click one to see it live. It only becomes yours when you press Use this theme.'));
-    const grid = el('div', 'st-themes');
-    grid.setAttribute('role', 'radiogroup');
-    grid.setAttribute('aria-label', 'Themes');
-    S.themes.forEach((t) => grid.appendChild(themeCard(t)));
-    box.appendChild(grid);
-    const cur = S.themes.find((t) => t.id === S.shown);
-    const bar = el('div', 'set-actions st-actions');
-    const use = button(S.current === S.shown ? 'In use' : 'Use this theme', 'btn-primary', async () => {
-      try { const s = await call('themesSelect', { id: S.shown }); S.themes = s.themes; S.current = s.current; S.msg = `${cur ? cur.name : 'Theme'} is now your theme.`; } catch (e) { S.msg = e.message; }
-      paint();
-    });
-    use.disabled = S.current === S.shown;
-    bar.appendChild(use);
-    bar.appendChild(button('Import a theme\u2026', 'btn-ghost', async () => {
-      try {
-        const r = await call('themesImport');
-        if (!r.canceled) { S.themes = r.state.themes; S.current = r.state.current; S.shown = r.id; S.warn = r.warnings || []; S.msg = 'Theme imported and applied.'; const t = S.themes.find((x) => x.id === r.id); if (t) apply(t); }
-      } catch (e) { S.msg = e.message; }
-      paint();
-    }));
-    bar.appendChild(button('Export this theme\u2026', 'btn-ghost', async () => {
-      try { const r = await call('themesExport', { id: S.shown }); if (!r.canceled) S.msg = `Saved ${r.name}.`; } catch (e) { S.msg = e.message; }
-      paint();
-    }));
-    if (cur && !cur.builtin) {
-      bar.appendChild(button('Delete', 'btn-ghost', async () => {
-        try { const s = await call('themesDelete', { id: cur.id }); S.themes = s.themes; S.current = s.current; S.shown = s.current; const t = S.themes.find((x) => x.id === s.current); apply(t); S.msg = 'Theme deleted.'; } catch (e) { S.msg = e.message; }
-        paint();
-      }));
-    }
-    box.appendChild(bar);
-    const status = el('p', 'muted small st-status', S.msg);
-    status.setAttribute('role', 'status');
-    box.appendChild(status);
-    S.warn.forEach((w) => box.appendChild(el('p', 'muted small st-warn', 'Heads up: ' + w)));
-    const d = el('details', 'st-format');
-    d.appendChild(el('summary', '', 'Theme file format'));
-    d.appendChild(el('pre', 'st-raw', SAMPLE));
-    d.appendChild(el('p', 'muted small', 'Colors: ' + core.COLOR_TOKENS.join(', ') + '. Fonts: display, body, mono (installed font names only). radius: 0 to 24. Anything else is refused.'));
-    box.appendChild(d);
+    if (hub.themes) hub.themes.renderPicker(box);
+    else box.appendChild(el('p', 'panel-note', 'Themes are not available.'));
   }
 
   // ============================== plugins ==============================
@@ -160,17 +99,11 @@
   async function renderPage(opts) {
     body = hub.pageFrame('Studio', 'Studio', 'Make Jade look the way you want, and add your own panels and prompts.');
     if (opts && opts.section) S.section = opts.section;
-    await loadThemes();
     if (S.section === 'plugins') await loadPlugins();
-    S.shown = S.current;
     paint();
   }
   hub.extraPages = hub.extraPages || {};
   hub.extraPages.studio = renderPage;
-  hub.on('page', () => {
-    // leaving the page without pressing "Use this theme" puts the saved theme back
-    if (hub.currentPage && hub.currentPage() !== 'studio') { const t = S.themes.find((x) => x.id === S.current); if (t && S.shown !== S.current) { apply(t); S.shown = S.current; } }
-  });
 
   // ============================== side panel: Plugins ==============================
   const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'";

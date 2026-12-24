@@ -18,7 +18,7 @@
 .rm-select { max-width: 360px; }
 .rm-addr { font: 14px var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
 .rm-pair { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; padding: 16px; background: var(--bg-alt); border: 1px solid var(--line); border-radius: var(--radius); }
-.rm-qr { width: 224px; height: 224px; flex: none; border-radius: 8px; background: #fff; }
+.rm-qr { width: 224px; height: 224px; flex: none; border-radius: 8px; background: var(--paper); }
 .rm-pair-info { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .rm-pair-title { margin: 0; font: 600 16px var(--font-body); }
 .rm-fp, .rm-left { margin: 0; font: 12px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }

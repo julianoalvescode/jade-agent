@@ -569,9 +569,16 @@ function harden() {
   });
 }
 
+// the window's first paint: the saved theme's background, not a fixed navy
+function startBackground() {
+  const st = require('./lib/themestate').resolveState(readSettings(), nativeTheme.shouldUseDarkColors);
+  const t = st.themes.find((x) => x.id === st.effective) || st.themes[0];
+  return require('../renderer/themes-core').resolveColors(t).win;
+}
+
 function createWindow() {
   win = new BrowserWindow({
-    width: 1280, height: 820, minWidth: 880, minHeight: 600, show: false, backgroundColor: '#07071a', title: 'Jade',
+    width: 1280, height: 820, minWidth: 880, minHeight: 600, show: false, backgroundColor: startBackground(), title: 'Jade',
     // packaged builds have no build/ folder: the icon ships in renderer/assets (copied by prepare-assets.js)
     icon: path.join(__dirname, '..', 'renderer', 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), autoHideMenuBar: true,
     webPreferences: {
@@ -1017,6 +1024,7 @@ async function tour() {
     await js("document.querySelector('#panel .file-row').click()");
     await until("document.querySelectorAll('#panel .panel-diff span').length > 1", 15000);
     await shot('panel-diff');
+    await require('./themes-tour').tourThemes({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await js("document.getElementById('panel-tab-context').click()");
     await shot('panel-context');
     await js("document.getElementById('panel-tab-files').click()");
