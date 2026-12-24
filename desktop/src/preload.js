@@ -31,6 +31,9 @@ const CLAUDE = ['knowledgeGet', 'knowledgeAction', 'knowledgeAddFiles', 'artifac
   'shortcutsGet', 'shortcutsSet', 'quickOpen', 'captureSources', 'capturePick', 'captureSave'];
 INVOKE.push(...CLAUDE);
 
+const CLITAB = ['cliStart', 'cliSend', 'cliStop', 'cliCommands', 'cliInstallState', 'cliInstall', 'cliUninstall'];
+INVOKE.push(...CLITAB);
+
 const api = {};
 for (const name of INVOKE) api[name] = (payload) => ipcRenderer.invoke('jade:' + name, payload);
 

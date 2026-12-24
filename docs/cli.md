@@ -102,8 +102,26 @@ jade gate                 quality gate matrix from the last session
 jade config get|set|path
 jade history [n]          local transcripts (secrets redacted)
 jade report               tasks done in a period: table, or an .xlsx / .csv file (see below)
+jade onboard              first-run setup again: AI login, project, Jade skills
+jade update               is there a newer release? (read only: prints the command and the URL, never installs)
+jade commands --json      every command and slash command as JSON (editors, the desktop app)
+jade --help               the commands grouped by area, with an example each
 jade --version
 ```
+
+`jade --help` is grouped (Work, AI and models, Memory and learning, Sessions and reports, Connect, Setup). `jade <command> --help` has the options of one command.
+
+**Exit codes.** `0` done. `1` the work failed (a task did not finish, a service refused). `2` wrong usage or something to fix first (every such message ends with `Fix: ...`). `130` interrupted with Ctrl+C. `jade update` returns `2` when GitHub cannot be reached.
+
+**First run.** On a terminal, the first `jade` runs three steps and remembers them (`onboarded` in the config; repeat with `jade onboard`): your AI (the same UPLINKS table: logins found on this computer), your project folder, and the core Jade skills (offered only when they are not found; installed offline into `.claude/skills` of the project, nothing outside it).
+
+**Status line.** After each turn the session prints one line that follows the terminal width: `ai claude | mode auto | model ... | tok 12.3k in 987 out | branch main | agents single`. On a narrow terminal the least important parts go first (agents, branch, tokens, model); the AI and the mode stay. Mode is `plan`, `auto` or `yolo`.
+
+**Tab completion.** Slash commands, their arguments (`/model`, `/backend`, `/agents`, `/memory`), model names (`provider/model`, the recent ones first) and file paths (`./src/ap`, `@README`) complete with Tab where Python has `readline` (macOS, Linux). On Windows, where `input()` has no completion, a Tab typed at the prompt lists what would complete (the `termux` fallback). `/help <word>` searches the slash commands and the subcommands.
+
+**Colors.** `NO_COLOR=1` or `--plain` turns them off (also when output is not a terminal). Windows Terminal and current consoles use ANSI; an old console that cannot is switched to plain text. `JADE_FORCE_COLOR=1` keeps colors on a pipe (Jade Desktop's CLI page uses it).
+
+**Startup.** `jade --version`, `--help`, `commands` and `update` import none of the engine (providers, agents, tools); the interactive session loads them once it needs them.
 
 Flags (before or after the subcommand): `--backend --no-picker --provider --model --base-url --max-tokens --max-cost --auto --yolo --title --plain --no-anim --root`.
 
@@ -111,7 +129,7 @@ Slash commands inside a session:
 
 | Command | Does |
 | --- | --- |
-| `/help` | list commands |
+| `/help [word]` | list commands, or search them (`/help model`) |
 | `/backend [name]` | reopen the UPLINKS panel, or switch to `claude`, `codex`, `kiro` or `api` |
 | `/agents [single\|parallel] [n]` | single: one agent does everything (default). parallel: the AI may split the task into 2 to `n` (2..4, default 3) independent parts that run at the same time, then writes the final answer from their results |
 | `/model [id]` | show or change the model |

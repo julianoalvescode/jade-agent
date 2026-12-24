@@ -34,7 +34,7 @@ class Base(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name).resolve()
-        env = mock.patch.dict(os.environ, {"JADE_CONFIG_DIR": str(self.root / "cfg"), "NO_COLOR": "1", "FAKE_LOGGED": "1"})
+        env = mock.patch.dict(os.environ, {"JADE_CONFIG_DIR": str(self.root / "cfg"), "NO_COLOR": "1", "FAKE_LOGGED": "1", "JADE_NO_ONBOARD": "1"})
         env.start()
         self.addCleanup(env.stop)
         os.environ.pop("JADE_BACKEND", None)
