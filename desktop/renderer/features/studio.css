@@ -89,3 +89,4 @@
 .st-plug-panel { color: var(--muted); }
 .st-cmds { display: flex; gap: 8px; flex-wrap: wrap; }
 .st-frame { width: 100%; min-height: 160px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.st-sw:last-child { margin-right: 0; }

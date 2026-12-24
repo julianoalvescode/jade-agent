@@ -459,7 +459,7 @@
 
   // -- composer ----------------------------------------------------------------------
   const input = $('composer-input');
-  function autosize() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 240) + 'px'; input.style.overflowY = input.scrollHeight > 240 ? 'auto' : 'hidden'; }
+  function autosize() { const max = window.jadeResp ? window.jadeResp.composerMax(window.innerHeight) : 240; input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, max) + 'px'; input.style.overflowY = input.scrollHeight > max ? 'auto' : 'hidden'; }
   input.addEventListener('input', autosize);
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('composer').requestSubmit(); }
