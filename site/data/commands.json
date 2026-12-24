@@ -1,0 +1,360 @@
+{
+  "schema": 1,
+  "version": "2.6.1",
+  "groups": [
+    "Work",
+    "AI and models",
+    "Memory and learning",
+    "Sessions and reports",
+    "Connect",
+    "Setup"
+  ],
+  "commands": [
+    {
+      "name": "run",
+      "group": "Work",
+      "summary": "run one task end to end",
+      "usage": "jade run [--auto] <task...>",
+      "examples": [
+        "jade run \"add a retry to the uploader\"",
+        "jade run --auto --max-cost 0.50 fix the failing test"
+      ]
+    },
+    {
+      "name": "team",
+      "group": "Work",
+      "summary": "critical team critique only, no edits",
+      "usage": "jade team <task...>",
+      "examples": [
+        "jade team \"is this migration safe?\""
+      ]
+    },
+    {
+      "name": "gate",
+      "group": "Work",
+      "summary": "quality gate matrix from the last session",
+      "usage": "jade gate",
+      "examples": [
+        "jade gate"
+      ]
+    },
+    {
+      "name": "spec",
+      "group": "Work",
+      "summary": "OpenSpec: explore, propose, status",
+      "usage": "jade spec explore|propose|status [name]",
+      "examples": [
+        "jade spec propose add-export"
+      ]
+    },
+    {
+      "name": "model",
+      "group": "AI and models",
+      "summary": "providers and models: list, use, test, route",
+      "usage": "jade model [list|use|test|route] ...",
+      "examples": [
+        "jade model list",
+        "jade model use anthropic/claude-sonnet-4-5",
+        "jade model route subagents openai/gpt-4o-mini"
+      ]
+    },
+    {
+      "name": "config",
+      "group": "AI and models",
+      "summary": "show or change the saved settings",
+      "usage": "jade config get|set|path [key] [value]",
+      "examples": [
+        "jade config set backend claude",
+        "jade config path"
+      ]
+    },
+    {
+      "name": "memory",
+      "group": "Memory and learning",
+      "summary": "jade-memory: brief, search, list, stats",
+      "usage": "jade memory brief|search|list|stats [words]",
+      "examples": [
+        "jade memory search \"checkout rounding\""
+      ]
+    },
+    {
+      "name": "search",
+      "group": "Memory and learning",
+      "summary": "search earlier sessions",
+      "usage": "jade search <words> [--all] [--project NAME] [--since DATE]",
+      "examples": [
+        "jade search \"retry uploader\" --since 2026-11-01"
+      ]
+    },
+    {
+      "name": "skills",
+      "group": "Memory and learning",
+      "summary": "list installed skills (candidates: the learned ones)",
+      "usage": "jade skills [candidates]",
+      "examples": [
+        "jade skills",
+        "jade skills candidates"
+      ]
+    },
+    {
+      "name": "history",
+      "group": "Sessions and reports",
+      "summary": "local transcripts (secrets redacted)",
+      "usage": "jade history [index]",
+      "examples": [
+        "jade history",
+        "jade history 0"
+      ]
+    },
+    {
+      "name": "report",
+      "group": "Sessions and reports",
+      "summary": "a report of the tasks done (csv, xlsx, json)",
+      "usage": "jade report [--since DATE] [--format csv|xlsx] [--out FILE]",
+      "examples": [
+        "jade report --format xlsx --out week.xlsx"
+      ]
+    },
+    {
+      "name": "export",
+      "group": "Sessions and reports",
+      "summary": "export sessions to a file",
+      "usage": "jade export [options]",
+      "examples": [
+        "jade export --help"
+      ]
+    },
+    {
+      "name": "script",
+      "group": "Sessions and reports",
+      "summary": "run a saved script of prompts",
+      "usage": "jade script <file>",
+      "examples": [
+        "jade script nightly.jade"
+      ]
+    },
+    {
+      "name": "gateway",
+      "group": "Connect",
+      "summary": "Telegram, Slack, Discord and Teams gateway",
+      "usage": "jade gateway show|set|allow|unpair|test|run",
+      "examples": [
+        "jade gateway show",
+        "jade gateway test slack"
+      ]
+    },
+    {
+      "name": "app",
+      "group": "Connect",
+      "summary": "drive the running Jade Desktop",
+      "usage": "jade app open|new-chat|workspace|preview|status",
+      "examples": [
+        "jade app open .",
+        "jade app status"
+      ]
+    },
+    {
+      "name": "serve",
+      "group": "Connect",
+      "summary": "machine mode for Jade Desktop (JSON lines)",
+      "usage": "jade serve --jsonl",
+      "examples": []
+    },
+    {
+      "name": "doctor",
+      "group": "Setup",
+      "summary": "check the environment and every feature",
+      "usage": "jade doctor",
+      "examples": [
+        "jade doctor"
+      ]
+    },
+    {
+      "name": "onboard",
+      "group": "Setup",
+      "summary": "first-run setup: AI login, project, skills",
+      "usage": "jade onboard",
+      "examples": [
+        "jade onboard"
+      ]
+    },
+    {
+      "name": "update",
+      "group": "Setup",
+      "summary": "check GitHub for a newer release (read only)",
+      "usage": "jade update",
+      "examples": [
+        "jade update"
+      ]
+    },
+    {
+      "name": "commands",
+      "group": "Setup",
+      "summary": "the command list as JSON (for editors and the desktop app)",
+      "usage": "jade commands --json",
+      "examples": [
+        "jade commands --json"
+      ]
+    }
+  ],
+  "slash": [
+    {
+      "name": "/help",
+      "usage": "/help [word]",
+      "summary": "this list, or search it",
+      "args": []
+    },
+    {
+      "name": "/model",
+      "usage": "/model [provider/id|list|test]",
+      "summary": "show, list or switch the model (no restart)",
+      "args": [
+        "list",
+        "test"
+      ]
+    },
+    {
+      "name": "/phase",
+      "usage": "/phase [0-7]",
+      "summary": "show or set the lifecycle phase",
+      "args": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7"
+      ]
+    },
+    {
+      "name": "/team",
+      "usage": "/team <task>",
+      "summary": "critique only, no edits",
+      "args": []
+    },
+    {
+      "name": "/gate",
+      "usage": "/gate",
+      "summary": "quality gate matrix of this session",
+      "args": []
+    },
+    {
+      "name": "/memory",
+      "usage": "/memory [cmd]",
+      "summary": "memory brief|search|list|stats",
+      "args": [
+        "brief",
+        "search",
+        "list",
+        "stats"
+      ]
+    },
+    {
+      "name": "/backend",
+      "usage": "/backend [name]",
+      "summary": "show or switch backend (claude|codex|kiro|api)",
+      "args": [
+        "claude",
+        "codex",
+        "kiro",
+        "gemini",
+        "api",
+        "auto"
+      ]
+    },
+    {
+      "name": "/cost",
+      "usage": "/cost",
+      "summary": "tokens and estimated cost",
+      "args": []
+    },
+    {
+      "name": "/diff",
+      "usage": "/diff",
+      "summary": "git diff of the project",
+      "args": []
+    },
+    {
+      "name": "/undo-last-edit",
+      "usage": "/undo-last-edit",
+      "summary": "revert the last approved edit",
+      "args": []
+    },
+    {
+      "name": "/agents",
+      "usage": "/agents [mode] [n]",
+      "summary": "single or parallel sub-agents (n = 2..4)",
+      "args": [
+        "single",
+        "parallel"
+      ]
+    },
+    {
+      "name": "/recall",
+      "usage": "/recall <words>",
+      "summary": "search earlier sessions",
+      "args": []
+    },
+    {
+      "name": "/learn",
+      "usage": "/learn [cmd]",
+      "summary": "candidate skills, skill patches, memory nudges",
+      "args": []
+    },
+    {
+      "name": "/skills",
+      "usage": "/skills [candidates]",
+      "summary": "list skills or the learned candidates",
+      "args": [
+        "candidates"
+      ]
+    },
+    {
+      "name": "/clear",
+      "usage": "/clear",
+      "summary": "forget the conversation (keeps memory)",
+      "args": []
+    },
+    {
+      "name": "/exit",
+      "usage": "/exit",
+      "summary": "end the session",
+      "args": []
+    }
+  ],
+  "backends": [
+    "claude",
+    "codex",
+    "kiro",
+    "gemini",
+    "api",
+    "opencode",
+    "copilot",
+    "aider",
+    "goose",
+    "amp",
+    "qwen",
+    "grok",
+    "custom",
+    "auto"
+  ],
+  "providers": [
+    "anthropic",
+    "openai",
+    "openrouter",
+    "custom",
+    "ollama",
+    "gemini"
+  ],
+  "models": [
+    "anthropic/claude-sonnet-4-5",
+    "anthropic/",
+    "openai/",
+    "openrouter/",
+    "custom/",
+    "ollama/",
+    "gemini/"
+  ]
+}
