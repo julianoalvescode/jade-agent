@@ -1,4 +1,4 @@
-﻿/* Jade Desktop: responsive layout (loaded last). The rules and breakpoints are documented in resp-core.js; responsive.js sets
+/* Jade Desktop: responsive layout (loaded last). The rules and breakpoints are documented in resp-core.js; responsive.js sets
    data-bp (xl >= 1600, lg 1280-1599, md 1024-1279, sm < 1024), data-side (full|rail), data-panel (closed|docked|drawer) and
    data-rail (none|strip|docked) on #app and this file turns them into columns. #app wins over the older class-based grid rules.
    Minimum window 880x600. The chat column keeps 520 px or more; message and composer lines stop at 760 px, centred. */
@@ -122,3 +122,9 @@ html[data-font="s"] .composer-row > :is(.btn, .icon-btn, .team-toggle) { height:
 .ed-st-toggle { min-width: 32px; height: 32px; }
 .ed-tab-x { width: 32px; height: 32px; min-width: 32px; }
 .ed-st { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* usage bar (main): 32px target, long text ellipsizes, secondary text drops at narrow widths */
+button.ubar-ib { width: 32px; height: 32px; }
+span.ubar-seg { min-width: 0; }
+span.ubar-txt { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1279px) { .ubar-txt.ubar-dim { display: none; } }

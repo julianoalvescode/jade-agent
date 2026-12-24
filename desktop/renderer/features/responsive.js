@@ -227,7 +227,7 @@
     const send = $('send'); const stop = $('stop');
     const fixed = (send ? send.getBoundingClientRect().width : 72) + (stop && !stop.hidden ? stop.getBoundingClientRect().width + 8 : 0) + 8;
     const cs = window.getComputedStyle(row);
-    const avail = row.clientWidth - num(cs.paddingLeft, 0) - num(cs.paddingRight, 0) - fixed - 128;
+    const avail = row.clientWidth - num(cs.paddingLeft, 0) - num(cs.paddingRight, 0) - fixed - 160;
     plusC.layout(items, avail, 8, 32);
   }
 
