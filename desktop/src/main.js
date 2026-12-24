@@ -1029,7 +1029,6 @@ async function tour() {
     await until("document.querySelectorAll('#panel .panel-diff span').length > 1", 15000);
     await shot('panel-diff');
     await require('./themes-tour').tourThemes({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
-    await require('./select-tour').tourSelects({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await js("document.getElementById('panel-tab-context').click()");
     await shot('panel-context');
     await js("document.getElementById('panel-tab-files').click()");
@@ -1113,6 +1112,8 @@ async function tour() {
     await require('./claude-tour').tourClaude({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m), root: TOUR_ROOT, readSettings, writeSettings, quick: quickApi, shotDir: SHOT_DIR });
     await require('./studio-tour').tourStudio({ studio: studioApi, panes: verifyPanes, root: TOUR_ROOT, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./devices-tour').tourDevices({ js, until, shot, record: (m) => console.error('[tour] failed', m) });
+    // after studio: the select tour switches pages and themes, and the studio clicks need the preview as the earlier tours leave it
+    await require('./select-tour').tourSelects({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');
