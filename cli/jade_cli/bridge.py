@@ -31,7 +31,7 @@ You are running inside `jade`, a terminal UI that streams your answer. Be Jade: 
 _MARK = re.compile(r"^\s*JADE-(PHASE|CRITIQUE|VERDICT):\s*(.*)$")
 
 
-def compact_system(root: Path, brief: str = "", limit: int = 9000) -> str:
+def compact_system(root: Path, brief: str = "", limit: int = 9000, extra: str = "") -> str:
     """Jade static prefix + lifecycle summary + bridge rules + memory brief. Short enough for any command line."""
     p = find_skill(root, "jade-workflow")
     prefix = ""
@@ -41,7 +41,7 @@ def compact_system(root: Path, brief: str = "", limit: int = 9000) -> str:
         prefix = (m.group(1) if m else body[:2500]).strip()
     mem = f"\n\n<active_memory>\n{redact(brief)[:3000]}\n</active_memory>" if brief.strip() else ""
     text = "# Jade\n" + prefix + "\n\n" + BRIDGE_RULES + mem
-    return text[:limit]
+    return text[:limit] + extra  # `extra`: the project knowledge block, which has its own size limit
 
 
 class Sink:

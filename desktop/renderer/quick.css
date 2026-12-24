@@ -1,0 +1,13 @@
+/* Jade Desktop: the quick-entry window. Same tokens as the app (styles.css). */
+body.quick { background: var(--win); overflow: hidden; }
+.q-box { height: 100vh; display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid var(--line); }
+#q-text { flex: 1; min-height: 64px; resize: none; padding: 8px 16px; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); font: 15px/1.6 var(--font-body); }
+#q-text::placeholder { color: var(--muted); }
+.q-files { display: flex; gap: 8px; flex-wrap: wrap; }
+.q-files:empty { display: none; }
+.q-row { display: flex; align-items: center; gap: 8px; }
+.q-target { display: inline-flex; gap: 4px; padding: 4px; background: var(--field); border-radius: var(--radius); }
+.q-chip { border: 0; background: transparent; color: var(--muted); padding: 4px 8px; border-radius: 4px; font-size: 13px; }
+.q-chip[aria-checked="true"] { background: var(--blue); color: #fff; }
+.q-msg { flex: 1; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-box .btn, .q-box .icon-btn { flex: none; }

@@ -26,6 +26,10 @@ INVOKE.push(...REMOTE);
 const STUDIO = ['studioDesign', 'fileOpen', 'fileBounds', 'fileClose', 'dictateStatus', 'dictateTranscribe', 'themesState', 'themesSelect', 'themesImport', 'themesExport', 'themesDelete', 'pluginsList', 'pluginsEnable'];
 INVOKE.push(...STUDIO);
 
+const CLAUDE = ['knowledgeGet', 'knowledgeAction', 'knowledgeAddFiles', 'artifactPut', 'artifactSave', 'branchFork', 'branchSwitch', 'sessionsOverview', 'sessionSummary', 'sessionMessage', 'sessionArchive',
+  'shortcutsGet', 'shortcutsSet', 'quickOpen', 'captureSources', 'capturePick', 'captureSave'];
+INVOKE.push(...CLAUDE);
+
 const api = {};
 for (const name of INVOKE) api[name] = (payload) => ipcRenderer.invoke('jade:' + name, payload);
 
@@ -45,5 +49,6 @@ api.onPreview = listen('jade:preview');
 api.onTerm = listen('jade:term');
 api.onAppAction = listen('jade:appaction');
 api.onDevices = listen('jade:devices');
+api.onQuick = listen('jade:quick'); // a prompt typed in the quick-entry window
 
 contextBridge.exposeInMainWorld('jade', Object.freeze(api));

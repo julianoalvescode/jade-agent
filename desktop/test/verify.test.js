@@ -138,7 +138,7 @@ test('the preview view is locked down in the main process', () => {
 
 test('the main window CSP is not loosened and the new renderer file builds nodes safely', () => {
   const html = read('renderer/index.html');
-  const csp = /Content-Security-Policy" content="([^"]+)"/.exec(html)[1].replace(' frame-src jade-editor://app;', ''); // the code editor frame is the one allowed addition (test/editor.test.js)
+  const csp = /Content-Security-Policy" content="([^"]+)"/.exec(html)[1].replace(' frame-src jade-editor://app jade-artifact://a;', ''); // the code editor frame and the sandboxed artifact frames are the allowed additions (test/editor.test.js, test/claude.test.js)
   assert.ok(csp.includes("default-src 'none'") && csp.includes("connect-src 'none'") && !/frame-src|child-src|http:/.test(csp));
   const js = read('renderer/features/verify.js');
   assert.ok(!/\.innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/.test(js));

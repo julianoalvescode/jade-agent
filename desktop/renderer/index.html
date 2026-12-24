@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; frame-src jade-editor://app; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; frame-src jade-editor://app jade-artifact://a; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Jade</title>
   <link rel="stylesheet" href="assets/fonts.css">
@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="features/workspaces.css">
 <link rel="stylesheet" href="features/runtime.css">
   <link rel="stylesheet" href="features/polish.css">
+<link rel="stylesheet" href="features/claude.css">
 </head>
 <body>
   <a class="skip" href="#composer-input">Skip to the message box</a>
@@ -68,6 +69,8 @@
         <button class="side-link" data-page="usage" type="button" title="Usage and accounts" aria-label="Usage and accounts"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Usage</span></button>
         <button class="side-link" data-page="studio" type="button" title="Studio" aria-label="Studio"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Studio</span></button>
           <button class="side-link" data-page="devices" type="button" title="Devices" aria-label="Devices"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Devices</span></button>
+          <button class="side-link" data-page="sessions" type="button" title="Sessions" aria-label="Sessions"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Sessions</span></button>
+          <button class="side-link" data-page="shortcuts" type="button" title="Shortcuts" aria-label="Shortcuts"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Shortcuts</span></button>
         <button class="side-link" id="open-settings" data-page="settings" type="button" title="Settings" aria-label="Settings"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Settings</span></button>
       </nav>
     </aside>
@@ -222,6 +225,18 @@
   <script src="features/studio-page.js"></script>
   <script src="devices-core.js"></script>
   <script src="features/devices.js"></script>
+  <script src="features/branches-core.js"></script>
+  <script src="features/branches.js"></script>
+  <script src="features/artifacts-core.js"></script>
+  <script src="features/artifacts.js"></script>
+  <script src="features/knowledge.js"></script>
+  <script src="features/sessions-core.js"></script>
+  <script src="features/sessions-page.js"></script>
+  <script src="features/shortcuts-core.js"></script>
+  <script src="features/shortcuts.js"></script>
+  <script src="features/capture-core.js"></script>
+  <script src="features/capture.js"></script>
+  <script src="features/quick.js"></script>
   <script src="features/sidenav.js"></script>
 </body>
 </html>

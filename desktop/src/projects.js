@@ -7,6 +7,7 @@ const path = require('node:path');
 const core = require('../renderer/features/projects-core');
 
 function register({ handle, call, readSettings, writeSettings, shell }) {
+  const owners = new Map(); // worktree folder -> the project folder it belongs to (project knowledge follows the project, src/knowledge.js)
   const known = new Set(); // folders the engine reported for a listed project: the only ones the page may ask to reveal
   const norm = core.norm;
   const load = () => core.sanitize(readSettings().projects);
@@ -30,7 +31,7 @@ function register({ handle, call, readSettings, writeSettings, shell }) {
     const roots = s.projects.map((x) => x.path).filter(isDir);
     if (!roots.length) return { trees: [] };
     const r = await call('projects_tree', { roots }, 90000);
-    (r.trees || []).forEach((t) => (t.worktrees || []).forEach((w) => known.add(norm(w.path))));
+    (r.trees || []).forEach((t) => (t.worktrees || []).forEach((w) => { known.add(norm(w.path)); owners.set(norm(w.path), t.root); }));
     s.projects.forEach((x) => known.add(norm(x.path)));
     return r;
   });
@@ -43,6 +44,7 @@ function register({ handle, call, readSettings, writeSettings, shell }) {
     if (err) throw new Error(err);
     return true;
   });
+  return { ownerOf: (folder) => owners.get(norm(folder)) || null, list: () => load().projects.map((x) => x.path) };
 }
 
 module.exports = { register };

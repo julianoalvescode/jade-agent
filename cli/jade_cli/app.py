@@ -27,6 +27,12 @@ from .providers import PROVIDERS, ProviderError, make_provider
 from .safety import redact
 from .ui import PHASES, Console
 
+
+def knowledge_block(rt) -> str:
+    """The project's instructions and knowledge files (sent by the desktop app), as one block for the system prompt."""
+    text = getattr(rt, "project_context", "") or ""
+    return f"\n\n<project_knowledge>\n{redact(text)}\n</project_knowledge>" if text else ""
+
 SLASH_HELP = [
     ("/help", "this list"), ("/model [provider/id|list|test]", "show, list or switch the model (no restart)"), ("/phase [0-7]", "show or set the lifecycle phase"),
     ("/team <task>", "critique only, no edits"), ("/gate", "quality gate matrix of this session"), ("/memory [cmd]", "memory brief|search|list|stats"),
@@ -301,11 +307,11 @@ class Runtime:
         self.brief = brief
         self.attach_runtime(bridge=bool(self.bridge))
         if self.bridge:
-            self.agent = BridgeSession(self.bridge, self.sess, compact_system(self.root, brief), self.budget, hud=None, yolo=self.yolo)
+            self.agent = BridgeSession(self.bridge, self.sess, compact_system(self.root, brief, extra=knowledge_block(self)), self.budget, hud=None, yolo=self.yolo)
             agentmod.apply_mode(self)
             return
         where = f"\n{self.sess.runtime.describe()}" if self.sess.runtime else ""
-        dyn = f"## Session\nProject: {self.root.name}\nBranch: {git_branch(self.root)}{where}\n\n<active_memory>\n{redact(brief)[:3500]}\n</active_memory>"
+        dyn = f"## Session\nProject: {self.root.name}\nBranch: {git_branch(self.root)}{where}\n\n<active_memory>\n{redact(brief)[:3500]}\n</active_memory>{knowledge_block(self)}"
         system = skills_mod.build_system(self.root, dyn)
         self.agent = Agent(self.provider, self.sess, system, self.budget, int(self.cfg.get("max_iterations", 25)), hud=self.show_hud)
         agentmod.apply_mode(self)

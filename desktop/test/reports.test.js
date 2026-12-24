@@ -136,7 +136,7 @@ test('the Reports files follow the app rules: no innerHTML, strict CSP, wired to
     assert.ok(!t.startsWith('\ufeff'), f + ' has a BOM');
     assert.ok(!t.includes('\ufffd'), f + ' has a replacement character');
   }
-  const csp = (h) => /Content-Security-Policy" content="([^"]+)"/.exec(h)[1].replace(' frame-src jade-editor://app;', ''); // the code editor frame is the one allowed addition (test/editor.test.js)
+  const csp = (h) => /Content-Security-Policy" content="([^"]+)"/.exec(h)[1].replace(' frame-src jade-editor://app jade-artifact://a;', ''); // the code editor frame and the sandboxed artifact frames are the allowed additions (test/editor.test.js, test/claude.test.js)
   assert.equal(csp(read('renderer/report.html')), csp(read('renderer/index.html')), 'the print page has the same CSP as the app');
   assert.ok(!/<script>|https?:\/\//.test(read('renderer/report.html').replace(/<meta[^>]+>/g, '')));
   const main = read('src/reports.js'); const preload = read('src/preload.js'); const html = read('renderer/index.html');

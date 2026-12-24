@@ -194,7 +194,8 @@
   }
   function addUser(text, files, plain) {
     closeAnswer();
-    append(JadeChat.userMessage(text, files || [], { plain }));
+    const node = append(JadeChat.userMessage(text, files || [], { plain }));
+    hooks.emit('user', { node, plain: !!plain }); // features/branches.js numbers the messages
     scrollDown(true);
   }
   function addAnswer(plain) {
@@ -217,6 +218,7 @@
     md.render(document, md.parse(parsed.text), a.body, { copy: copyText });
     wireLinks(a.body);
     if (!streaming && !a.noOptions) JadeChat.renderOptions(a.wrap || a.body.parentElement, parsed.options);
+    if (!streaming) hooks.emit('answer', { body: a.body, text: parsed.text }); // features/artifacts.js turns full pages and documents into cards
     a.body.classList.toggle('caret', !!streaming);
     scrollDown();
   }
@@ -556,9 +558,10 @@
       if (!backend) throw new Error('Choose an AI once in the app first, or pass --backend.');
       state.pendingNewChat = false;
       if (!(await startSession(backend))) throw new Error('The chat did not start. See the app for the reason.');
-      if (p.prompt) await sendText(p.prompt, [], false);
+      if (p.prompt) await sendText(p.prompt, Array.isArray(p.files) ? p.files : [], false);
       return { root: state.root, backend: state.backend, sent: !!p.prompt };
     },
+    sendText: (text, files) => sendText(text, files || [], false),
     appendComposer: (text) => { input.value = (input.value ? input.value + '\n\n' : '') + text; autosize(); input.focus(); },
   });
 
@@ -569,7 +572,7 @@
     chat, call, toast, append, scrollDown, copy: (text) => copyText(text),
     sendText: (text) => sendText(text, [], false),
     resend: () => { if (state.busy) toast('Jade is working. Use Steer to send a correction.'); else if (state.last) sendText(state.last.text, state.last.files, state.last.team); },
-    editLast: (text) => { input.value = text; autosize(); input.focus(); },
+    editLast: (text, node) => { if (hooks.branches && node && hooks.branches.edit(node, text)) return; input.value = text; autosize(); input.focus(); },
     queueChanged: () => renderTop(),
   });
   window.jadeApp = window.jadeApp || {};

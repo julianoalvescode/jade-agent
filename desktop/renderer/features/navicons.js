@@ -26,6 +26,8 @@
     bots: { name: 'Bots', shapes: [rect(3, 5, 10, 8, 2), path('M8 5V2.5M6 8.5h.01M10 8.5h.01M6 11h4')] },
     studio: { name: 'Studio', shapes: [path('M2.5 4.5h11M2.5 8h11M2.5 11.5h11'), ['circle', { cx: 10, cy: 4.5, r: 1.5 }], ['circle', { cx: 5.5, cy: 8, r: 1.5 }], ['circle', { cx: 9, cy: 11.5, r: 1.5 }]] },
     devices: { name: 'Devices', shapes: [rect(4.5, 1.5, 7, 13, 1.5), path('M7 12.5h2')] },
+    sessions: { name: 'Sessions', shapes: [path('M2.5 4h1.5M6.5 4h7M2.5 8h1.5M6.5 8h7M2.5 12h1.5M6.5 12h7')] },
+    shortcuts: { name: 'Shortcuts', shapes: [rect(1.5, 3.5, 13, 9, 1.5), path('M4.5 6.75h.01M7 6.75h.01M9.5 6.75h.01M12 6.75h.01M5 9.75h6')] },
     settings: { name: 'Settings', shapes: [['circle', { cx: 8, cy: 8, r: 4.5 }], ['circle', { cx: 8, cy: 8, r: 1.5 }],
       path('M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3')] },
   };
