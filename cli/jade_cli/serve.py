@@ -16,6 +16,7 @@ Requests (one JSON object per line, `id` is echoed in the `reply`):
   runtime_test {runtime}   export_sessions {format, from, to, ids, path}   (serve_runtime.py)   start_session also takes runtime: {kind, image, host, path}
   editor_search {query, regex, case, word, include, limit}   editor_head {file}   (serve_editor.py)
   agents_info   usage {days?, weeks?}   account_save/account_remove/account_default   set_account {account}   custom_cli_save/clear/test   (serve_agents.py)
+  pacing {lang?, quiet?}   pacing_save {settings}   pacing_plan {key, plan?, budget_tokens?, used_percent?}   (serve_pacing.py)
   mcp_catalog   mcp_test {server}   (serve_mcp.py)   start_session also takes mcp_servers: [{id, transport, command, args, url, env, headers, enabled, write}]
 Events: reply, uplinks, session, phase, text_delta, tool_call, diff, approval_request, usage, critique, verdict,
         status, error, doctor, history, done, agents_plan, agent_start, agent_text, agent_tool, agent_done, agents_done
@@ -61,6 +62,7 @@ from .serve_remote import RemoteMixin
 from .serve_bots import BotsMixin
 from .serve_workspaces import WorkspacesMixin
 from .serve_agents import AgentsMixin
+from .serve_pacing import PacingMixin
 from .serve_claude import ClaudeMixin, clean_context
 from .ui import PHASES
 
@@ -132,7 +134,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin, RuntimeMixin, EditorMixin, WorkspacesMixin, AgentsMixin, RemoteMixin, BotsMixin, ClaudeMixin):
+class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin, RuntimeMixin, EditorMixin, WorkspacesMixin, AgentsMixin, PacingMixin, RemoteMixin, BotsMixin, ClaudeMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider
@@ -393,6 +395,7 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
             rt.first_task = text
         rt.sess.readonly = team
         self.steer_text = ""
+        self.apply_economy(rt)  # serve_pacing.py: only when Economy mode is on and this login is over pace
         self.record_checkpoint(rt, text)
         self.branch_mark(rt)  # serve_claude.py: where this message starts (so it can be edited into a branch) and the session inbox
         prefix = getattr(self, 'pending_inbox', '') + prefix

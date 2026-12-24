@@ -320,6 +320,7 @@ function registerIpc() {
   quickApi = require('./quickentry').register({ handle, getWin: () => win, send, readSettings, writeSettings, app, BrowserWindow, globalShortcut, desktopCapturer, screen, ipcMain, pickedFiles, tour: !!SHOT_DIR }); // quick entry, screen capture, shortcuts
   require('./recall').register({ handle, call }); // cross-session recall: search, summarize, rebuild, setting
   devicesApi = require('./devices').register({ handle, getWin: () => win, send, readSettings, writeSettings, userData: () => app.getPath('userData'), dialog, pickedFiles, desktopCapturer, screen, globalShortcut, BrowserWindow }); // emulators, simulators, computer use
+  require('./pacing').register({ handle, call, getGateway: () => gatewayApi }); // pacing: weekly limit budget, alerts, Economy mode
   anyAgents = require('./anyagents').register({ handle, call, getWin: () => win, send, version: app.getVersion(), extraHandlers: devicesApi.handlers }); // usage, accounts, Custom CLI, `jade app` channel
   handle('jade:schedulesList', async () => scheduler.list());
   handle('jade:scheduleSave', async (p) => {
@@ -1104,6 +1105,7 @@ async function tour() {
     await js("document.getElementById('yolo-modal').close('cancel')");
     await require('./anyagents-tour').tourAnyAgents({ js, until, shot });
     await require('./usagebar-tour').tourUsageBar({ js, until, shot });
+    await require('./pacing-tour').tourPacing({ js, until, shot });
     await require('./polish-tour').tourShots({ js, shot, sleep, win });
   } catch (e) {
     console.error('[tour] failed', e);

@@ -239,7 +239,7 @@
     row.appendChild(f); i.focus(); i.select();
   }
 
-  function paint() { if (!ui.bar) return; paintBar(); paintPop(); if (S.dlg) paintDialog(); position(); }
+  function paint() { if (!ui.bar) return; paintBar(); paintPop(); if (typeof hub.onUsageBarPaint === 'function') hub.onUsageBarPaint(ui); if (S.dlg) paintDialog(); position(); } // hook: pacing.js adds its dot and section
   function position() {
     if (!ui.pop) return;
     const h = ui.bar.getBoundingClientRect().height || 28;
@@ -272,6 +272,7 @@
     close() { S.pop = false; S.sub = ''; if (ui.dlg && ui.dlg.open) ui.dlg.close(); paint(); },
     dialog(name) { S.pop = false; S.sub = ''; openDialog(name); },
     setLang(l) { S.lang = core.normLang(l); paint(); },
+    paint,
     state: S,
   };
 }());
