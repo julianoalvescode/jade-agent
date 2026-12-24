@@ -1,6 +1,7 @@
 """Skill discovery and system prompt assembly."""
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -21,7 +22,8 @@ CLI_RULES = """\
 
 def skill_dirs(root: Path) -> list[Path]:
     home = Path.home()
-    dirs = [root / ".claude" / "skills", root / ".agents" / "skills", home / ".claude" / "skills", home / ".agents" / "skills", root / "skills", REPO_ROOT / "skills"]
+    jade_user = Path(os.environ.get("JADE_USER_DIR") or home / ".jade") / "skills"  # approved learned skills and patch overrides (features/learn)
+    dirs = [root / ".jade" / "skills", jade_user, root / ".claude" / "skills", root / ".agents" / "skills", home / ".claude" / "skills", home / ".agents" / "skills", root / "skills", REPO_ROOT / "skills"]
     seen, out = set(), []
     for d in dirs:
         r = d.resolve()

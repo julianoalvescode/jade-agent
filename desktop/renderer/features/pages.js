@@ -185,6 +185,7 @@
   const mem = { query: '', kind: '', all: false };
   function renderMemory() {
     const b = frame('Memory', 'Project memory', 'What Jade remembers about this project: decisions, lessons and handoffs. Jade writes entries at the end of each session; this page only reads them.');
+    if (J.learn) J.learn.memoryYou(b); // Memory > You: the user profile (features/learn.js)
     const bar = el('div', 'page-toolbar');
     const sLabel = el('label', 'sr-only', 'Search memory');
     sLabel.htmlFor = 'mem-search';
@@ -321,6 +322,7 @@
     };
     search.addEventListener('input', draw);
     draw();
+    if (J.learn) J.learn.skillsTabs(b); // Installed | Learned tabs (features/learn.js)
   }
   async function openSkill(name, b) {
     const mine = ++seq;
@@ -468,6 +470,7 @@
     p.appendChild(row('Parallel agents at most', 'The most sub-agents that run at once in parallel mode.',
       seg('Maximum parallel agents', [['2', '2'], ['3', '3'], ['4', '4']], String(prefs.agentsMax), (v) => savePrefs({ agentsMax: Number(v) }))));
     p.appendChild(row('Language', 'The interface is in English.', el('p', 'set-static', 'English')));
+    if (J.learn) J.learn.settingsRows().forEach((r) => p.appendChild(r)); // learning loop settings (features/learn.js)
   }
 
   function tabAppearance(p) {

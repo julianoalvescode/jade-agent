@@ -49,6 +49,7 @@ from .serve_auto import AutoMixin
 from .serve_mcp import McpMixin, start_hub
 from .serve_services import ServicesMixin
 from .serve_recall import RecallMixin
+from .serve_learn import LearnMixin
 from .ui import PHASES
 
 ACCESS = ("read", "edit", "yolo")
@@ -119,7 +120,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin):
+class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider
@@ -356,10 +357,12 @@ class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMix
                 getattr(rt.agent, "notes", []).clear()
                 self.steer_text = ""
                 rt.agent.steering = False
+                self.learn_end(rt, text, final['status'], final['text'])  # candidate skills, skill patches, memory nudges (serve_learn.py)
                 rt.show_hud()
                 self.running = False  # cleared before `done`, so the app can start the next request at once
                 self.emit(final)
 
+        self.learn_begin(rt)
         self.running = True
         self.worker = threading.Thread(target=work, daemon=True)
         self.worker.start()

@@ -6,6 +6,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { Engine, findPython } = require('./lib/engine');
 const v = require('./lib/validate');
+const vl = require('./lib/learn');
 const { allowExternal, isOwnPage } = require('./lib/urlallow');
 const { redact, scrub } = require('./lib/redact');
 const verify = require('./verify');
@@ -331,6 +332,20 @@ function registerIpc() {
   handle('jade:memorySearch', async (p) => call('memory_search', v.memorySearch(p), 60000));
   handle('jade:skillsList', async (p) => call('skills_list', v.rootOnly(p), 30000));
   handle('jade:skillRead', async (p) => call('skill_read', v.skillRead(p), 30000));
+  // Learning loop (cli/jade_cli/serve_learn.py): candidate skills, skill patches, memory suggestions, the user profile. Nothing goes live without an approve.
+  const learnRoot = (p) => ({ ...(readSettings().lastRoot ? { root: readSettings().lastRoot } : {}), ...p });
+  handle('jade:learnCandidates', async (p) => call('learn_candidates', learnRoot(vl.rootOnly(p)), 30000));
+  handle('jade:learnEdit', async (p) => call('learn_edit', learnRoot(vl.candidateEdit(p)), 30000));
+  handle('jade:learnApprove', async (p) => call('learn_approve', learnRoot(vl.candidate(p)), 30000));
+  handle('jade:learnReject', async (p) => call('learn_reject', learnRoot(vl.candidate(p)), 30000));
+  handle('jade:skillPatchList', async (p) => call('skill_patch_list', learnRoot(vl.rootOnly(p)), 30000));
+  handle('jade:skillPatchApprove', async (p) => call('skill_patch_approve', learnRoot(vl.patchId(p)), 30000));
+  handle('jade:skillPatchReject', async (p) => call('skill_patch_reject', learnRoot(vl.patchId(p)), 30000));
+  handle('jade:memorySuggest', async () => call('memory_suggest', {}, 30000));
+  handle('jade:memorySave', async (p) => call('memory_save', learnRoot(vl.memorySave(p)), 60000));
+  handle('jade:profileGet', async () => call('profile_get', {}, 20000));
+  handle('jade:profileSet', async (p) => call('profile_set', vl.profile(p), 20000));
+  handle('jade:learnSettings', async (p) => call('learn_settings', vl.settings(p), 20000));
   // Connections: GitHub through the user's own `gh` login, Azure DevOps with a token the engine reads from an environment variable.
   // Only the NAME of that variable (plus org and project) is stored in settings; this process never reads the token.
   const connectRoot = (p) => ({ ...(readSettings().lastRoot ? { root: readSettings().lastRoot } : {}), ...v.rootOnly(p) });
@@ -974,6 +989,7 @@ async function tour() {
     await require('./reports-tour').tourReports({ reports: reportsApi, js, until, shot, shotDir: SHOT_DIR });
     await tourAuto(js, until, shot, sleep);
   await tourMcp(js, until, shot, sleep);
+    await require('./learn-tour').tourLearn({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');

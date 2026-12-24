@@ -18,6 +18,7 @@ from . import skills as skills_mod
 from . import tools as toolmod
 from .agent import Agent, Budget
 from .bridge import BridgeSession, compact_system
+from . import learn as learn_mod
 from .memory_bridge import Memory
 from .providers import ProviderError, make_provider
 from .safety import redact
@@ -27,7 +28,8 @@ SLASH_HELP = [
     ("/help", "this list"), ("/model [id]", "show or change the model"), ("/phase [0-7]", "show or set the lifecycle phase"),
     ("/team <task>", "critique only, no edits"), ("/gate", "quality gate matrix of this session"), ("/memory [cmd]", "memory brief|search|list|stats"),
     ("/backend [name]", "show or switch backend (claude|codex|kiro|api)"), ("/cost", "tokens and estimated cost"), ("/diff", "git diff of the project"), ("/undo-last-edit", "revert the last approved edit"),
-    ("/agents [mode] [n]", "single or parallel sub-agents (n = 2..4)"), ("/recall <words>", "search earlier sessions"), ("/clear", "forget the conversation (keeps memory)"), ("/exit", "end the session"),
+    ("/agents [mode] [n]", "single or parallel sub-agents (n = 2..4)"), ("/recall <words>", "search earlier sessions"), ("/learn [cmd]", "candidate skills, skill patches, memory nudges"), ("/skills [candidates]", "list skills or the learned candidates"),
+    ("/clear", "forget the conversation (keeps memory)"), ("/exit", "end the session"),
 ]
 
 
@@ -62,7 +64,8 @@ def build_parser() -> argparse.ArgumentParser:
     sv = sub.add_parser("serve", parents=[com], help="machine mode for Jade Desktop: JSON lines on stdin/stdout")
     sv.add_argument("--jsonl", action="store_true", required=True, help="speak JSON lines (the only supported protocol)")
     sub.add_parser("doctor", parents=[com], help="check the environment")
-    sub.add_parser("skills", parents=[com], help="list installed skills and triggers")
+    sk = sub.add_parser("skills", parents=[com], help="list installed skills and triggers (candidates: the learned ones)")
+    sk.add_argument("what", nargs="?", choices=["candidates"])
     m = sub.add_parser("memory", parents=[com], help="jade-memory: brief|search|list|stats")
     m.add_argument("sub", choices=["brief", "search", "list", "stats"])
     m.add_argument("rest", nargs="*")
@@ -257,6 +260,7 @@ class Runtime:
         return out
 
     def build_agent(self, brief: str) -> None:
+        brief = learn_mod.with_profile(brief)  # the compact user profile (Memory > You), see learn.py
         self.brief = brief
         if self.bridge:
             self.agent = BridgeSession(self.bridge, self.sess, compact_system(self.root, brief), self.budget, hud=None, yolo=self.yolo)
@@ -397,6 +401,18 @@ def slash(rt: Runtime, line: str) -> bool:
         rows, ready = flows.gate_matrix(data)
         con.verdict_table(rows)
         con.status("ok" if ready == "READY" else "warn", "gate: " + ready)
+    elif cmd == "/learn":
+        from .learn_cmd import run as learn_run
+
+        learn_run(rt, rest.split(), con)
+    elif cmd == "/skills":
+        if rest.split()[:1] == ["candidates"]:
+            from .learn_cmd import run as learn_run
+
+            learn_run(rt, [], con)
+        else:
+            for s in skills_mod.list_skills(rt.root):
+                con.write(con.c("cyan", f"{s['name']:<26}", bold=True) + skills_mod.trigger(s["description"])[:con.width - 28])
     elif cmd == "/memory":
         sub, *r = (rest or "brief").split()
         con.write(rt.memory.command(sub, *r) if rt.memory.available else "memory not available")
@@ -454,8 +470,16 @@ def cmd_interactive(args, console, input_fn, provider) -> int:
                     break
                 continue
             first_task = first_task or line
+            from .learn_cmd import after_turn, make_learner
+
+            learner = make_learner(rt)
+            learner.begin()
             res = run_agents_turn(rt, line)
             rt.last_status = res.status
+            try:
+                after_turn(rt, learner, line, res.status, res.text)
+            except Exception:  # learning must never break a turn
+                pass
             rt.show_hud()
     except KeyboardInterrupt:
         console.write("")
@@ -501,6 +525,11 @@ def cmd_doctor(args, console) -> int:
 
 def cmd_skills(args, console) -> int:
     root = find_root(getattr(args, "root", None))
+    if getattr(args, "what", None) == "candidates":
+        from .learn_cmd import run as learn_run
+
+        learn_run(root, [], console)
+        return 0
     for s in skills_mod.list_skills(root):
         console.write(console.c("cyan", f"{s['name']:<26}", bold=True) + skills_mod.trigger(s["description"])[:console.width - 28])
     return 0

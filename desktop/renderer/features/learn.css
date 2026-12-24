@@ -1,0 +1,54 @@
+/* Jade Desktop: the learning loop (Skills > Learned, Memory > You, the "Save to memory?" card). Tokens from styles.css. 8-point grid, compact. */
+
+.learn-tabs { margin-bottom: 8px; }
+.learn-pane { display: flex; flex-direction: column; gap: 8px; }
+.learn-body { display: flex; flex-direction: column; gap: 8px; }
+.learn-h { margin: 16px 0 0; font: 300 32px/1.1 var(--font-display); color: var(--text); }
+.learn-body > p { margin: 0; }
+.learn-msg { margin: 0; min-height: 0; color: var(--muted); }
+.learn-msg:empty { display: none; }
+.learn-msg.learn-bad { color: #fff; padding: 4px 8px; border-left: 2px solid #fff; }
+.learn-empty { padding: 16px; border: 1px dashed var(--line); border-radius: var(--radius); }
+.learn-empty p { margin: 0; }
+.learn-empty-title { font-weight: 600; color: var(--text); }
+
+/* Candidate and patch cards */
+.learn-cand { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); }
+.learn-top { display: flex; align-items: center; gap: 8px; }
+.learn-name { flex: 1; min-width: 0; margin: 0; font: 600 14px var(--font-mono); overflow-wrap: anywhere; }
+.learn-desc { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.learn-cand .mem-meta { margin: 0; }
+.learn-cand .link-btn { margin: 0; }
+.learn-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.learn-actions .btn { min-height: 32px; padding: 0 16px; }
+.learn-pre, .learn-diff { margin: 0; max-height: 320px; overflow: auto; padding: 8px 16px; background: var(--field); border: 1px solid var(--line); border-radius: 4px; font: 12px/1.6 var(--font-mono); color: var(--text); white-space: pre; }
+.learn-pre:focus-visible, .learn-diff:focus-visible { outline: 2px solid var(--link); outline-offset: 0; }
+.d-line { display: inline; }
+.d-add { color: #fff; background: rgba(31, 31, 255, 0.45); }
+.d-del { color: var(--muted); background: rgba(255, 255, 255, 0.08); text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.4); }
+.d-hunk { color: var(--link); }
+.d-file { color: var(--muted); }
+.learn-editor { display: flex; flex-direction: column; gap: 8px; }
+.learn-text { width: 100%; padding: 8px 16px; min-height: 240px; font: 12px/1.6 var(--font-mono); resize: vertical; }
+
+/* Memory > You */
+.learn-you { display: flex; flex-direction: column; gap: 8px; padding: 16px; margin-bottom: 8px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); }
+.learn-you .learn-h { margin: 0; }
+.learn-you > p { margin: 0; }
+.learn-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
+.learn-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.learn-field .field { width: 100%; }
+.learn-notes { padding: 8px 16px; min-height: 64px; resize: vertical; font-family: var(--font-body); }
+.learn-form > .learn-prev, .learn-form > .learn-actions, .learn-form > .learn-msg, .learn-field:nth-child(4) { grid-column: 1 / -1; }
+.learn-prev { margin: 0; }
+
+/* The "Save to memory?" card in the chat */
+.learn-card { display: flex; flex-direction: column; gap: 8px; max-width: 560px; margin: 8px 0; padding: 8px 16px 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); }
+.learn-card:focus-within { border-color: var(--link); }
+.learn-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.learn-card p { margin: 0; }
+.learn-card-title { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.learn-card-body { overflow-wrap: anywhere; }
+.learn-card.done { opacity: 0.7; }
+.learn-card .field { width: 100%; min-height: 32px; padding: 4px 16px; }
+.learn-card textarea.field { padding: 8px 16px; font-family: var(--font-body); resize: vertical; }
