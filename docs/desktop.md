@@ -35,7 +35,7 @@ Jade drives the official CLIs you are logged in to. It never reads their tokens 
 - **Lifecycle:** the stepper shows `0 CONTEXT 360` to `7 CLOSE`. Tool calls, the team critique and the team verdict (PASS, FAIL, BLOCKED, NOT RUN, N/A) appear as cards.
 - **History:** past sessions (redacted) are in the sidebar; opening one shows it read-only.
 
-### Everything in the app (2.6.0)
+### Everything in the app (2.6.1)
 
 | Area | What you get | Where |
 | --- | --- | --- |
@@ -134,7 +134,7 @@ The workflow `.github/workflows/desktop-build.yml` builds Windows, macOS and Lin
 
 1. Bump `VERSION`, `desktop/package.json`, `skills-lock.json`, README and the site footer, and merge to `main`.
 2. The push to `main` starts the release by itself: a `plan` job reads the version in `desktop/package.json`, and if the tag `desktop-v<version>` does not exist yet it builds all three systems and the `release` job creates the tag at that commit and publishes. If the tag exists, nothing is built. Two more ways to start it:
-   - push a tag that matches the app version: `git tag desktop-v2.6.0` then `git push origin desktop-v2.6.0`;
+   - push a tag that matches the app version: `git tag desktop-v2.6.1` then `git push origin desktop-v2.6.1`;
    - or open Actions > **Build Jade Desktop** > **Run workflow** on `main`, tick **release** (and **prerelease** if you want). Use this to refill a release whose build failed.
 3. The tag must equal `desktop-v<desktop/package.json version>`, so a wrong tag fails before anything is published. Running it again for the same tag replaces the files.
 4. Only the `release` job has `contents: write`. Pull requests that touch `desktop/` or `cli/` still run the three builds and keep the files as run artifacts for 14 days.

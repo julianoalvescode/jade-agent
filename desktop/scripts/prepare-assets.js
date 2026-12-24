@@ -68,11 +68,18 @@ fs.writeFileSync(path.join(ASSETS, 'avatar-data.js'),
   + `window.JADE_AVATAR = 'data:image/svg+xml;base64,${avatarSvg.toString('base64')}';\n`
   + `window.JADE_BANNER = 'data:image/svg+xml;base64,${bannerSvg.toString('base64')}';\n`);
 
-if (!fs.existsSync(path.join(BUILD, 'icon.ico')) || !fs.existsSync(path.join(BUILD, 'icon.png'))) {
+// Redraw the icons when they are missing or older than the avatar art (an old build/ folder kept the old face).
+const iconPng = path.join(BUILD, 'icon.png'), iconIco = path.join(BUILD, 'icon.ico');
+const artTime = fs.statSync(path.join(ROOT, '..', 'site', 'jade-avatar.svg')).mtimeMs;
+const stale = (f) => !fs.existsSync(f) || fs.statSync(f).mtimeMs < artTime;
+if (stale(iconPng) || stale(iconIco)) {
   const electron = require('electron'); // path to the binary when required from Node
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE; // set by some parent tools; Electron would then start as plain Node
   const r = spawnSync(electron, [path.join(__dirname, 'make-icons.js'), ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], { stdio: 'inherit', env });
   if (r.status !== 0) { console.error('icon generation failed'); process.exit(1); }
 }
+// The window/taskbar icon must ship inside the app: build/ is not packaged, so copy it next to the renderer assets.
+fs.copyFileSync(iconPng, path.join(ASSETS, 'icon.png'));
+fs.copyFileSync(iconIco, path.join(ASSETS, 'icon.ico'));
 console.log('assets ready');
