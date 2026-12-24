@@ -110,7 +110,7 @@
           } else {
             const l = el('label', 'ws-label', f.label); l.htmlFor = id; row.appendChild(l);
             let c;
-            if (f.type === 'select') { c = el('select', 'ws-input'); (f.options || []).forEach((o) => { const op = el('option', '', o); op.value = o; c.appendChild(op); }); }
+            if (f.type === 'select') { c = el('select', 'ws-input'); (f.options || []).forEach((o) => { const op = el('option', '', o); op.value = o; if (f.sub && f.sub(o)) op.dataset.sub = f.sub(o); c.appendChild(op); }); }
             else if (f.type === 'textarea') { c = el('textarea', 'ws-input'); c.rows = 4; }
             else { c = el('input', 'ws-input'); c.type = 'text'; c.autocomplete = 'off'; }
             c.id = id; if (f.value !== undefined) c.value = f.value; if (f.max) c.maxLength = f.max; if (f.placeholder) c.placeholder = f.placeholder;
@@ -164,7 +164,7 @@
       if (b.multi) notes.push({ text: 'This folder holds several repositories (' + b.repos.join(', ') + '). Each gets a worktree on the same new branch, and the chat works across all of them.' });
       const r = await ask({ title: 'New workspace', lead: 'Project: ' + st.root, notes, ok: 'Create and open', fields: [
         { id: 'name', label: 'Name of the task', placeholder: 'fix-login-redirect', max: 60 },
-        { id: 'base', label: 'Base branch', type: 'select', options: b.branches.length ? b.branches : [b.current || 'main'], value: b.current || b.branches[0] },
+        { id: 'base', label: 'Base branch', type: 'select', options: b.branches.length ? b.branches : [b.current || 'main'], value: b.current || b.branches[0], sub: (n) => (n === b.current ? 'current' : /^origin\//.test(n) ? 'remote' : 'local') },
       ] });
       if (!r) return;
       if (!r.name.trim()) { toast('Give the workspace a name.'); return; }
