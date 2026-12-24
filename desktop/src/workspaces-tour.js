@@ -19,7 +19,7 @@ function sampleProjects() {
   add({ type: 'setProject', id: ids[1], color: core.COLORS[1] }); add({ type: 'setProject', id: ids[2], color: core.COLORS[3] });
   return s;
 }
-const wt = (o) => ({ path: '', name: '', branch: '', main: false, workspaceId: '', base: 'main', changed: 0, ahead: 0, behind: 0, last: Date.now() / 1000 - 600, mergedAt: 0, locked: false, missing: false, repos: [], ...o });
+const wt = (o) => ({ path: '', name: '', branch: '', title: '', hidden: false, main: false, workspaceId: '', base: 'main', changed: 0, ahead: 0, behind: 0, last: Date.now() / 1000 - 600, mergedAt: 0, locked: false, missing: false, repos: [], ...o });
 function sampleTrees() {
   const now = Date.now() / 1000;
   return {
@@ -43,6 +43,44 @@ const sampleHistory = () => [
   { id: 'h3', title: 'Shipping line in the summary', root: 'C:\\wt\\shipping-line' }, { id: 'h4', title: 'Map the SSO flow', root: 'C:\\wt\\platform-sso' },
   { id: 'h5', title: 'Review the billing rules', root: 'C:\\work\\riachuelo\\checkout-web' },
 ];
+
+/** Sample data for the Orca-style rail shot: one group, five projects, hidden worktrees (one project with many), an active worktree
+ *  with chats and a model chip, an old worktree (dimmed) and a project with its own logo. Fixed data, no engine request. */
+function orcaSample() {
+  const now = Date.now() / 1000;
+  const h = 3600; const d = 86400;
+  let s = core.initial();
+  const add = (a) => { s = core.reduce(s, a); return s; };
+  add({ type: 'addGroup', name: 'mika' });
+  const g = s.groups[0].id;
+  [['C:\\w\\upp-checkout', 'upp-checkout'], ['C:\\w\\mika-api', 'mika-api'], ['C:\\w\\design-system', 'design-system'], ['C:\\w\\docs', 'docs'], ['C:\\w\\infra', 'infra']]
+    .forEach(([p, n], i) => { add({ type: 'addProject', path: p, name: n, group: g }); add({ type: 'setProject', id: s.projects[i].id, color: core.COLORS[[0, 1, 2, 4, 5][i]] }); });
+  add({ type: 'hidden', id: s.projects[1].id, open: false });
+  add({ type: 'collapse', id: s.projects[4].id, collapsed: true });
+  const found = (root, n) => Array.from({ length: n }, (_, i) => wt({ path: `${root}-found${i}`, name: `found${i}`, branch: `old/found-${i}`, title: `chore: leftover ${i}`, hidden: true, last: now - (40 + i) * d }));
+  const logo = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="4" fill="#7fd1ae"/><path d="M8 3 13 8 8 13 3 8z" fill="#0b0b1d"/></svg>';
+  const trees = {
+    'C:\\w\\upp-checkout': { worktrees: [
+      wt({ path: 'C:\\w\\upp-checkout', name: 'upp-checkout', branch: 'main', title: 'Merge pull request #212', main: true, base: '', last: now - 3 * d }),
+      wt({ path: 'C:\\wt\\upp-2303', name: 'upp 2303', branch: 'feat/UPPP-2303', title: 'feat(UPPP-2303): show installation currency symbol in the cart', workspaceId: 'o1', changed: 3, ahead: 2, last: now - 19 * h }),
+      wt({ path: 'C:\\wt\\upp-2290', name: 'upp 2290', branch: 'fix/UPPP-2290', title: 'fix(UPPP-2290): round the coupon discount', workspaceId: 'o2', ahead: 1, mergedAt: now - 30 * d, last: now - 38 * d }),
+      ...found('C:\\wt\\upp', 2)] },
+    'C:\\w\\mika-api': { worktrees: [
+      wt({ path: 'C:\\w\\mika-api', name: 'mika-api', branch: 'main', title: 'chore: bump deps', main: true, base: '', last: now - 5 * h }),
+      wt({ path: 'C:\\wt\\api-null', name: 'api null', branch: 'fix/null-cart', title: 'fix: null cart on guest checkout', workspaceId: 'o3', last: now - 56 * d }),
+      ...found('C:\\wt\\api', 5)] },
+    'C:\\w\\design-system': { icon: 'data:image/svg+xml;base64,' + Buffer.from(logo).toString('base64'), worktrees: [wt({ path: 'C:\\w\\design-system', name: 'design-system', branch: 'main', title: 'feat: add Tooltip', main: true, base: '', last: now - 2 * h })] },
+    'C:\\w\\docs': { worktrees: [wt({ path: 'C:\\w\\docs', name: 'docs', branch: 'main', title: 'docs: install guide', main: true, base: '', last: now - 9 * d })] },
+    'C:\\w\\infra': { worktrees: [wt({ path: 'C:\\w\\infra', name: 'infra', branch: 'main', title: 'terraform: tag buckets', main: true, base: '', last: now - 12 * d })] },
+  };
+  const iso = (sec) => new Date((now - sec) * 1000).toISOString();
+  const history = [
+    { id: 'o-h1', title: 'Show the installment symbol', root: 'C:\\wt\\upp-2303', live: true, backend: 'claude', model: 'claude-opus-5-5', time: iso(40 * 60) },
+    { id: 'o-h2', title: 'Review the cart total rules', root: 'C:\\wt\\upp-2303', backend: 'codex', model: 'gpt-5-codex', time: iso(19 * h) },
+    { id: 'o-h3', title: 'Map the billing flow', root: 'C:\\w\\upp-checkout', backend: 'kiro', model: 'auto', time: iso(3 * d) },
+  ];
+  return { state: s, trees, history, live: { path: 'C:\\wt\\upp-2303', busy: false, waiting: false }, lang: 'pt-BR' };
+}
 
 async function tourWorkspaces({ call, root, js, until, shot, sleep }) {
   const fail = (m) => console.error('[tour] failed workspaces:', m);
@@ -86,7 +124,14 @@ async function tourWorkspaces({ call, root, js, until, shot, sleep }) {
     await sleep(500);
     await shot('work-projects-rail');
     await js('window.jadeApp.projects.demo(null)');
+
+    // 5. the Orca-style rail: group, badges and logo, hidden worktrees with the hint, an active card with a chat and a model chip
+    await js(`window.jadeApp.projects.demo(${JSON.stringify(orcaSample())})`);
+    if (!(await until("document.querySelectorAll('#projects-rail .pr-row').length >= 12 && document.querySelector('#projects-rail .pr-hint-row') && document.querySelector('#projects-rail .pr-chipm')", 5000))) fail('the Orca-style rail did not draw');
+    await sleep(500);
+    await shot('rail-orca');
+    await js('window.jadeApp.projects.demo(null)');
   } catch (e) { fail(e && e.message); }
 }
 
-module.exports = { tourWorkspaces, sampleProjects, sampleTrees, sampleHistory };
+module.exports = { tourWorkspaces, orcaSample, sampleProjects, sampleTrees, sampleHistory };

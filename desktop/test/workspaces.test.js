@@ -388,6 +388,95 @@ test('projects rail: worktree status rules and small helpers', () => {
   assert.ok(rail.railWidth({ density: 'compact' }) < rail.railWidth({ density: 'comfortable' }));
 });
 
+test('projects rail: relative time reads "19h / 38d" in English and "19 h / 38 dias" in Portuguese', () => {
+  const now = 1_000_000;
+  const at = (s) => now - s;
+  assert.equal(P.relTime(0, now, 'en'), '');
+  assert.equal(P.relTime(at(10), now, 'en'), 'now');
+  assert.equal(P.relTime(at(10), now, 'pt-BR'), 'agora');
+  assert.equal(P.relTime(at(5 * 60), now, 'en-US'), '5m');
+  assert.equal(P.relTime(at(5 * 60), now, 'pt-BR'), '5 min');
+  assert.equal(P.relTime(at(19 * 3600), now, 'en'), '19h');
+  assert.equal(P.relTime(at(19 * 3600), now, 'pt'), '19 h');
+  assert.equal(P.relTime(at(38 * 86400), now, 'en'), '38d');
+  assert.equal(P.relTime(at(38 * 86400), now, 'pt-BR'), '38 dias');
+  assert.equal(P.relTime(at(56 * 86400), now, 'pt-BR'), '56 dias');
+  assert.equal(P.relTime(at(86400), now, 'pt-BR'), '1 dia');
+  assert.equal(P.relTime(now + 500, now, 'en'), 'now', 'a time in the future is "now", never negative');
+  assert.equal(rail.ago(at(7200), now, 'pt'), '2 h');
+  assert.equal(P.toSec('2026-12-24T09:32:00') > 1.7e9, true);
+  assert.equal(P.toSec('nope'), 0);
+  assert.equal(P.toSec(42), 42);
+});
+
+test('projects rail: badge letter and colour', () => {
+  assert.equal(P.badgeLetter('mika'), 'M');
+  assert.equal(P.badgeLetter('  _-3d-engine'), '3');
+  assert.equal(P.badgeLetter('\u00e9cole'), '\u00c9');
+  assert.equal(P.badgeLetter('...'), '?');
+  assert.equal(P.badgeLetter(''), '?');
+  assert.equal(P.badgeLetter(undefined), '?');
+  assert.equal(P.badgeColor({ name: 'x', color: P.COLORS[2] }), P.COLORS[2], 'the project colour wins');
+  const a = P.badgeColor({ name: 'checkout-web', color: 'not-a-colour' });
+  assert.equal(a, P.badgeColor({ name: 'checkout-web' }), 'stable for the same name');
+  assert.ok(P.COLORS.includes(a) && a !== '#ffffff');
+  assert.equal(P.wtLabel({ main: true, branch: 'main', title: 'x' }), 'main');
+  assert.equal(P.wtLabel({ branch: 'feat/a', title: 'feat(A-1): show currency', name: 'a' }), 'feat(A-1): show currency');
+  assert.equal(P.wtLabel({ branch: 'feat/a', title: '', name: 'a' }), 'feat/a');
+});
+
+test('projects rail: worktrees Jade did not create are hidden until asked, with a hint and a pill', () => {
+  let s = P.initial();
+  s = P.reduce(s, { type: 'addProject', path: '/a', name: 'a' });
+  const id = s.projects[0].id;
+  const wt = (name, o) => ({ path: '/wt/' + name, name, branch: name, main: false, workspaceId: '', changed: 0, ahead: 0, last: 0, hidden: false, ...o });
+  const tree = (n) => ({ worktrees: [wt('main', { path: '/a', main: true }), wt('mine', { workspaceId: 'w1' })].concat(Array.from({ length: n }, (_, i) => wt('found' + i, { hidden: true }))) });
+  const names = (rs) => rs.filter((r) => r.kind === 'worktree').map((r) => r.wt.name);
+  const kinds = (rs) => rs.map((r) => r.kind);
+  assert.equal(P.hiddenOf(tree(2)).length, 2);
+  assert.equal(P.hiddenOf(null).length, 0);
+  let rs = P.rows(s, { trees: { '/a': tree(2) } });
+  assert.deepEqual(names(rs), ['main', 'mine']);
+  assert.deepEqual(kinds(rs).slice(0, 2), ['project', 'hint']);
+  assert.equal(rs[0].hidden, 2); assert.equal(rs[0].many, false);
+  assert.equal(rs[1].open, false);
+  assert.equal(P.rows(s, { trees: { '/a': tree(P.MANY_HIDDEN) } })[0].many, true, 'many hidden worktrees add the pill');
+  assert.equal(kinds(P.rows(s, { trees: { '/a': tree(0) } })).includes('hint'), false, 'nothing hidden, no hint');
+  // expand
+  s = P.reduce(s, { type: 'hidden', id, open: true });
+  rs = P.rows(s, { trees: { '/a': tree(2) } });
+  assert.deepEqual(names(rs), ['main', 'mine', 'found0', 'found1']);
+  assert.equal(rs[1].open, true);
+  // dismiss the hint: it goes, the worktrees stay hidden
+  s = P.reduce(P.reduce(s, { type: 'hidden', id, open: false }), { type: 'hidden', id, dismissed: true });
+  rs = P.rows(s, { trees: { '/a': tree(2) } });
+  assert.equal(kinds(rs).includes('hint'), false);
+  assert.deepEqual(names(rs), ['main', 'mine']);
+  // the choice survives a save and a load; bad values are refused
+  const back = P.sanitize(JSON.parse(JSON.stringify(s)));
+  assert.equal(back.projects[0].hintOff, true);
+  assert.throws(() => P.reduce(s, { type: 'hidden', id, open: 'yes' }), /true or false/);
+  assert.throws(() => P.reduce(s, { type: 'hidden', id: 'p99', open: true }), /no longer exists/);
+  // searching and "only active" never show the hint
+  s = P.reduce(s, { type: 'hidden', id, dismissed: false });
+  assert.equal(kinds(P.rows(s, { trees: { '/a': tree(2) }, filter: 'mine' })).includes('hint'), false);
+  // stale: idle and old only
+  assert.equal(P.isStale({ last: 1000 }, 'idle', 1000 + 30 * 86400), true);
+  assert.equal(P.isStale({ last: 1000 }, 'review', 1000 + 30 * 86400), false);
+  assert.equal(P.isStale({ last: 1000, main: true }, 'idle', 1000 + 30 * 86400), false);
+  assert.equal(P.isStale({ last: 1000 }, 'idle', 1000 + 86400), false);
+});
+
+test('projects rail: hint texts, agent marks and icons', () => {
+  assert.equal(rail.hintText(1, 'pt-BR'), 'Ocultando 1 worktree descoberta');
+  assert.equal(rail.hintText(3, 'pt-BR'), 'Ocultando 3 worktrees descobertas');
+  assert.equal(rail.hintText(2, 'en-US'), 'Hiding 2 discovered worktrees');
+  assert.equal(rail.pillText(5, 'pt-BR'), '5 worktrees ocultas');
+  assert.equal(rail.pillText(5, 'en'), '5 hidden worktrees');
+  assert.equal(rail.agentOf('claude'), 'claude'); assert.equal(rail.agentOf('Codex-cli'), 'codex'); assert.equal(rail.agentOf(''), 'jade'); assert.equal(rail.agentOf('weird'), 'jade');
+  for (const n of ['branch', 'home', 'chevron', 'dots', 'plus', 'check', 'x', 'gear', 'help', 'refresh', 'layout', 'claude', 'codex', 'kiro', 'jade']) assert.ok(rail.ICONS[n] && rail.ICONS[n].length, n);
+});
+
 // -- wiring and static rules -----------------------------------------------------------------------------------------------------------
 test('every new request is exposed by the preload and handled in the main process', () => {
   const names = ['workspaceBranches', 'workspaceCreate', 'workspaceList', 'workspaceMerge', 'workspaceArchive', 'workspaceDeleteBranch', 'workspacePr', 'workspaceTouch', 'reposStatus', 'dropPrepare', 'dropCopy', 'projectsGet', 'projectsDispatch', 'projectsTree', 'projectReveal'];
