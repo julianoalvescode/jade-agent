@@ -44,6 +44,7 @@ let botsApi = null; // Jade Bots (src/bots.js)
 let modelsApi = null;
 let runtimeApi = null;
 let envsApi = null;
+let dbApi = null;
 let studioApi = null;
 let scheduler = null;
 let anyAgents = null;
@@ -317,6 +318,8 @@ function registerIpc() {
   require('./workspaces').register({ handle, call, pickedFiles });
   const projectsApi = require('./projects').register({ handle, call, readSettings, writeSettings, shell }); // the Projects rail: saved projects and groups
   envsApi = require('./envs').register({ handle, call, send, readSettings, writeSettings, safeStorage: require('electron').safeStorage, clipboard, projects: () => projectsApi.list() }); // Environments: Docker / Podman per project // worktree workspaces and dropped files
+  dbApi = require('./db').register({ handle, call, readSettings, writeSettings, safeStorage: require('electron').safeStorage, userData: () => app.getPath('userData'), dialog, getWin: () => win, onQuit: (fn) => app.on('will-quit', fn),
+    forbidden: () => [app.getAppPath(), path.dirname(process.execPath), process.resourcesPath, path.join(__dirname, '..')], autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-db-tour', name) : null }); // Database: browse, query and edit databases
   knowledgeApi = require('./knowledge').register({ handle, readSettings, writeSettings, getWin: () => win, dialog, projects: projectsApi }); // Project settings: instructions and knowledge files
   artifactsApi.register({ handle, getWin: () => win, dialog, protocol: require('electron').protocol }); // Artifacts panel: sandboxed frames and Download
   require('./claude').register({ handle, call }); // conversation branches and the session manager
@@ -1107,6 +1110,7 @@ async function tour() {
     await require('./remote-tour').tourRemote({ companion: companionApi, shotDir: SHOT_DIR, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./models-tour').tourModels({ js, until, shot, sleep });
     await require('./runtime-tour').tourRuntime({ js, until, shot, record: (m) => console.error('[tour] failed', m) });
+  await require('./db-tour').tourDb({ db: dbApi, root: TOUR_ROOT, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
   await require('./envs-tour').tourEnvs({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./editor-tour').tourEditor({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./claude-tour').tourClaude({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m), root: TOUR_ROOT, readSettings, writeSettings, quick: quickApi, shotDir: SHOT_DIR });

@@ -144,6 +144,9 @@ def build_parser() -> argparse.ArgumentParser:
     from .env_cmd import add_parser as add_env
 
     add_env(sub, com)
+    from .db_cmd import add_parser as add_db
+
+    add_db(sub, com)
     return ap
 
 
@@ -888,6 +891,10 @@ def main(argv=None, provider=None, input_fn=None, out=None) -> int:
             return cmd_search(args, console)
         if cmd == "model":
             return modelsmod.cmd_model(args, console)
+        if cmd == "db":
+            from .db_cmd import cmd_db
+
+            return cmd_db(args, console)
         if cmd == "nano":
             from .nano_cmd import cmd_nano
 

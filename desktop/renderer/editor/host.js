@@ -77,7 +77,13 @@
   const dirtyOf = (e) => e.model.getAlternativeVersionId() !== e.saved;
 
   function track(path, e) {
-    e.model.onDidChangeContent(() => post({ t: 'dirty', path, dirty: dirtyOf(e) }));
+    let timer = null;
+    e.model.onDidChangeContent(() => {
+      post({ t: 'dirty', path, dirty: dirtyOf(e) });
+      if (!/\.sql$/i.test(path)) return;
+      clearTimeout(timer); // the SQL editor keeps its text when the page is redrawn
+      timer = setTimeout(() => post({ t: 'text', path, value: e.model.getValue() }), 250);
+    });
   }
 
   function openModel(m) {
@@ -193,6 +199,9 @@
       ed.addCommand(KM.CtrlCmd | KC.KeyP, () => post({ t: 'cmd', name: 'quickOpen' }));
       ed.addCommand(KM.CtrlCmd | KM.Shift | KC.KeyH, () => post({ t: 'cmd', name: 'search' }));
       ed.addCommand(KM.CtrlCmd | KC.KeyW, () => post({ t: 'cmd', name: 'closeTab' }));
+      // The Database page (features/db.js) embeds this frame for its SQL editor and listens for these two.
+      ed.addCommand(KM.CtrlCmd | KC.Enter, () => post({ t: 'sql', name: 'run' }));
+      ed.addCommand(KM.CtrlCmd | KM.Shift | KC.Enter, () => post({ t: 'sql', name: 'runAll' }));
       ed.addAction({ id: 'jade.askSelection', label: 'Ask Jade about this selection', contextMenuGroupId: '9_jade', contextMenuOrder: 1, run: () => post(askPayload('selection')) });
       ed.addAction({ id: 'jade.askFile', label: 'Ask Jade to edit this file', contextMenuGroupId: '9_jade', contextMenuOrder: 2, run: () => post(askPayload('file')) });
     };
@@ -269,6 +278,14 @@
         if (!a) break;
         if (m.action === 'editor.action.formatDocument' && !a.isSupported()) { post({ t: 'toast', text: 'No formatter for this kind of file.' }); break; }
         a.run();
+        break;
+      }
+      case 'selection': { // the SQL editor asks what to run: the selected text, the whole text and where the cursor is
+        const e = models.get(m.path);
+        if (!e) { post({ t: 'selection', rid: m.rid, path: m.path, all: '', selected: '', offset: 0 }); break; }
+        const sel = current === m.path ? editor.getSelection() : null;
+        const pos = current === m.path ? editor.getPosition() : null;
+        post({ t: 'selection', rid: m.rid, path: m.path, all: e.model.getValue(), selected: sel && !sel.isEmpty() ? e.model.getValueInRange(sel) : '', offset: pos ? e.model.getOffsetAt(pos) : 0 });
         break;
       }
       case 'focus': (mode === 'diff' ? diff.getModifiedEditor() : editor).focus(); break;
