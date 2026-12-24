@@ -31,6 +31,7 @@ let python = null;
 let engineError = null;
 let verifyPanes = null;
 let reportsApi = null;
+let runtimeApi = null;
 let scheduler = null;
 const pickedFiles = new Set();
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -202,6 +203,7 @@ function handle(channel, fn) {
 function registerIpc() {
   verifyPanes = verify.register({ handle, getWin: () => win, send, readSettings, pickedFiles, userData: () => app.getPath('userData') });
   reportsApi = require('./reports').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, shell, BrowserWindow, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-report-tour', name) : null });
+  runtimeApi = require('./runtime').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-runtime-tour', name) : null });
   handle('jade:status', async () => ({
     engine: engine && engine.ready ? 'ready' : (engineError === 'python-missing' ? 'python-missing' : (engine ? 'starting' : 'stopped')),
     python: python ? python.version : null, pythonCmd: python ? [python.cmd, ...python.args].join(' ') : null, version: app.getVersion(), home: app.getPath('home'),
@@ -217,6 +219,7 @@ function registerIpc() {
     writeSettings({ lastRoot: req.root });
     const servers = await mcpServersForSession();
     if (servers.length) req.mcp_servers = servers;
+    req.runtime = runtimeApi.forRoot(req.root); // API backend only; the bridge CLIs keep running their own tools
     return call('start_session', req, 120000);
   });
   handle('jade:renameSession', async (p) => call('rename_session', v.renameSession(p)));
@@ -881,6 +884,7 @@ async function tour() {
     await require('./reports-tour').tourReports({ reports: reportsApi, js, until, shot, shotDir: SHOT_DIR });
     await tourAuto(js, until, shot, sleep);
   await tourMcp(js, until, shot, sleep);
+    await require('./runtime-tour').tourRuntime({ js, until, shot, record: (m) => console.error('[tour] failed', m) });
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');

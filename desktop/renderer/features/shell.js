@@ -174,6 +174,7 @@
     const items = [
       ['Rename', () => startEdit(h)],
       [h.pinned ? 'Unpin' : 'Pin to top', () => setPinned(h, !h.pinned)],
+      ...(hooks.runtime && hooks.runtime.exportSession ? [['Export trajectory', () => hooks.runtime.exportSession(h)]] : []),
       ['Delete\u2026', () => askDelete(h), 'danger'],
     ];
     items.forEach(([label, fn, cls]) => {

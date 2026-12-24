@@ -240,6 +240,7 @@
       [ui.xlsx, ui.csv, sep, ui.pdf].forEach((n) => act.appendChild(n));
       body.appendChild(act);
       ui.status = el('p', 'rpt-status'); body.appendChild(ui.status);
+      if (hub.runtime && hub.runtime.exportCard) body.appendChild(hub.runtime.exportCard());
       paintData();
       if (!S.data) load();
     }

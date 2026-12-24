@@ -14,6 +14,8 @@ from . import agents as agentmod
 from . import backends as backmod
 from . import config as cfgmod
 from . import flows
+from . import runtime as runtime_mod
+from . import termux
 from . import skills as skills_mod
 from . import tools as toolmod
 from .agent import Agent, Budget
@@ -78,6 +80,11 @@ def build_parser() -> argparse.ArgumentParser:
     from .report_cmd import add_parser as add_report
 
     add_report(sub, com)
+    from .export_cmd import add_parser as add_export
+    from .script_cmd import add_parser as add_script
+
+    add_export(sub, com)
+    add_script(sub, com)
     return ap
 
 
@@ -145,6 +152,26 @@ class Runtime:
         self.last_status = "done"
         self.last_text = ""
         self.agents_mode, self.agents_max = "single", agentmod.DEFAULT_MAX
+
+    def attach_runtime(self, bridge: bool) -> None:
+        """Where the API agent's commands and files go (local, Docker, SSH). Bridge CLIs keep running their own tools."""
+        self.close_runtime()
+        cfg = self.cfg.get("runtime")
+        if bridge or not cfg:
+            return
+        try:
+            env = runtime_mod.make(cfg, self.root)
+        except ValueError as e:
+            self.console.status("warn", f"runtime ignored: {e}")
+            return
+        self.sess.runtime = env
+        if env:
+            self.console.status("info", env.describe())
+
+    def close_runtime(self) -> None:
+        env, self.sess.runtime = self.sess.runtime, None
+        if env:
+            env.close()
 
     def hud_state(self) -> dict:
         a = self.agent
@@ -256,11 +283,13 @@ class Runtime:
 
     def build_agent(self, brief: str) -> None:
         self.brief = brief
+        self.attach_runtime(bridge=bool(self.bridge))
         if self.bridge:
             self.agent = BridgeSession(self.bridge, self.sess, compact_system(self.root, brief), self.budget, hud=None, yolo=self.yolo)
             agentmod.apply_mode(self)
             return
-        dyn = f"## Session\nProject: {self.root.name}\nBranch: {git_branch(self.root)}\n\n<active_memory>\n{redact(brief)[:3500]}\n</active_memory>"
+        where = f"\n{self.sess.runtime.describe()}" if self.sess.runtime else ""
+        dyn = f"## Session\nProject: {self.root.name}\nBranch: {git_branch(self.root)}{where}\n\n<active_memory>\n{redact(brief)[:3500]}\n</active_memory>"
         system = skills_mod.build_system(self.root, dyn)
         self.agent = Agent(self.provider, self.sess, system, self.budget, int(self.cfg.get("max_iterations", 25)), hud=self.show_hud)
         agentmod.apply_mode(self)
@@ -269,6 +298,7 @@ class Runtime:
         """Always runs: memory finish + local transcript."""
         a = self.agent
         status = self.last_status
+        self.close_runtime()
         done = f"status {status}; phase {self.sess.phase}; edits {len(self.sess.edits)}; verdict rows {len(self.sess.verdict)}"
         if a:
             try:
@@ -432,6 +462,8 @@ def cmd_interactive(args, console, input_fn, provider) -> int:
     rt.build_agent(brief)
     rt.show_hud()
     first_task = None
+    if is_tty():
+        termux.install_readline(SLASH_HELP)
     try:
         while True:
             try:
@@ -441,11 +473,19 @@ def cmd_interactive(args, console, input_fn, provider) -> int:
             if not line:
                 continue
             if line.startswith("/"):
+                kind, val = termux.complete_line(line, SLASH_HELP)
+                if kind == "list":  # several candidates: show them with their descriptions
+                    for name, desc in val:
+                        console.write(console.c("cyan", f"{name:<18}") + desc)
+                    continue
+                if kind == "line":
+                    line = val
                 if not slash(rt, line):
                     break
                 continue
             first_task = first_task or line
-            res = run_agents_turn(rt, line)
+            res = termux.turn_with_redirect(lambda t: run_agents_turn(rt, t), line, input_fn, lambda m: console.status("warn", m),
+                                            cancel=lambda: rt.agent.cancel() if rt.agent else None)
             rt.last_status = res.status
             rt.show_hud()
     except KeyboardInterrupt:
@@ -608,6 +648,14 @@ def main(argv=None, provider=None, input_fn=None, out=None) -> int:
             from .report_cmd import cmd_report
 
             return cmd_report(args, console)
+        if cmd == "export":
+            from .export_cmd import cmd_export
+
+            return cmd_export(args, console)
+        if cmd == "script":
+            from .script_cmd import cmd_script
+
+            return cmd_script(args, console, input_fn)
         handler = {"doctor": cmd_doctor, "skills": cmd_skills, "memory": cmd_memory, "spec": cmd_spec, "gate": cmd_gate,
                    "config": cmd_config, "history": cmd_history}[cmd]
         return handler(args, console)
