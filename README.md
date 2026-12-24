@@ -11,7 +11,7 @@ data, queues) with a focus on quality, scalability, security, performance and
 UI/UX — with real context from Jira, Confluence, GitHub and Figma, spec-driven by
 OpenSpec, and evidence criterion by criterion.
 
-<sub>Version 2.6.1 · Claude Code · Codex · Cursor · Copilot · Windsurf · Gemini CLI · Cline · Kiro</sub>
+<sub>Version 2.6.2 · Claude Code · Codex · Cursor · Copilot · Windsurf · Gemini CLI · Cline · Kiro</sub>
 
 **[Documentation site →](https://julianoalvescode.github.io/jade-agent/)**
 
