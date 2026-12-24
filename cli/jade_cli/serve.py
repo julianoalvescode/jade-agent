@@ -54,6 +54,7 @@ from .serve_services import ServicesMixin
 from .serve_recall import RecallMixin
 from .serve_learn import LearnMixin
 from .serve_runtime import RuntimeMixin, parse_runtime
+from .serve_workspaces import WorkspacesMixin
 from .ui import PHASES
 
 ACCESS = ("read", "edit", "yolo")
@@ -124,7 +125,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin, RuntimeMixin):
+class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin, RuntimeMixin, WorkspacesMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider
@@ -277,7 +278,7 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
                     continue
                 out.append({"id": p.stem, "title": d.get("title", ""), "status": d.get("status", ""), "project": d.get("project", ""),
                             "cost": d.get("cost_estimate_usd", 0), "time": d.get("time", ""), "pinned": p.stem in pins,
-                            "tags": d.get("tags", []), "live": p.stem == live})
+                            "tags": d.get("tags", []), "live": p.stem == live, "root": d.get("root", "")})
             self.emit({"event": "history", "sessions": out})
         self.reply(rid)
 

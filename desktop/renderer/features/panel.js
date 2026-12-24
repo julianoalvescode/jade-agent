@@ -195,6 +195,7 @@
       tabBtns[id].setAttribute('aria-selected', 'false');
       tabBtns[id].tabIndex = -1;
     };
+    hub.panelTabs = () => Object.keys(extraTabs).map((id) => ({ id, label: (TABS.find((t) => t[0] === id) || [id, id])[1], render: extraTabs[id].render, hide: extraTabs[id].hide })); // for split panes (features/split.js)
     hub.panelTab = () => (S.open ? S.tab : null);
     hub.selectPanelTab = (id) => { setOpen(true, false); selectTab(id, false); };
 
@@ -378,6 +379,7 @@
       body.appendChild(top);
       if (S.changesErr) body.appendChild(el('p', 'panel-note err', S.changesErr));
       if (S.git && S.git.git === false) body.appendChild(el('p', 'panel-note', 'This folder is not a git repository. Only edits made in this chat are listed.'));
+      if (S.git && S.git.git === false && hub.workspaces && hub.workspaces.repoBlock) hub.workspaces.repoBlock(body); // a parent folder with several repositories
       if (!list.length) { if (!S.changesErr) body.appendChild(empty('Nothing changed yet', 'Edits to files in this project appear here.')); return; }
       const ul = el('ul', 'panel-list');
       list.forEach((f) => {
@@ -533,6 +535,7 @@
           s.setAttribute('role', 'treeitem');
           s.appendChild(el('span', 'tree-caret', ''));
           s.appendChild(el('span', 'tree-name', e.name));
+          s.dataset.path = e.path; s.draggable = true; // dragged into the message box (features/workspaces-drop.js)
           li.appendChild(s);
         }
         ul.appendChild(li);

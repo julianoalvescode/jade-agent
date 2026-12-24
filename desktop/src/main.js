@@ -226,7 +226,7 @@ function registerIpc() {
   handle('jade:startSession', async (p) => {
     const req = v.startSession(p);
     if (!fs.existsSync(req.root) || !fs.statSync(req.root).isDirectory()) throw new Error('That folder does not exist.');
-    writeSettings({ lastRoot: req.root });
+    if (!/[\\/]worktrees[\\/]ws[\\/]/.test(req.root)) writeSettings({ lastRoot: req.root }); // a workspace worktree may be archived: do not reopen it at launch
     const servers = await mcpServersForSession();
     if (servers.length) req.mcp_servers = servers;
     Object.assign(req, modelsApi.sessionExtras(req, p)); // provider, model, keys and routes from Settings > Models
@@ -279,6 +279,8 @@ function registerIpc() {
   handle('jade:sideAsk', async (p) => call('side_ask', v.textOnly(p), 15000));
   handle('jade:compare', async (p) => call('compare', v.compare(p), 30000));
   handle('jade:setAutoReview', async (p) => call('set_auto_review', v.autoReview(p)));
+  require('./workspaces').register({ handle, call, pickedFiles });
+  require('./projects').register({ handle, call, readSettings, writeSettings, shell }); // the Projects rail: saved projects and groups // worktree workspaces and dropped files
   require('./recall').register({ handle, call }); // cross-session recall: search, summarize, rebuild, setting
   handle('jade:schedulesList', async () => scheduler.list());
   handle('jade:scheduleSave', async (p) => {
@@ -1032,6 +1034,7 @@ async function tour() {
     await require('./verify-tour').tourVerify({ panes: verifyPanes, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await tourConnect(js, until, shot);
     await require('./recall-tour').tourRecall({ js, until, shot });
+    await require('./workspaces-tour').tourWorkspaces({ call, root: TOUR_ROOT, js, until, shot, sleep });
     await require('./reports-tour').tourReports({ reports: reportsApi, js, until, shot, shotDir: SHOT_DIR });
     await tourAuto(js, until, shot, sleep);
   await tourMcp(js, until, shot, sleep);

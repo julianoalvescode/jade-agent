@@ -444,6 +444,7 @@
       list.push({ label: 'Compare on\u2026 (run the message on 2 or 3 AIs)', group: 'Chat', hint: '', run: () => hooks.auto.openCompare() });
       list.push({ label: 'Auto-review safe steps: ' + (hooks.auto.autoReview() ? 'turn off' : 'turn on'), group: 'Mode', hint: hooks.auto.autoReview() ? 'on' : 'off', run: () => hooks.auto.setAutoReview(!hooks.auto.autoReview()) });
     }
+    (hooks.paletteSources || []).forEach((src) => { try { list.push(...src()); } catch (e) { /* one source must not break the palette */ } });
     list.push({ label: 'Toggle sidebar', group: 'View', hint: MOD + '+B', run: toggleSidebar });
     list.push({ label: 'Toggle right panel', group: 'View', hint: '', run: () => hooks.emit('panel:toggle') });
     list.push({ label: 'Show notifications', group: 'View', hint: '', run: () => openPop() });
@@ -513,7 +514,7 @@
     body.appendChild(el('p', 'label', 'Keyboard'));
     body.appendChild(el('h2', 'modal-title', 'Shortcuts'));
     const dl = el('dl', 'sx-keys');
-    [[MOD + '+K', 'Command palette'], [MOD + '+B', 'Show or hide the sidebar'], [MOD + '+/', 'This help'], [MOD + '+Shift+F', 'Search every saved session'], ['Enter', 'Send the message'], ['Shift+Enter', 'New line in the message'],
+    [[MOD + '+K', 'Command palette'], [MOD + '+B', 'Show or hide the sidebar'], [MOD + '+/', 'This help'], [MOD + '+Shift+F', 'Search every saved session'], [MOD + '+E', 'Jump to a workspace, session, pane, page or file'], [MOD + '+\\', 'Split the focused pane (add Shift to split below)'], [MOD + '+Alt+Arrows', 'Move the focus between panes'], ['Enter', 'Send the message'], ['Shift+Enter', 'New line in the message'],
       ['Alt+Shift+A', 'Switch between single and parallel agents'], ['Esc', 'Stop the running task, or close a window'], ['Esc Esc', 'Rewind to a checkpoint (empty message box)'], ['Ctrl+Shift+Enter', 'Side question'], ['F2', 'Rename the focused session'], ['Right-click', 'Session menu (rename, pin, delete)']].forEach(([k, v]) => {
       dl.appendChild(el('dt', '', k));
       dl.appendChild(el('dd', '', v));
