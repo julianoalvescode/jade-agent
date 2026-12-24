@@ -158,7 +158,7 @@ In parallel mode the main AI can end a turn with one `JADE-SPAWN: [{"label": "..
 jade report                                         this week (Monday to today), all sources, as a table
 jade report --from 2026-12-01 --to 2026-12-15 --sources jade,azure
 jade report --from 2026-12-01 --to 2026-12-31 --format xlsx --out C:\reports\december.xlsx
-jade report --out hours.csv --delimiter ";"         CSV with BOM; ";" and decimal comma for pt-BR Excel
+jade report --out hours.csv --delimiter ";"         CSV with BOM; ";" and decimal comma for Excel in Portuguese-language locales
 ```
 
 | Flag | Meaning |
