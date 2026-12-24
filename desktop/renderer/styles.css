@@ -274,7 +274,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; color: var(--text); ba
 
 /* Seven page links: two columns so the sessions list keeps its room. */
 nav.side-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
-nav.side-nav .side-link { min-height: 32px; padding: 4px 8px; font-size: 14px; }
+nav.side-nav .side-link { min-height: 32px; padding: 4px 8px; font-size: 13px; }
+@media (max-width: 1080px) { nav.side-nav { grid-template-columns: 1fr; } }
 
 /* Small square halftone face (halftone.js face()): thinking row and answers. */
 .art.face { position: relative; flex: none; overflow: hidden; background: var(--blue); border-radius: 8px; }

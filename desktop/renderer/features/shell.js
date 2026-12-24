@@ -417,7 +417,7 @@
     const a = act();
     const s = appState();
     const list = [
-      { label: 'New chat', group: 'Chat', hint: '', run: () => a.newChat() },
+      { label: 'New chat', group: 'Chat', hint: '', icon: 'chat', run: () => a.newChat() },
       { label: 'Choose the AI\u2026', group: 'AI', run: () => a.chooseAI() },
     ];
     [['claude', 'Claude Code'], ['codex', 'Codex'], ['kiro', 'Kiro'], ['api', 'API key']].forEach(([name, nice]) => {
@@ -429,9 +429,9 @@
     ['single', 'parallel'].forEach((mode) => {
       list.push({ label: 'Agents: ' + mode, group: 'Agents', hint: hooks.agents && hooks.agents.mode() === mode ? 'current' : '', run: () => a.setAgents(mode) });
     });
-    list.push({ label: 'Open Settings', group: 'App', hint: '', run: () => a.openSettings() });
+    list.push({ label: 'Open Settings', group: 'App', hint: '', icon: 'settings', run: () => a.openSettings() });
     [['memory', 'Memory'], ['skills', 'Skills'], ['board', 'Board'], ['connections', 'Connections'], ['mcp', 'MCP servers'], ['schedules', 'Schedules'], ['reports', 'Reports'], ['chat', 'Chat']].forEach(([page, nice]) => {
-      list.push({ label: 'Open ' + nice, group: 'App', hint: '', run: () => { if (hooks.openPage) hooks.openPage(page); } });
+      list.push({ label: 'Open ' + nice, group: 'App', hint: '', icon: page, run: () => { if (hooks.openPage) hooks.openPage(page); } });
     });
     if (hooks.control) {
       list.push({ label: 'Rewind\u2026', group: 'Chat', hint: 'Esc Esc', run: () => hooks.control.openRewind() });
@@ -459,7 +459,10 @@
       li.setAttribute('role', 'option');
       li.setAttribute('aria-selected', String(i === pIndex));
       li.appendChild(el('span', 'sx-pal-group', a.group));
-      li.appendChild(el('span', 'sx-pal-label', a.label));
+      const lab = el('span', 'sx-pal-label');
+      if (a.icon && window.jadeNavIcons) lab.appendChild(window.jadeNavIcons.icon(a.icon));
+      lab.appendChild(el('span', 'sx-pal-text', a.label));
+      li.appendChild(lab);
       if (a.hint) li.appendChild(el('span', 'sx-pal-key', a.hint));
       li.addEventListener('click', () => runPalette(i));
       li.addEventListener('pointermove', () => { if (pIndex !== i) { pIndex = i; markPalette(); } });

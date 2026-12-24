@@ -3,8 +3,16 @@
 
 /* Collapsible sidebar */
 .app { transition: grid-template-columns 0.18s ease; }
-.app.side-collapsed { grid-template-columns: 0 minmax(0, 1fr); }
-.app.side-collapsed .side { visibility: hidden; padding-left: 0; padding-right: 0; overflow: hidden; border-right-color: transparent; }
+/* Collapsed: an icon-only rail (56 px) that keeps the page links; names stay in title and aria-label. */
+.app.side-collapsed { grid-template-columns: 56px minmax(0, 1fr); }
+.app.side-collapsed .side { padding-left: 8px; padding-right: 8px; overflow: hidden; justify-content: flex-end; }
+.app.side-collapsed .side > :not(.side-nav) { display: none; }
+.app.side-collapsed nav.side-nav { grid-template-columns: 1fr; border-top: 0; padding-top: 0; }
+.app.side-collapsed nav.side-nav .side-link { justify-content: center; padding: 4px 0; min-height: 40px; }
+.app.side-collapsed .nav-label { display: none; }
+.sx-pal-label { display: flex; align-items: center; gap: 8px; }
+.sx-pal-label .nav-svg { flex: none; }
+.sx-pal-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-side-btn { width: 32px; height: 32px; font-size: 16px; line-height: 1; }
 
 /* Top bar extras */

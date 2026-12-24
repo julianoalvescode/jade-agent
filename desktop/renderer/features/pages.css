@@ -3,9 +3,14 @@
 /* Sidebar page links */
 .side-nav { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
 .side-nav .side-link { width: 100%; text-align: left; }
-.nav-mark { width: 8px; height: 8px; border-radius: 2px; background: transparent; box-shadow: inset 0 0 0 1px var(--muted); }
+.nav-ico { display: inline-flex; flex: none; width: 16px; height: 16px; }
+.nav-svg { display: block; width: 16px; height: 16px; }
+.nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-nav .side-link { position: relative; }
+.side-nav .side-link:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: var(--radius); }
 .side-nav .side-link[aria-current="page"] { color: #fff; background: rgba(157, 157, 255, 0.14); }
-.side-nav .side-link[aria-current="page"] .nav-mark { background: var(--blue); box-shadow: inset 0 0 0 1px #fff; }
+.side-nav .side-link[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--blue-2); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6); }
+.side-nav .side-link[aria-current="page"] .nav-svg { color: #fff; }
 
 /* The page sits over the chat column */
 .page-host { grid-column: 2; grid-row: 1; z-index: 5; min-width: 0; min-height: 0; overflow-y: auto; background: var(--win); }
