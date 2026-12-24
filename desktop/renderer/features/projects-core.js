@@ -216,19 +216,17 @@ const COLORS = ['#9d9dff', '#6fb7e9', '#7fd1ae', '#f2c14e', '#ef8354', '#d77fa1'
     return !w.main && w.mergedAt ? 'done' : 'idle';
   }
   const ACTIVE = new Set(['waiting', 'running', 'review']);
-  const MANY_HIDDEN = 3; // from this many hidden worktrees a project also shows the "N worktrees ocultas" pill
+  const MANY_HIDDEN = 3; // from this many hidden worktrees a project also shows the "N hidden worktrees" pill
   const STALE_DAYS = 14; // an idle worktree untouched for this long is drawn dimmed
 
-  /** "19h" / "38d" (en) or "19 h" / "38 dias" (pt) from a unix time in seconds. '' when unknown. */
-  function relTime(sec, now, lang) {
+  /** "19h" / "38d" from a unix time in seconds. '' when unknown. */
+  function relTime(sec, now) {
     if (!sec) return '';
-    const pt = /^pt/i.test(String(lang || ''));
     const d = Math.max(0, (now || Date.now() / 1000) - sec);
-    if (d < 45) return pt ? 'agora' : 'now';
-    if (d < 3600) { const n = Math.round(d / 60); return pt ? n + ' min' : n + 'm'; }
-    if (d < 86400) { const n = Math.round(d / 3600); return pt ? n + ' h' : n + 'h'; }
-    const n = Math.round(d / 86400);
-    return pt ? n + (n === 1 ? ' dia' : ' dias') : n + 'd';
+    if (d < 45) return 'now';
+    if (d < 3600) return Math.round(d / 60) + 'm';
+    if (d < 86400) return Math.round(d / 3600) + 'h';
+    return Math.round(d / 86400) + 'd';
   }
   /** Seconds from the saved-chat time ("2026-12-24T09:32:00", local) or a number. 0 when unreadable. */
   function toSec(t) {

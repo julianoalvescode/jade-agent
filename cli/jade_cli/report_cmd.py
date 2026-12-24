@@ -15,7 +15,7 @@ def add_parser(sub, common) -> None:
     p.add_argument("--group-by", dest="group_by", choices=sr.GROUPS, default="day")
     p.add_argument("--format", choices=[*sr.FORMATS, "pdf"], default=None, help="xlsx or csv (needs --out); pdf is made in the desktop app")
     p.add_argument("--out", help="file to write (its extension must match --format)")
-    p.add_argument("--delimiter", choices=[",", ";"], default=",", help="CSV separator; use ; for pt-BR Excel")
+    p.add_argument("--delimiter", choices=[",", ";"], default=",", help="CSV separator; use ; for Excel with a decimal-comma locale")
 
 
 def cmd_report(args, console) -> int:
