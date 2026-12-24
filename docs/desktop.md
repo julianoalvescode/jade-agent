@@ -2,7 +2,18 @@
 
 Jade Desktop is a Windows app with a chat window, like the Claude or ChatGPT desktop apps, with the same fonts and colors as the docs site. It runs the same engine as the [`jade` CLI](cli.md) and uses the AI you already log in to (Claude Code, Codex or Kiro), or an API key.
 
-![Jade Desktop with a team verdict](assets/desktop-verdict.png)
+![Jade Desktop 2.6: chat, side panel with a diff, and the Projects rail](assets/desktop-hero.png)
+
+A tour of the app (sample data, version 2.6.1):
+
+| | |
+| --- | --- |
+| ![New chat with the halftone banner](assets/desktop-newchat.png)<br>New chat | ![Projects rail with workspaces, worktrees and chats](assets/desktop-rail.png)<br>Projects rail |
+| ![Code editor with a diff against HEAD](assets/desktop-code.png)<br>Code editor | ![Agents running as cards in the chat](assets/desktop-agents.png)<br>Agents |
+| ![Board page](assets/desktop-board.png)<br>Board | ![Workspaces page](assets/desktop-workspaces.png)<br>Workspaces |
+| ![MCP servers catalog](assets/desktop-mcp.png)<br>MCP servers | ![Gateway with the Slack dialog](assets/desktop-gateway.png)<br>Gateway (Slack, Teams, Telegram) |
+| ![Reports page](assets/desktop-reports.png)<br>Reports | ![Usage and accounts page](assets/desktop-usage.png)<br>Usage and accounts |
+| ![Settings, Appearance tab](assets/desktop-settings.png)<br>Settings | ![Report exported as PDF](assets/desktop-report-pdf.png)<br>Report as PDF |
 
 ## 1. Install
 
@@ -124,7 +135,7 @@ npm run build:win      # dist\Jade.Setup.<version>.exe and dist\Jade.<version>.e
 
 `npm run build:mac` runs only on a Mac and gives `dist/Jade-<version>-arm64.dmg` (Apple Silicon) and `dist/Jade-<version>-x64.dmg` (Intel). The workflow `.github/workflows/desktop-build.yml` builds Windows, macOS and Linux on GitHub runners (on PRs that touch `desktop/` or `cli/`, on `desktop-v*` tags, or by hand) and keeps the files as run artifacts for 14 days. The macOS build is unsigned: on first open, right-click Jade.app and choose **Open**, or run `xattr -dr com.apple.quarantine /Applications/Jade.app`. On macOS the engine needs `python3` 3.10+ on the PATH (for example `brew install python`). `npm run build:linux` gives `dist/Jade-<version>-x86_64.AppImage` and `dist/jade-desktop_<version>_amd64.deb` (x64) and is built by the workflow on Ubuntu. `scripts/prepare-assets.js` copies the bundled fonts (Barlow Condensed, Inter and JetBrains Mono from `@fontsource`, each with its SIL Open Font License file) and draws the icon from `site/jade-avatar.svg`. Electron and electron-builder are pinned exact in `package.json` with the lockfile committed; they are the only npm dependencies in the repository.
 
-**Evidence screenshots.** Any build accepts `--capture-dir=<folder> --tour --tour-root=<project> [--tour-backend=codex] [--tour-quit]`: it drives the real UI (uplinks, two prompts, settings, yolo confirm) and saves PNGs. It sends real prompts to the chosen AI.
+**Evidence screenshots.** Any build accepts `--capture-dir=<folder> --tour --tour-root=<project> [--tour-backend=codex] [--tour-quit]`: it drives the real UI (uplinks, two prompts, settings, yolo confirm) and saves PNGs. It sends real prompts to the chosen AI. The images on the site and in these docs come from `node scripts/site-shots.js <out-folder>` (in `desktop/`): it runs the tour at 1440x900 on a copy of the app with generic sample data and the fake backend from `tests/`, so no login or personal data is involved.
 
 ### Release (automatic)
 
