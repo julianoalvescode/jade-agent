@@ -162,7 +162,9 @@ test('Windows install writes jade.cmd, adds the folder to the user PATH once, an
   const st = await inst.install({ engine: 'C:\\engine\\cli', python: 'C:\\Python312\\python.exe' });
   assert.equal(st.installed, true);
   assert.equal(st.onPath, true);
-  assert.ok(fs.existsSync(path.join(d, 'Programs', 'jade-desktop', 'bin', 'jade.cmd')));
+  // the installer builds Windows paths (path.win32) on purpose; on a Linux CI runner that is one literal file name
+  const binDir = L.launcherDir({ platform: 'win32', env: winEnv(d), home: d });
+  assert.ok(fs.existsSync(path.win32.join(binDir, 'jade.cmd')));
   assert.equal(registry.writes.length, 1);
   assert.ok(registry.value.startsWith('%USERPROFILE%\\bin;C:\\Tools;'), 'the old entries and their %vars% stay as they were');
   assert.equal(registry.type, 'REG_EXPAND_SZ');
