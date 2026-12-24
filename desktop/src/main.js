@@ -325,6 +325,7 @@ function registerIpc() {
   devicesApi = require('./devices').register({ handle, getWin: () => win, send, readSettings, writeSettings, userData: () => app.getPath('userData'), dialog, pickedFiles, desktopCapturer, screen, globalShortcut, BrowserWindow }); // emulators, simulators, computer use
   require('./nano').register({ handle, call }); // nano bots: tiny helpers that run small tasks on any AI
   require('./pacing').register({ handle, call, getGateway: () => gatewayApi }); // pacing: weekly limit budget, alerts, Economy mode
+  require('./api').register({ handle, readSettings, writeSettings, safeStorage: require('electron').safeStorage, userData: () => app.getPath('userData'), dialog, getWin: () => win }); // API client: send requests to the project's back end
   anyAgents = require('./anyagents').register({ handle, call, getWin: () => win, send, version: app.getVersion(), extraHandlers: devicesApi.handlers }); // usage, accounts, Custom CLI, `jade app` channel
   handle('jade:schedulesList', async () => scheduler.list());
   handle('jade:scheduleSave', async (p) => {
