@@ -14,6 +14,7 @@ Requests (one JSON object per line, `id` is echoed in the `reply`):
   compare {text, targets}   set_auto_review {enabled}   (serve_auto.py)   start_session also takes tags: ["scheduled" | "telegram"]
   recall_search {query, limit?, project?, backend?, since?, until?}   recall_summary {session_id | hits, query?}   recall_rebuild   set_recall {enabled}   (serve_recall.py)
   runtime_test {runtime}   export_sessions {format, from, to, ids, path}   (serve_runtime.py)   start_session also takes runtime: {kind, image, host, path}
+  editor_search {query, regex, case, word, include, limit}   editor_head {file}   (serve_editor.py)
   mcp_catalog   mcp_test {server}   (serve_mcp.py)   start_session also takes mcp_servers: [{id, transport, command, args, url, env, headers, enabled, write}]
 Events: reply, uplinks, session, phase, text_delta, tool_call, diff, approval_request, usage, critique, verdict,
         status, error, doctor, history, done, agents_plan, agent_start, agent_text, agent_tool, agent_done, agents_done
@@ -54,6 +55,7 @@ from .serve_services import ServicesMixin
 from .serve_recall import RecallMixin
 from .serve_learn import LearnMixin
 from .serve_runtime import RuntimeMixin, parse_runtime
+from .serve_editor import EditorMixin
 from .ui import PHASES
 
 ACCESS = ("read", "edit", "yolo")
@@ -124,7 +126,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin, RuntimeMixin):
+class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin, RuntimeMixin, EditorMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider

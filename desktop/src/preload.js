@@ -12,7 +12,8 @@ const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'star
   'recallSearch', 'recallSummary', 'recallRebuild', 'recallSet',
   'gatewayState', 'gatewaySave', 'gatewayStart', 'gatewayStop', 'gatewayPair', 'gatewayUnpair', 'gatewayTest',
   'modelsState', 'modelsSave', 'modelsList', 'modelsTest', 'modelsPick', 'modelsRoutes',
-  'runtimeGet', 'runtimeSet', 'runtimeTest', 'exportSessions'];
+  'runtimeGet', 'runtimeSet', 'runtimeTest', 'exportSessions',
+  'editorTree', 'editorFiles', 'editorRead', 'editorWrite', 'editorCreate', 'editorRename', 'editorDelete', 'editorStat', 'editorSearch', 'editorHead'];
 
 const LEARN = ['learnCandidates', 'learnEdit', 'learnApprove', 'learnReject', 'skillPatchList', 'skillPatchApprove', 'skillPatchReject', 'memorySuggest', 'memorySave', 'profileGet', 'profileSet', 'learnSettings'];
 INVOKE.push(...LEARN);

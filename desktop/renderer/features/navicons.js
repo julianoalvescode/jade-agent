@@ -12,6 +12,7 @@
     chat: { name: 'Chat', shapes: [path('M2.5 3h11v7.5h-6L4.5 13v-2.5h-2z')] },
     memory: { name: 'Memory', shapes: [rect(4, 2, 9, 12), path('M4 5H2.5M4 8H2.5M4 11H2.5M7 5.5h3.5M7 8h3.5')] },
     skills: { name: 'Skills', shapes: [rect(2, 3, 3, 10, 0.75), rect(6.5, 3, 3, 10, 0.75), path('M10.8 4.2l2.7-.7 2 8.6-2.7.7z')] },
+    code: { name: 'Code', shapes: [path('M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3l-2 10')] },
     board: { name: 'Board', shapes: [rect(2, 2.5, 3.5, 11, 1), rect(6.25, 2.5, 3.5, 6.5, 1), rect(10.5, 2.5, 3.5, 9, 1)] },
     connections: { name: 'Connections', shapes: [path('M5.5 2v3M10.5 2v3M4 5h8v2.5a4 4 0 0 1-8 0z M8 11.5V14')] },
     mcp: { name: 'MCP servers', short: 'MCP', shapes: [rect(2, 2.5, 12, 4.5), rect(2, 9, 12, 4.5), path('M4.75 4.75h.01M4.75 11.25h.01')] },

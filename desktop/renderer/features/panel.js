@@ -258,6 +258,7 @@
     };
     handle.addEventListener('pointerup', endDrag);
     handle.addEventListener('pointercancel', endDrag);
+    hub.setPanelWidth = (w) => { S.width = w; applyWidth(); store.set('jade.panel.w', S.width); }; // used by the Code tab
     handle.addEventListener('dblclick', () => { S.width = DEF_W; applyWidth(); store.set('jade.panel.w', S.width); });
     handle.addEventListener('keydown', (e) => {
       const step = e.shiftKey ? 64 : 16;
