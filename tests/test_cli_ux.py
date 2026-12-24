@@ -289,12 +289,13 @@ class ColorTests(unittest.TestCase):
             self.assertTrue(Console(out=io.StringIO()).plain)
 
     def test_old_conhost_without_vt_falls_back_to_plain(self):
-        with mock.patch.dict(os.environ, {}, clear=False), mock.patch("jade_cli.ui.os.name", "nt"), mock.patch("jade_cli.ui.enable_vt", lambda: False):
+        tty = self.Tty()
+        with mock.patch.dict(os.environ, {}, clear=False), mock.patch("jade_cli.ui.os.name", "nt"), mock.patch("jade_cli.ui.enable_vt", lambda: False), mock.patch("jade_cli.ui.sys.stdout", tty):
             os.environ.pop("NO_COLOR", None)
             os.environ.pop("WT_SESSION", None)
-            self.assertTrue(Console(out=self.Tty()).plain)
+            self.assertTrue(Console(out=tty).plain)
             os.environ["WT_SESSION"] = "abc"
-            self.assertFalse(Console(out=self.Tty()).plain)
+            self.assertFalse(Console(out=tty).plain)
 
 
 class DoctorTests(unittest.TestCase):
