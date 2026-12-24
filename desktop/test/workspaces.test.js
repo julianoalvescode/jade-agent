@@ -192,7 +192,8 @@ test('drop: a path that climbs out with .. or a link outside the root counts as 
   try { fs.symlinkSync(f, link); } catch { return; } // no symlink right on this machine
   const c = drop.classify([link], root);
   assert.equal(c.items[0].inside, false);
-  assert.equal(c.items[0].path, fs.realpathSync(f));
+  // native: on Windows CI the temp dir is an 8.3 short name (RUNNER~1); the code resolves it to the long name
+  assert.equal(c.items[0].path, fs.realpathSync.native(f));
   assert.ok(drop.isInside(path.join(root, 'a'), root) && !drop.isInside(path.join(root, '..', 'a'), root));
 });
 
@@ -202,7 +203,7 @@ test('drop: copyInto puts files under .jade/attachments with safe names and neve
   const f = path.join(d, 'my notes (1).txt'); fs.writeFileSync(f, 'hello');
   const c = drop.classify([f], root);
   const [copy] = drop.copyInto(c.items, root, 1234);
-  assert.ok(copy.startsWith(path.join(fs.realpathSync(root), '.jade', 'attachments')));
+  assert.ok(copy.startsWith(path.join(fs.realpathSync.native(root), '.jade', 'attachments')));
   assert.match(path.basename(copy), /^[A-Za-z0-9._-]+$/);
   assert.equal(fs.readFileSync(copy, 'utf8'), 'hello');
   assert.throws(() => drop.copyInto(c.items, root, 1234), /EEXIST/);
