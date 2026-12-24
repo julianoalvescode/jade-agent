@@ -44,12 +44,15 @@ def save_session(sess, agent, title: str, status: str, tags: list | None = None)
         "time": time.strftime("%Y-%m-%dT%H:%M:%S"), "project": str(sess.root.name),
         "tokens_in": agent.usage.input_tokens, "tokens_out": agent.usage.output_tokens, "cost_estimate_usd": round(agent.cost, 6),
         "phase": sess.phase, "critique": sess.critique, "verdict": sess.verdict, "checks": sess.checks,
-        "transcript": agent.transcript,
+        "transcript": agent.transcript, "backend": getattr(getattr(agent, "backend", None), "name", "api"),
     }
     if tags:
         data["tags"] = list(tags)
     p = d / (time.strftime("%Y%m%d-%H%M%S") + ".json")
     p.write_text(redact(json.dumps(data, indent=1, default=str)), encoding="utf-8")
+    from . import recall
+
+    recall.index_saved(p)  # cross-session recall; never raises
     return p
 
 

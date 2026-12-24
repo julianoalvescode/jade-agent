@@ -265,6 +265,7 @@ function registerIpc() {
   handle('jade:sideAsk', async (p) => call('side_ask', v.textOnly(p), 15000));
   handle('jade:compare', async (p) => call('compare', v.compare(p), 30000));
   handle('jade:setAutoReview', async (p) => call('set_auto_review', v.autoReview(p)));
+  require('./recall').register({ handle, call }); // cross-session recall: search, summarize, rebuild, setting
   handle('jade:schedulesList', async () => scheduler.list());
   handle('jade:scheduleSave', async (p) => {
     const s = v.schedule(p);
@@ -878,6 +879,7 @@ async function tour() {
     await tourPages(js, until, shot);
     await require('./verify-tour').tourVerify({ panes: verifyPanes, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await tourConnect(js, until, shot);
+    await require('./recall-tour').tourRecall({ js, until, shot });
     await require('./reports-tour').tourReports({ reports: reportsApi, js, until, shot, shotDir: SHOT_DIR });
     await tourAuto(js, until, shot, sleep);
   await tourMcp(js, until, shot, sleep);

@@ -543,6 +543,7 @@
       ['yolo', 'No approvals, no sandbox', 'The AI runs tools on its own: it can delete files, push code and call the network. Only for Claude Code, Codex and Kiro. Turning it on always shows a confirmation, every time.'],
     ];
     if (J.auto && J.auto.securityRow) p.appendChild(J.auto.securityRow());
+    if (J.recall && J.recall.settingRow) p.appendChild(J.recall.settingRow());
     cards.forEach(([mode, title, text]) => {
       const c = el('article', 'sec-card' + (mode === 'yolo' ? ' sec-yolo' : ''));
       const top = el('div', 'sec-top');

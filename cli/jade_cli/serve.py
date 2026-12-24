@@ -12,6 +12,7 @@ Requests (one JSON object per line, `id` is echoed in the `reply`):
   gh_status   gh_checks   gh_pr_create   ado_status   ado_work_item   ado_my_items   ado_pr_status   (Connections: serve_connect.py)
   report_data {from, to, sources, project?, group_by}   report_export {format, data, path}   (reports: serve_reports.py)
   compare {text, targets}   set_auto_review {enabled}   (serve_auto.py)   start_session also takes tags: ["scheduled"]
+  recall_search {query, limit?, project?, backend?, since?, until?}   recall_summary {session_id | hits, query?}   recall_rebuild   set_recall {enabled}   (serve_recall.py)
   mcp_catalog   mcp_test {server}   (serve_mcp.py)   start_session also takes mcp_servers: [{id, transport, command, args, url, env, headers, enabled, write}]
 Events: reply, uplinks, session, phase, text_delta, tool_call, diff, approval_request, usage, critique, verdict,
         status, error, doctor, history, done, agents_plan, agent_start, agent_text, agent_tool, agent_done, agents_done
@@ -46,6 +47,7 @@ from .serve_connect import ConnectMixin
 from .serve_reports import ReportsMixin
 from .serve_auto import AutoMixin
 from .serve_mcp import McpMixin, start_hub
+from .serve_recall import RecallMixin
 from .ui import PHASES
 
 ACCESS = ("read", "edit", "yolo")
@@ -116,7 +118,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin):
+class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, RecallMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider
@@ -300,6 +302,7 @@ class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMix
         if not isinstance(tags, list) or any(t not in ("scheduled",) for t in tags):
             raise ValueError("tags may only contain scheduled")
         rt.tags = list(dict.fromkeys(tags))
+        rt.recall = self.recall_on
         self.rt = rt
         brief = rt.start_memory(req.get("title") or f"{root.name} session") if req.get("memory", True) else ""
         rt.build_agent(brief)
