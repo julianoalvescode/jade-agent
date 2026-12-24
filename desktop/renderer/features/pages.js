@@ -51,8 +51,8 @@
   }
 
   // -- halftone art (same dot style as the chat banner, drawn from a small function) -----------------
-  const DOT = '#b9b9d6';
-  const BG = '#1f1fff';
+  const tok = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(); // --ht-dot, --ht-bg: the theme's art colors
+  const arts = new Set(); // live canvases: a theme change draws them again
   const SHAPES = {
     rings: (x, y, c) => { const d = Math.hypot(x - c.x, y - c.y); return Math.max(0, (0.5 + 0.5 * Math.cos(d * 0.7)) * Math.max(0, 1 - d / (c.r * 1.2))); },
     waves: (x, y, c) => Math.max(0, (Math.sin(x * 0.45 + y * 0.25) + Math.sin(y * 0.6) + 2) / 4 * Math.max(0, 1 - Math.abs(x - c.x) / (c.r * 1.6))),
@@ -64,13 +64,20 @@
     wrap.setAttribute('aria-hidden', 'true');
     const canvas = el('canvas');
     wrap.appendChild(canvas);
+    canvas.dataset.shape = shape;
+    paintArt(canvas);
+    arts.add(canvas);
+    return wrap;
+  }
+  function paintArt(canvas) {
+    const shape = canvas.dataset.shape;
     const cell = 6, cols = 40, rows = 14, dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = cols * cell * dpr; canvas.height = rows * cell * dpr;
     const c = canvas.getContext('2d');
-    if (!c) return wrap;
-    c.scale(dpr, dpr);
-    c.fillStyle = BG; c.fillRect(0, 0, cols * cell, rows * cell);
-    c.fillStyle = DOT;
+    if (!c) return;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = tok('--ht-bg'); c.fillRect(0, 0, cols * cell, rows * cell);
+    c.fillStyle = tok('--ht-dot');
     const fn = SHAPES[shape] || SHAPES.blob;
     const ctr = { x: cols / 2, y: rows / 2, r: rows * 0.9 };
     for (let y = 0; y < rows; y++) {
@@ -80,8 +87,8 @@
         c.beginPath(); c.arc((x + 0.5) * cell, (y + 0.5) * cell, (cell / 2) * 1.05 * Math.sqrt(k), 0, 7); c.fill();
       }
     }
-    return wrap;
   }
+  window.addEventListener('jade-theme', () => arts.forEach((cv) => { if (cv.isConnected) paintArt(cv); else arts.delete(cv); }));
   function stateBox(shape, title, text, action) {
     const box = el('div', 'page-state');
     box.appendChild(art(shape));
@@ -475,6 +482,7 @@
   }
 
   function tabAppearance(p) {
+    if (J.themes) { const box = el('div', 'th-picker'); p.appendChild(box); J.themes.renderPicker(box); } // theme picker (features/themes.js)
     p.appendChild(row('Font size', 'Text size in the chat and on these pages.',
       seg('Font size', [['s', 'S', 'Small'], ['m', 'M', 'Medium'], ['l', 'L', 'Large']], prefs.fontSize, (v) => savePrefs({ fontSize: v }))));
     p.appendChild(row('Density', 'Compact fits more on the screen.',

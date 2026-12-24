@@ -34,63 +34,21 @@
 
   const FONT = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
-  function defineTheme() {
-    monaco.editor.defineTheme('jade-dark', {
-      base: 'vs-dark',
-      inherit: true,
-      rules: [
-        { token: '', foreground: 'e6e6f5' },
-        { token: 'comment', foreground: '6f6fa3', fontStyle: 'italic' },
-        { token: 'keyword', foreground: '9d9dff' },
-        { token: 'keyword.control', foreground: 'b49dff' },
-        { token: 'string', foreground: '7be0b0' },
-        { token: 'string.escape', foreground: '5fc9d6' },
-        { token: 'number', foreground: 'ffb86b' },
-        { token: 'regexp', foreground: 'ff8fa3' },
-        { token: 'type', foreground: '7ad7ff' },
-        { token: 'type.identifier', foreground: '7ad7ff' },
-        { token: 'identifier', foreground: 'e6e6f5' },
-        { token: 'delimiter', foreground: 'a8a8cf' },
-        { token: 'tag', foreground: '9d9dff' },
-        { token: 'attribute.name', foreground: '7ad7ff' },
-        { token: 'attribute.value', foreground: '7be0b0' },
-        { token: 'metatag', foreground: 'b49dff' },
-        { token: 'variable', foreground: 'e6e6f5' },
-        { token: 'predefined', foreground: '7ad7ff' },
-      ],
-      colors: {
-        'editor.background': '#0e0e26',
-        'editor.foreground': '#e6e6f5',
-        'editorLineNumber.foreground': '#5c5c8c',
-        'editorLineNumber.activeForeground': '#c9c9ff',
-        'editor.lineHighlightBackground': '#16163a',
-        'editor.lineHighlightBorder': '#16163a',
-        'editor.selectionBackground': '#1f1fff55',
-        'editor.inactiveSelectionBackground': '#1f1fff30',
-        'editor.findMatchBackground': '#ffb86b55',
-        'editor.findMatchHighlightBackground': '#9d9dff33',
-        'editorCursor.foreground': '#9d9dff',
-        'editorIndentGuide.background1': '#26264a',
-        'editorIndentGuide.activeBackground1': '#4a4a85',
-        'editorBracketMatch.background': '#1f1fff44',
-        'editorBracketMatch.border': '#9d9dff',
-        'editorWidget.background': '#14143a',
-        'editorWidget.border': '#3a3a78',
-        'editorSuggestWidget.background': '#14143a',
-        'editorSuggestWidget.selectedBackground': '#26264a',
-        'editorHoverWidget.background': '#14143a',
-        'input.background': '#0b0b1f',
-        'input.border': '#3a3a78',
-        'focusBorder': '#3b3bd4',
-        'scrollbarSlider.background': '#9d9dff22',
-        'scrollbarSlider.hoverBackground': '#9d9dff44',
-        'minimap.background': '#0e0e26',
-        'diffEditor.insertedTextBackground': '#2fbf7133',
-        'diffEditor.removedTextBackground': '#ff5c7a33',
-        'diffEditor.insertedLineBackground': '#2fbf7118',
-        'diffEditor.removedLineBackground': '#ff5c7a18',
-      },
-    });
+  // The theme comes from the page (features/themes.js builds it from the active Jade theme: core.monacoTheme). This frame has no colors of
+  // its own: until the first 'theme' message it shows Monaco's plain dark theme. Only #hex colors are accepted, only known CSS variables are set.
+  const HEX = /^#[0-9a-fA-F]{3,8}$/;
+  const FRAME_VARS = ['win', 'text', 'muted'];
+  function defineTheme(data, vars) {
+    if (data && typeof data === 'object') {
+      const colors = {};
+      for (const [k, v] of Object.entries(data.colors || {})) if (typeof v === 'string' && HEX.test(v)) colors[k] = v;
+      const rules = (Array.isArray(data.rules) ? data.rules : []).filter((r) => r && typeof r.token === 'string' && (r.foreground === undefined || /^[0-9a-fA-F]{6}$/.test(r.foreground)))
+        .map((r) => ({ token: r.token, foreground: r.foreground, ...(r.fontStyle === 'italic' ? { fontStyle: 'italic' } : {}) }));
+      monaco.editor.defineTheme('jade-dark', { base: data.base === 'vs' ? 'vs' : 'vs-dark', inherit: true, rules, colors });
+    } else monaco.editor.defineTheme('jade-dark', { base: 'vs-dark', inherit: true, rules: [], colors: {} });
+    monaco.editor.setTheme('jade-dark');
+    const root = document.documentElement.style;
+    for (const k of FRAME_VARS) if (vars && typeof vars[k] === 'string' && HEX.test(vars[k])) root.setProperty('--' + k, vars[k]);
   }
 
   const common = () => ({
@@ -302,6 +260,7 @@
       case 'diffNav': if (mode === 'diff') diff.goToDiff(m.dir === 'prev' ? 'previous' : 'next'); break;
       case 'diffRevert': if (mode === 'diff') revertHunk(); break;
       case 'settings': applySettings(m.settings || {}); break;
+      case 'theme': defineTheme(m.monaco, m.vars); break;
       case 'run': {
         if (!RUN.has(m.action)) break;
         const ed = mode === 'diff' ? diff.getModifiedEditor() : editor;
@@ -327,7 +286,7 @@
   require.config({ paths: { vs: '../assets/monaco/vs' } });
   require(['vs/editor/editor.main'], function () {
     monaco = window.monaco || self.monaco;
-    defineTheme();
+    defineTheme(null, null);
     configureTypescript();
     wire();
     setMode('empty');

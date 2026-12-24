@@ -15,7 +15,7 @@
   const DRAFT_PROMPT = 'Draft the PR title and body';
 
   // -- pure helpers --------------------------------------------------------------
-  /** A work item number from "1234", "#1234" or a dev.azure.com / visualstudio.com work item URL. Null when it is none of those. */
+  /** A work item number from "1234", "#" plus the number, or a dev.azure.com / visualstudio.com work item URL. Null when it is none of those. */
   function parseWorkItemId(text) {
     const s = String(text === undefined || text === null ? '' : text).trim();
     let m = /^#?(\d{1,10})$/.exec(s);

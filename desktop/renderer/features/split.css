@@ -12,7 +12,7 @@
 .sp-split.row > .sp-gutter::after { width: 2px; height: 32px; }
 .sp-split.col > .sp-gutter::after { height: 2px; width: 32px; }
 .sp-gutter:hover::after, .sp-gutter:focus-visible::after, .sp-host.sizing .sp-gutter::after { background: var(--link); }
-.sp-gutter:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.sp-gutter:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 .sp-leaf { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--win); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 .sp-leaf.focus { border-color: var(--link); }
@@ -23,14 +23,14 @@
 .sp-kind:not([hidden]) + .sp-acts { margin-left: auto; }
 .sp-acts { display: flex; gap: 4px; margin-left: auto; }
 .sp-btn { min-width: 24px; min-height: 24px; padding: 0 4px; background: transparent; color: var(--muted); border: 0; border-radius: 4px; font-size: 14px; line-height: 1; }
-.sp-btn:hover { color: #fff; background: rgba(157, 157, 255, 0.18); }
+.sp-btn:hover { color: var(--strong); background: color-mix(in srgb, var(--link) 18%, transparent); }
 .sp-body { position: relative; flex: 1 1 0; min-height: 0; min-width: 0; overflow: auto; }
 .sp-body > .vf-pane { height: 100%; }
 .sp-chatbody { display: flex; flex-direction: column; overflow: hidden; }
 .sp-chatbody > .chat { flex: 1 1 0; min-height: 0; padding: 24px 16px; }
 .sp-chatbody > .composer { flex: 0 0 auto; padding: 8px 16px 16px; }
 .sp-note { margin: 0; padding: 16px; color: var(--muted); font-size: 14px; }
-.sp-zone { position: absolute; inset: 0; z-index: 4; pointer-events: none; border: 2px dashed var(--link); background: rgba(31, 31, 255, 0.12); }
+.sp-zone { position: absolute; inset: 0; z-index: 4; pointer-events: none; border: 2px dashed var(--link); background: color-mix(in srgb, var(--blue) 12%, transparent); }
 .sp-zone[data-edge='left'] { right: 50%; }
 .sp-zone[data-edge='right'] { left: 50%; }
 .sp-zone[data-edge='top'] { bottom: 50%; }
@@ -42,12 +42,12 @@
 .sp-changes-sum { flex: 1; font-size: 13px; color: var(--muted); }
 .sp-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 40%; overflow: auto; flex: 0 0 auto; }
 .sp-file { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px; text-align: left; background: transparent; border: 0; border-radius: 4px; font: 13px var(--font-mono); }
-.sp-file:hover { background: rgba(157, 157, 255, 0.14); }
+.sp-file:hover { background: color-mix(in srgb, var(--link) 14%, transparent); }
 .sp-fname { flex: 1; overflow-wrap: anywhere; }
 .sp-num { color: var(--muted); font-size: 12px; }
 .sp-letter { display: inline-block; min-width: 16px; text-align: center; color: var(--link); font-weight: 600; }
 .sp-diff { flex: 1 1 0; min-height: 80px; margin: 0; padding: 8px; overflow: auto; background: var(--field); border: 1px solid var(--line); border-radius: 4px; font: 12px/1.5 var(--font-mono); }
 .sp-ln { display: block; white-space: pre; }
-.sp-ln.add { color: #fff; background: rgba(31, 31, 255, 0.35); }
-.sp-ln.del { color: var(--muted); background: rgba(255, 255, 255, 0.07); text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.3); }
+.sp-ln.add { color: var(--strong); background: color-mix(in srgb, var(--diff-add) 22%, transparent); }
+.sp-ln.del { color: var(--muted); background: color-mix(in srgb, var(--diff-del) 16%, transparent); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--strong) 30%, transparent); }
 .sp-ln.hunk { color: var(--link); }

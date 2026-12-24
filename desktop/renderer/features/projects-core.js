@@ -12,7 +12,8 @@
 
   const MAX_PROJECTS = 300; // a workspace folder can hold up to 200 repositories
   const MAX_GROUPS = 40;
-  const COLORS = ['#9d9dff', '#6fb7e9', '#7fd1ae', '#f2c14e', '#ef8354', '#d77fa1', '#c3c3d9', '#ffffff'];
+  // color-lint-allow: these are the stored ids of the eight swatches (settings keep them); they are never painted. cssColor() gives the theme's --chart-N.
+const COLORS = ['#9d9dff', '#6fb7e9', '#7fd1ae', '#f2c14e', '#ef8354', '#d77fa1', '#c3c3d9', '#ffffff']; // color-lint-allow
   const SIDES = ['left', 'right'];
   const DENSITY = ['compact', 'comfortable'];
   const ID = /^[pg]\d{1,5}$/;
@@ -241,6 +242,8 @@
     const m = /[\p{L}\p{N}]/u.exec(String(nameText || ''));
     return m ? m[0].toLocaleUpperCase() : '?';
   }
+  /** The CSS value that paints a stored swatch: the theme's chart color of the same position. */
+  const cssColor = (c) => `var(--chart-${Math.max(0, COLORS.indexOf(c)) + 1})`;
   /** Badge colour: the project's own colour when it is one of the palette, else a stable pick from the name. */
   function badgeColor(p) {
     if (p && COLORS.includes(p.color)) return p.color;
@@ -311,5 +314,5 @@
       && !state.groups.some((g) => g.root && norm(g.root) === norm(p.path)));
   }
 
-  return { initial, reduce, sanitize, convertible, rows, wtStatus, norm, relTime, toSec, badgeLetter, badgeColor, wtLabel, hiddenOf, isStale, COLORS, MAX_PROJECTS, MAX_GROUPS, MANY_HIDDEN, ACTIVE };
+  return { initial, reduce, sanitize, convertible, rows, wtStatus, norm, relTime, toSec, badgeLetter, badgeColor, wtLabel, hiddenOf, isStale, COLORS, cssColor, MAX_PROJECTS, MAX_GROUPS, MANY_HIDDEN, ACTIVE };
 }));
