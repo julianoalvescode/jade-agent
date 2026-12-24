@@ -157,13 +157,13 @@
       ]
     },
     {
-      "name": "env",
+      "name": "db",
       "group": "Work",
-      "summary": "the project's Docker or Podman environment",
-      "usage": "jade env status|up|down|logs|exec|init|check|connect",
+      "summary": "look at the project's databases",
+      "usage": "jade db list|query",
       "examples": [
-        "jade env init --template node",
-        "jade env up"
+        "jade db list",
+        "jade db query app.db 'SELECT 1'"
       ]
     },
     {

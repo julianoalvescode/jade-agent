@@ -92,6 +92,25 @@ Jade drives the official CLIs you are logged in to. It never reads their tokens 
 | `jade app` | drive the running app from the terminal | `jade app ...` |
 | Memory, Skills, Settings | project memory, skill viewer, tabs General / Appearance / Engine / Security / Connections / About | pages |
 
+### Database
+
+The **Database** page browses, queries and edits the databases of the current project. Drivers: PostgreSQL, MySQL / MariaDB, SQL Server and SQLite (all pure JavaScript or built into Electron, so the Windows, Linux and macOS builds need no native module).
+
+| Part | What it does |
+|---|---|
+| Connections | One list per project. Type, host, port, database, user, SSL and an optional SSH tunnel alias. **Test connection** before saving. Hints are read from docker-compose files, `application.yml`, `.env.example` and SQLite files in the project. Real `.env` files are never read. |
+| Passwords | Typed into a write-only box and stored with the operating system keychain (Electron safeStorage). They never go to a project file, a log, an error message or the page. |
+| Explorer | Schemas, tables and views with a search box. Structure shows type, null, primary key, foreign key and indexes. |
+| SQL editor | The same Monaco frame as the Code page. `Ctrl+Enter` runs the selection or the statement at the cursor, `Ctrl+Shift+Enter` runs everything. History and saved queries (per project, kept outside the project folder). |
+| Results | Virtualized grid, click a header to sort, NULL is shown apart from an empty text, copy a cell or all rows, export CSV, JSON or XLSX. A SELECT without a limit gets `LIMIT 200`; **Show up to 1000 rows** raises it. Time and row count under the grid. |
+| Editing | For a table with a primary key, double-click a cell. Changes are staged as pending changes with the SQL preview, then **Apply in a transaction** (all or nothing, parameterized) or **Discard**. |
+| Safety | Read-only per connection (on by default for the `prod` and `uat` tags), a confirm dialog for DROP, TRUNCATE, ALTER and for DELETE or UPDATE without WHERE, a statement timeout, Cancel, and a maximum row count. |
+| Ask Jade | Writes, explains or optimizes SQL. Jade gets table and column names only. Sample rows go along only if you tick the box, and emails, long numbers and columns named like password or token are masked. The text lands in the chat box and you press Send. |
+| Explain | Shows the execution plan of the statement at the cursor without running it. |
+| Terminal | `jade db list` shows connection hints; `jade db query <file.db> "<SELECT ...>"` runs one read-only query on a SQLite file. |
+
+Not included: Oracle, MongoDB and Redis (they need heavier drivers).
+
 ### Permission modes
 
 | Mode | Claude Code | Codex | Kiro | API key |
