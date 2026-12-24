@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FAQ | Jade</title>
+  <meta name="description" content="Is Jade safe, does she need an API key, who approves edits, and what does a whole critical team mean.">
+  <meta property="og:title" content="FAQ | Jade">
+  <meta property="og:description" content="Is Jade safe, does she need an API key, who approves edits, and what does a whole critical team mean.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jade Agent">
+  <meta property="og:url" content="https://julianoalvescode.github.io/jade-agent/faq/">
+  <meta property="og:image" content="https://julianoalvescode.github.io/jade-agent/assets/desktop-hero.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0b0b1f">
+  <link rel="canonical" href="https://julianoalvescode.github.io/jade-agent/faq/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="../styles.css">
+  <script>document.documentElement.classList.replace('no-js', 'js');</script>
+</head>
+<body data-page="faq" data-root="../">
+  <a class="skip-link" href="#main">Skip to content</a>
+  
+  <header class="site-header">
+    <nav class="container nav" aria-label="Main">
+      <ul class="nav-links nav-left" id="nav-links" data-nav-links>
+        <li><a href="../desktop/">Desktop</a></li>
+        <li><a href="../cli/">CLI</a></li>
+        <li><a href="../skills/">Skills</a></li>
+        <li><a href="../roles/">Roles</a></li>
+        <li class="nav-m"><a href="../docs/">Docs</a></li>
+        <li class="nav-m"><a href="../changelog/">Changelog</a></li>
+        <li class="nav-m"><a href="../faq/" aria-current="page">FAQ</a></li>
+        <li class="nav-m"><a href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
+      </ul>
+      <a class="wordmark" href="../" aria-label="Jade Agent, home" translate="no"><span>Jade</span><span>Agent</span></a>
+      <ul class="nav-links nav-right">
+        <li><a href="../docs/">Docs</a></li>
+        <li><a href="../changelog/">Changelog</a></li>
+        <li><a href="../faq/" aria-current="page">FAQ</a></li>
+        <li><a class="nav-box" href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
+      </ul>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" data-nav-toggle>
+        <span class="sr-only">Menu</span>
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="page-head" aria-labelledby="page-title">
+      <div class="container">
+        <p class="eyebrow">FAQ</p>
+        <h1 class="display" id="page-title">Questions</h1>
+        <p class="lead">Short answers about safety, logins, approvals and the team lifecycle.</p>
+      </div>
+    </section>
+    <section class="section alt">
+      <div class="container faq-wrap">
+        <div class="faq">
+          <details>
+            <summary>Is Jade safe to run on my repo?</summary>
+            <p>She does not open <code>.env</code> or print secrets. She asks before writing to Jira, Confluence or GitHub, never force pushes and never skips required checks. Infrastructure, permissions and deploys need an explicit request.</p>
+          </details>
+          <details>
+            <summary>Does Jade need an API key?</summary>
+            <p>No. The <span translate="no">jade</span> CLI can drive the Claude Code, Codex or Kiro CLI that you already logged in to, so your plan or credits are used and Jade bills nothing. An Anthropic or OpenAI-compatible API key is an option, with an estimated cost and a budget limit.</p>
+          </details>
+          <details>
+            <summary>Does Jade read my Claude or ChatGPT login?</summary>
+            <p>No. Jade never opens another app’s tokens, cookies or credential files and calls no private endpoint. She runs the official CLIs in their documented headless modes and asks each one for its own login status. Detection never sends a prompt.</p>
+          </details>
+          <details>
+            <summary>Is there a desktop app?</summary>
+            <p>Yes. Jade Desktop is an app for Windows, macOS and Linux with a chat window on the same engine as the CLI. It needs Python 3.10+ and one AI you are logged in to. Download it from the Desktop page; the builds are unsigned for now, so Windows SmartScreen and macOS ask you to confirm.</p>
+          </details>
+          <details>
+            <summary>Who approves edits?</summary>
+            <p>By default the AI runs in a read-only plan mode. <code>--auto</code> lets it edit files, and <code>--yolo</code> removes approvals and the sandbox, with a red warning. With an API key Jade shows a colored diff and asks you for every edit and command; delete, push and network commands always ask.</p>
+          </details>
+          <details>
+            <summary>What does “a whole critical team” mean?</summary>
+            <p>On every task that changes behavior, Jade runs a lifecycle from intake to close and answers five questions with evidence: does the rule make sense, does it break a business rule, does the back end support it, is the UI/UX good, and how do we prove it. Depth grows with risk.</p>
+          </details>
+          <details>
+            <summary>Does Jade change my back end?</summary>
+            <p>Only when the back end is part of the request. Otherwise she checks the contract, names the owner of the gap and records the dependency.</p>
+          </details>
+          <details>
+            <summary>What if she lacks access to something?</summary>
+            <p>She lists the blind spot, asks for the repo, board or dashboard with a reason, and keeps going with what does not depend on it. Work that does need it is marked BLOCKED.</p>
+          </details>
+          <details>
+            <summary>What if the OpenSpec CLI is not installed?</summary>
+            <p>Jade asks you once to install it. Meanwhile she writes the change files by hand in the same structure and marks <code>openspec validate</code> as NOT RUN.</p>
+          </details>
+          <details>
+            <summary>Will it overwrite my CLAUDE.md, AGENTS.md or .mcp.json?</summary>
+            <p>No. The installer reports conflicts before writing. With <code>--replace</code> it keeps a backup of every file it changes.</p>
+          </details>
+          <details>
+            <summary>Are the community skills trusted?</summary>
+            <p>Each one is pinned to an exact commit and checked by name. The installer never runs third-party scripts. Pinning gives traceability; it is not a security audit.</p>
+          </details>
+                  <details>
+            <summary>Where do I download the desktop app?</summary>
+            <p>On the <a href="../desktop/">Desktop page</a>. It reads the latest release from GitHub and shows a button for your system. If GitHub cannot be reached, the buttons open the releases page.</p>
+          </details>
+          <details>
+            <summary>Where do the commands, skills and release notes on this site come from?</summary>
+            <p>From the repository. <code>python site/build-data.py</code> regenerates the JSON files in <code>site/data/</code> from the CLI, the skill files and the GitHub releases. The docs are the Markdown files in <code>docs/</code>, rendered in your browser.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-meta">
+        <p>Jade 2.6.1 · the agent that thinks like a team</p>
+        <ul>
+          <li><a href="../desktop/">Desktop</a></li>
+          <li><a href="../cli/">CLI</a></li>
+          <li><a href="../skills/">Skills</a></li>
+          <li><a href="../roles/">Roles</a></li>
+          <li><a href="../docs/">Docs</a></li>
+          <li><a href="../changelog/">Changelog</a></li>
+          <li><a href="../faq/">FAQ</a></li>
+          <li><a href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
+          <li><a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a></li>
+        </ul>
+      </div>
+      <p class="footer-word" aria-hidden="true">JADE</p>
+    </div>
+  </footer>
+
+  <script src="../script.js" defer></script>
+</body>
+</html>

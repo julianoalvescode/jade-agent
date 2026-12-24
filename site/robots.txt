@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://julianoalvescode.github.io/jade-agent/sitemap.xml

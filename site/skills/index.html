@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jade skills | Search the team&#x27;s skills</title>
+  <meta name="description" content="Search the Jade skills: team, workflow, front end, back end, security, SRE, QA and more. Each is a plain Markdown file.">
+  <meta property="og:title" content="Jade skills | Search the team&#x27;s skills">
+  <meta property="og:description" content="Search the Jade skills: team, workflow, front end, back end, security, SRE, QA and more. Each is a plain Markdown file.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jade Agent">
+  <meta property="og:url" content="https://julianoalvescode.github.io/jade-agent/skills/">
+  <meta property="og:image" content="https://julianoalvescode.github.io/jade-agent/assets/desktop-hero.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0b0b1f">
+  <link rel="canonical" href="https://julianoalvescode.github.io/jade-agent/skills/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="../styles.css">
+  <script>document.documentElement.classList.replace('no-js', 'js');</script>
+</head>
+<body data-page="skills" data-root="../">
+  <a class="skip-link" href="#main">Skip to content</a>
+  
+  <header class="site-header">
+    <nav class="container nav" aria-label="Main">
+      <ul class="nav-links nav-left" id="nav-links" data-nav-links>
+        <li><a href="../desktop/">Desktop</a></li>
+        <li><a href="../cli/">CLI</a></li>
+        <li><a href="../skills/" aria-current="page">Skills</a></li>
+        <li><a href="../roles/">Roles</a></li>
+        <li class="nav-m"><a href="../docs/">Docs</a></li>
+        <li class="nav-m"><a href="../changelog/">Changelog</a></li>
+        <li class="nav-m"><a href="../faq/">FAQ</a></li>
+        <li class="nav-m"><a href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
+      </ul>
+      <a class="wordmark" href="../" aria-label="Jade Agent, home" translate="no"><span>Jade</span><span>Agent</span></a>
+      <ul class="nav-links nav-right">
+        <li><a href="../docs/">Docs</a></li>
+        <li><a href="../changelog/">Changelog</a></li>
+        <li><a href="../faq/">FAQ</a></li>
+        <li><a class="nav-box" href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
+      </ul>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" data-nav-toggle>
+        <span class="sr-only">Menu</span>
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="page-head" aria-labelledby="page-title">
+      <div class="container">
+        <p class="eyebrow">Skills</p>
+        <h1 class="display" id="page-title">Jade skills</h1>
+        <p class="lead">Each skill is one plain Markdown file that your AI client loads at the step that needs it. Search by name or by what they do.</p>
+      </div>
+    </section>
+    <section class="section alt" aria-label="Skill list">
+      <div class="container">
+        <div class="filter" data-filter hidden>
+          <label class="sr-only" for="skill-search">Search skills</label>
+          <input id="skill-search" type="search" placeholder="Search skills" autocomplete="off">
+          <div class="chips-row" data-chips role="group" aria-label="Skill groups"></div>
+        </div>
+        <p class="sr-only" role="status" aria-live="polite" data-status></p>
+        <ul class="skills" data-skills></ul>
+        <p class="empty" data-empty hidden>No skill matches. Clear the search to see them all.</p>
+        <p class="empty" data-fail hidden>The skill list could not load. Browse them on <a href="https://github.com/julianoalvescode/jade-agent/tree/main/skills">GitHub</a>.</p>
+        <noscript><p class="empty">The skill list needs JavaScript. Browse the skills on <a href="https://github.com/julianoalvescode/jade-agent/tree/main/skills">GitHub</a>.</p></noscript>
+      </div>
+    </section>
+    <section class="section" aria-labelledby="use-title">
+      <div class="container">
+        <h2 class="sub-display" id="use-title">Use them</h2>
+        <p class="lead">Install the skills in your client, then ask: <q>Use the Jade agent to implement ticket PROJ-123.</q> The roles that apply to the risk of the task load their skills on their own. See <a href="../roles/">roles</a> and the <a href="../docs/?doc=install">install guide</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-meta">
+        <p>Jade 2.6.1 · the agent that thinks like a team</p>
+        <ul>
+          <li><a href="../desktop/">Desktop</a></li>
+          <li><a href="../cli/">CLI</a></li>
+          <li><a href="../skills/">Skills</a></li>
+          <li><a href="../roles/">Roles</a></li>
+          <li><a href="../docs/">Docs</a></li>
+          <li><a href="../changelog/">Changelog</a></li>
+          <li><a href="../faq/">FAQ</a></li>
+          <li><a href="https://github.com/julianoalvescode/jade-agent">GitHub</a></li>
+          <li><a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a></li>
+        </ul>
+      </div>
+      <p class="footer-word" aria-hidden="true">JADE</p>
+    </div>
+  </footer>
+
+  <script src="../script.js" defer></script>
+  <script src="../pages.js" defer></script>
+</body>
+</html>
