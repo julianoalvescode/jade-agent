@@ -509,6 +509,7 @@
     doctorBox = el('div', 'doctor');
     p.appendChild(doctorBox);
     if (doctorRows) paintDoctor(doctorRows); else doctorBox.appendChild(stateBox('grid', 'No doctor run yet', 'Run doctor to check Python, memory, skills and each AI.'));
+    if (J.runtime) J.runtime.renderInto(p);
     p.appendChild(el('p', 'muted small', 'Logins: claude auth login \u00b7 codex login \u00b7 kiro-cli login. API keys are read only from your environment and never shown here.'));
   }
   function runDoctor() {

@@ -13,6 +13,7 @@ Requests (one JSON object per line, `id` is echoed in the `reply`):
   report_data {from, to, sources, project?, group_by}   report_export {format, data, path}   (reports: serve_reports.py)
   compare {text, targets}   set_auto_review {enabled}   (serve_auto.py)   start_session also takes tags: ["scheduled" | "telegram"]
   recall_search {query, limit?, project?, backend?, since?, until?}   recall_summary {session_id | hits, query?}   recall_rebuild   set_recall {enabled}   (serve_recall.py)
+  runtime_test {runtime}   export_sessions {format, from, to, ids, path}   (serve_runtime.py)   start_session also takes runtime: {kind, image, host, path}
   mcp_catalog   mcp_test {server}   (serve_mcp.py)   start_session also takes mcp_servers: [{id, transport, command, args, url, env, headers, enabled, write}]
 Events: reply, uplinks, session, phase, text_delta, tool_call, diff, approval_request, usage, critique, verdict,
         status, error, doctor, history, done, agents_plan, agent_start, agent_text, agent_tool, agent_done, agents_done
@@ -52,6 +53,7 @@ from .serve_mcp import McpMixin, start_hub
 from .serve_services import ServicesMixin
 from .serve_recall import RecallMixin
 from .serve_learn import LearnMixin
+from .serve_runtime import RuntimeMixin, parse_runtime
 from .ui import PHASES
 
 ACCESS = ("read", "edit", "yolo")
@@ -122,7 +124,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin):
+class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin, RuntimeMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider
@@ -294,6 +296,7 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
         keys, routes = parse_keys(req.get("keys")), modelsmod.parse_routes(req.get("routes"))
         if req.get("provider") is not None and req["provider"] not in modelsmod.INFO:
             raise ValueError("unknown provider")
+        runtime = parse_runtime(req)
         root = self._root(req)
         self.close_session("replaced")
         args = SimpleNamespace(root=str(root), backend=backend, model=req.get("model") or None, auto=access == "edit", yolo=access == "yolo",
@@ -306,6 +309,8 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
         if access == "yolo" and not rt.bridge:
             raise ValueError("yolo is only for claude, codex and kiro backends")
         rt.agents_mode, rt.agents_max = amode, amax
+        if runtime is not None:
+            rt.cfg["runtime"] = runtime
         tags = req.get("tags", [])
         if not isinstance(tags, list) or any(t not in ("scheduled", "telegram") for t in tags):
             raise ValueError("tags may only contain scheduled or telegram")
