@@ -1,6 +1,6 @@
 'use strict';
 // Main-process side of Studio: design mode in the Preview view, rich file previews (images, PDF, Markdown, CSV, JSON), dictation,
-// theme packs and data-only plugins. The renderer only sends small validated requests; the page, the files and the audio are untrusted input.
+// data-only plugins (theme packs live in themes.js). The renderer only sends small validated requests; the page, the files and the audio are untrusted input.
 const { WebContentsView, session } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -12,7 +12,6 @@ const core = require('../renderer/studio-core');
 
 const WORLD = 1291; // the picker lives in its own JavaScript world: the page's scripts cannot see or change it
 const PDF_PARTITION = 'jade-pdf';
-const MAX_CUSTOM_THEMES = 10;
 const bad = (m) => { throw new v.ValidationError(m); };
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
@@ -33,8 +32,6 @@ function getPdfSession() {
   return pdfSession;
 }
 const isPdfSession = (s) => !!pdfSession && s === pdfSession;
-
-const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'theme';
 
 /** ctx: { handle, getWin, send, readSettings, writeSettings, pickedFiles, userData, dialog, preview, models, gateway } */
 function register(ctx) {
@@ -180,53 +177,8 @@ function register(ctx) {
     return { text: await S.postTranscription(req) };
   });
 
-  // ======================== themes ========================
-  const customThemes = () => { const t = readSettings().studioThemes; return Array.isArray(t) ? t.filter((x) => isObj(x) && typeof x.id === 'string' && core.validateTheme(x).ok) : []; };
-  function themeState() {
-    const custom = customThemes().map((t) => ({ ...core.validateTheme(t).theme, id: t.id }));
-    const all = [...core.BUILTIN_THEMES, ...custom];
-    const cur = readSettings().studioTheme;
-    return { themes: all, current: all.some((t) => t.id === cur) ? cur : 'jade-navy' };
-  }
-  handle('jade:themesState', async () => themeState());
-  handle('jade:themesSelect', async (p) => {
-    if (!isObj(p) || typeof p.id !== 'string') bad('id must be a string');
-    if (!themeState().themes.some((t) => t.id === p.id)) bad('unknown theme');
-    writeSettings({ studioTheme: p.id });
-    return themeState();
-  });
-  handle('jade:themesImport', async () => {
-    const r = await dialog.showOpenDialog(getWin(), { title: 'Import a Jade theme', properties: ['openFile'], filters: [{ name: 'Theme', extensions: ['json'] }] });
-    if (r.canceled || !r.filePaths[0]) return { canceled: true };
-    const f = r.filePaths[0];
-    if (fs.statSync(f).size > 20 * 1024) throw new Error('A theme file is at most 20 KB.');
-    let data;
-    try { data = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { throw new Error('That file is not valid JSON.'); }
-    const ok = core.validateTheme(data);
-    if (!ok.ok) throw new Error(ok.error);
-    const list = customThemes();
-    if (list.length >= MAX_CUSTOM_THEMES) throw new Error(`You can keep ${MAX_CUSTOM_THEMES} imported themes. Delete one first.`);
-    let id = 'custom-' + slug(ok.theme.name);
-    const used = new Set([...core.BUILTIN_THEMES, ...list].map((t) => t.id));
-    for (let i = 2; used.has(id); i += 1) id = `custom-${slug(ok.theme.name)}-${i}`;
-    writeSettings({ studioThemes: [...list, { id, ...ok.theme }], studioTheme: id });
-    return { canceled: false, id, warnings: ok.warnings, state: themeState() };
-  });
-  handle('jade:themesExport', async (p) => {
-    if (!isObj(p) || typeof p.id !== 'string') bad('id must be a string');
-    const t = themeState().themes.find((x) => x.id === p.id);
-    if (!t) bad('unknown theme');
-    const r = await dialog.showSaveDialog(getWin(), { title: 'Export this theme', defaultPath: path.join(readSettings().lastReportDir || require('electron').app.getPath('documents'), `${slug(t.name)}.jade-theme.json`), filters: [{ name: 'Theme', extensions: ['json'] }] });
-    if (r.canceled || !r.filePath) return { canceled: true };
-    const file = /\.json$/i.test(r.filePath) ? r.filePath : r.filePath + '.json';
-    fs.writeFileSync(file, JSON.stringify(core.themeFile(t), null, 2));
-    return { canceled: false, name: path.basename(file) };
-  });
-  handle('jade:themesDelete', async (p) => {
-    if (!isObj(p) || typeof p.id !== 'string' || !p.id.startsWith('custom-')) bad('only imported themes can be deleted');
-    writeSettings({ studioThemes: customThemes().filter((t) => t.id !== p.id), ...(readSettings().studioTheme === p.id ? { studioTheme: 'jade-navy' } : {}) });
-    return themeState();
-  });
+  // ======================== themes (src/themes.js) ========================
+  require('./themes').register(ctx);
 
   // ======================== plugins ========================
   const enabledFor = () => { const all = readSettings().studioPlugins; const m = isObj(all) && isObj(all[root()]) ? all[root()] : {}; return m; };

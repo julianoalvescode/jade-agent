@@ -32,7 +32,7 @@
 .side nav.side-nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 4px; padding-top: 8px; flex: none; }
 .side nav.side-nav .side-link { min-height: 32px; padding: 0 6px; gap: 6px; font-size: 13px; min-width: 0; }
 .side nav.side-nav .side-link.nav-hidden:not([aria-current="page"]) { display: none; }
-.side nav.side-nav .side-more[aria-expanded="true"] { color: #fff; background: rgba(157, 157, 255, 0.14); }
+.side nav.side-nav .side-more[aria-expanded="true"] { color: var(--strong); background: color-mix(in srgb, var(--link) 14%, transparent); }
 .more-dots { display: block; width: 16px; text-align: center; line-height: 16px; font-size: 16px; }
 @media (max-width: 1080px) { .side nav.side-nav { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (max-height: 640px) { .side nav.side-nav .side-link { min-height: 28px; } .side .wordmark { font-size: 24px; } .side .wordmark span:last-child { font-size: 16px; } }
@@ -44,8 +44,8 @@
 .sn-go { display: flex; align-items: center; gap: 8px; min-height: 32px; width: 100%; }
 .sn-ico { flex: none; }
 .sn-pin { min-height: 24px; min-width: 56px; padding: 0 8px; background: transparent; border: 1px solid var(--line); border-radius: 4px; color: var(--link); font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; }
-.sn-pin:hover { color: #fff; border-color: var(--link); }
-.sn-pin.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.sn-pin:hover { color: var(--strong); border-color: var(--link); }
+.sn-pin.on { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
 .sn-pin:disabled { opacity: 1; color: var(--muted); border-color: transparent; background: transparent; cursor: default; }
 
 /* ---- Composer: one auto-growing row (max 240 px) and a single tool row of 32 px controls --------------------------------------- */
@@ -66,9 +66,9 @@
 .chip, .opt, .opt-send, .copy, .att, .file-chip, .act { min-height: 32px; }
 
 /* ---- Keyboard focus is always visible, also on dark fills and inside scroll areas ----------------------------------------------- */
-:is(button, a, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+:is(button, a, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .side :is(button, input):focus-visible, .pr-rail :is(button, input):focus-visible { outline-offset: -2px; }
-.btn-primary:focus-visible { outline-color: #fff; box-shadow: 0 0 0 4px var(--blue); }
+.btn-primary:focus-visible { outline-color: var(--focus); box-shadow: 0 0 0 4px var(--blue); }
 
 /* ---- Pages never trap the scroll: the page host owns the vertical scroll, nothing inside it is taller than the window ------------ */
 .page-host { overscroll-behavior: contain; }

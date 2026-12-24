@@ -54,6 +54,13 @@
     return t;
   }
 
+  /** Paints the sheet with the app theme instead of the print palette. vars: { '--rp-ink': '#rrggbb', ... }, only the known names and hex values. */
+  const PAPER_VARS = ['--rp-ink', '--rp-muted', '--rp-accent', '--rp-on-accent', '--rp-line', '--rp-soft', '--rp-paper', '--rp-desk'];
+  window.setPaper = function setPaper(vars) {
+    if (!vars || typeof vars !== 'object') return;
+    for (const k of PAPER_VARS) if (typeof vars[k] === 'string' && /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(vars[k])) document.documentElement.style.setProperty(k, vars[k]);
+  };
+
   /** data: the engine result {rows, totals, meta}; options: {group_by}. */
   window.renderReport = function renderReport(result, options) {
     const d = C.normalize(result);

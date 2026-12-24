@@ -14,7 +14,7 @@
   const LABEL = { telegram: 'Telegram', slack: 'Slack', teams: 'Teams' };
   /** Paste this in Slack (api.slack.com/apps, Create New App, From a manifest). Kept equal to docs/slack-app-manifest.json by a test. */
   const SLACK_MANIFEST = JSON.stringify({
-    display_information: { name: 'Jade', description: 'Control Jade from your phone', background_color: '#1a1a1a' },
+    display_information: { name: 'Jade', description: 'Control Jade from your phone', background_color: '#1a1a1a' }, // color-lint-allow: the Slack app manifest asks for its own color
     features: { bot_user: { display_name: 'Jade', always_online: true }, app_home: { home_tab_enabled: false, messages_tab_enabled: true, messages_tab_read_only_enabled: false } },
     oauth_config: { scopes: { bot: ['app_mentions:read', 'chat:write', 'im:history', 'im:write', 'files:read'] } },
     settings: {

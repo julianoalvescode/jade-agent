@@ -3,9 +3,8 @@
 // Draws window.JADE_AVATAR (a data: URL) into every [data-art="avatar-wide"] box and, via jadeHalftone.face(),
 // into small square faces ([data-art="avatar-face"]). No dependencies.
 (function () {
-  const DOT = '#b9b9d6';
-  const RED = '#ff3a1e';
-  const BG = '#1f1fff';
+  // The art takes its colors from the theme (--ht-dot, --ht-eye, --ht-bg) each time it is drawn, so a theme change repaints it.
+  const tok = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
   // Pure helpers (unit-tested): the face is a square crop of the 600x800 art, on a grid of about 2 px cells.
   const FACE_CROP = { x: 10, y: 110, size: 580 }; // the gem is centred at 300,400 in the 600x800 art
@@ -20,7 +19,7 @@
     const s = document.createElement('canvas');
     s.width = cols; s.height = rows;
     const c = s.getContext('2d', { willReadFrequently: true });
-    c.fillStyle = '#000'; c.fillRect(0, 0, cols, rows);
+    c.fillRect(0, 0, cols, rows); // the default fill is black: the opaque base the art is sampled on, never shown
     paint(c, cols, rows);
     return c.getImageData(0, 0, cols, rows).data;
   };
@@ -31,6 +30,7 @@
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     const c = canvas.getContext('2d');
     c.scale(dpr, dpr);
+    const BG = tok('--ht-bg'); const DOT = tok('--ht-dot'); const RED = tok('--ht-eye');
     c.fillStyle = BG; c.fillRect(0, 0, w, h);
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
@@ -135,6 +135,7 @@
   renderAll.render = (el) => (el.dataset.art === 'avatar-face' ? renderFace(el) : render(el));
   window.jadeHalftone = renderAll;
   renderAll();
+  window.addEventListener('jade-theme', renderAll);
   let timer;
   window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(renderAll, 150); });
   // A change of display density (moving the window to another screen) needs a fresh, sharper draw.

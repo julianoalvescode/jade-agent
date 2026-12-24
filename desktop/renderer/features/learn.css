@@ -7,7 +7,7 @@
 .learn-body > p { margin: 0; }
 .learn-msg { margin: 0; min-height: 0; color: var(--muted); }
 .learn-msg:empty { display: none; }
-.learn-msg.learn-bad { color: #fff; padding: 4px 8px; border-left: 2px solid #fff; }
+.learn-msg.learn-bad { color: var(--strong); padding: 4px 8px; border-left: 2px solid var(--strong); }
 .learn-empty { padding: 16px; border: 1px dashed var(--line); border-radius: var(--radius); }
 .learn-empty p { margin: 0; }
 .learn-empty-title { font-weight: 600; color: var(--text); }
@@ -24,8 +24,8 @@
 .learn-pre, .learn-diff { margin: 0; max-height: 320px; overflow: auto; padding: 8px 16px; background: var(--field); border: 1px solid var(--line); border-radius: 4px; font: 12px/1.6 var(--font-mono); color: var(--text); white-space: pre; }
 .learn-pre:focus-visible, .learn-diff:focus-visible { outline: 2px solid var(--link); outline-offset: 0; }
 .d-line { display: inline; }
-.d-add { color: #fff; background: rgba(31, 31, 255, 0.45); }
-.d-del { color: var(--muted); background: rgba(255, 255, 255, 0.08); text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.4); }
+.d-add { color: var(--strong); background: color-mix(in srgb, var(--diff-add) 22%, transparent); }
+.d-del { color: var(--muted); background: color-mix(in srgb, var(--diff-del) 16%, transparent); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--strong) 40%, transparent); }
 .d-hunk { color: var(--link); }
 .d-file { color: var(--muted); }
 .learn-editor { display: flex; flex-direction: column; gap: 8px; }
