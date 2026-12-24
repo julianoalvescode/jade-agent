@@ -17,6 +17,10 @@ const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'star
 
 const LEARN = ['learnCandidates', 'learnEdit', 'learnApprove', 'learnReject', 'skillPatchList', 'skillPatchApprove', 'skillPatchReject', 'memorySuggest', 'memorySave', 'profileGet', 'profileSet', 'learnSettings'];
 INVOKE.push(...LEARN);
+const REMOTE = ['remoteState', 'remoteSshConfig', 'remoteHostSave', 'remoteHostRemove', 'remoteCheck', 'remoteInstall', 'remoteOpen', 'remoteClose', 'remoteProjectRemove',
+  'companionState', 'companionStart', 'companionStop', 'companionPair', 'companionRevoke', 'companionRevokeAll',
+  'botsState', 'botsRuleSave', 'botsRuleDelete', 'botsRuleToggle', 'botsMailSave', 'botsMailCheck', 'botsPollNow', 'botsRunNow'];
+INVOKE.push(...REMOTE);
 const STUDIO = ['studioDesign', 'fileOpen', 'fileBounds', 'fileClose', 'dictateStatus', 'dictateTranscribe', 'themesState', 'themesSelect', 'themesImport', 'themesExport', 'themesDelete', 'pluginsList', 'pluginsEnable'];
 INVOKE.push(...STUDIO);
 

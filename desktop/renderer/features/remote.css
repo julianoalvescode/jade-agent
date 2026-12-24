@@ -1,0 +1,44 @@
+/* Jade Desktop: Remote page (hosts, phone companion) and Bots page. Tokens from styles.css, 8-point grid. */
+
+.rm-root, .bt-root { display: flex; flex-direction: column; gap: 24px; }
+.rm-section, .bt-section { display: flex; flex-direction: column; gap: 16px; padding: 24px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.rm-head, .bt-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.rm-h, .bt-h { margin: 0; font: 300 32px/1.1 var(--font-display); color: var(--text); }
+.rm-sub { margin: 8px 0 0; font: 600 14px var(--font-body); color: var(--text); }
+.rm-empty { margin: 0; color: var(--muted); font-size: 14px; }
+.rm-grid, .bt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.rm-card, .bt-card { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--bg-alt); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.rm-top, .bt-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rm-title, .bt-title { margin: 0; font: 600 16px/1.4 var(--font-body); color: var(--text); overflow-wrap: anywhere; }
+.rm-detail { margin: 0; font: 12px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.rm-actions, .bt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rm-proj { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
+.rm-pname { flex: 1 1 auto; min-width: 0; font: 12px var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rm-badge { flex: none; font: 500 11px/1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+.rm-select { max-width: 360px; }
+.rm-addr { font: 14px var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
+.rm-pair { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; padding: 16px; background: var(--bg-alt); border: 1px solid var(--line); border-radius: var(--radius); }
+.rm-qr { width: 224px; height: 224px; flex: none; border-radius: 8px; background: #fff; }
+.rm-pair-info { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.rm-pair-title { margin: 0; font: 600 16px var(--font-body); }
+.rm-fp, .rm-left { margin: 0; font: 12px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.rm-dev { display: flex; align-items: center; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); }
+.rm-dev-name { flex: 1 1 auto; font-size: 14px; }
+.rm-field { display: flex; flex-direction: column; gap: 4px; }
+.rm-field .field { width: 100%; }
+.rm-label { margin: 0; font: 500 14px var(--font-body); color: var(--text); }
+.rm-dlg .modal-title { font-size: 40px; }
+.rm-rail-h { padding: 8px 8px 0; font: 600 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* Bots */
+.bt-rule-meta { margin: 0; font: 12px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.bt-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.bt-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.bt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.bt-item { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
+.bt-item:first-child { border-top: 0; }
+.bt-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bt-what { flex: 1 1 auto; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bt-sub { margin: 0; font: 12px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.bt-grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.bt-wide { grid-column: 1 / -1; }

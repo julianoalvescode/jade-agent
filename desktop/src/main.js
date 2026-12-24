@@ -37,6 +37,9 @@ let engineError = null;
 let verifyPanes = null;
 let reportsApi = null;
 let gatewayApi = null;
+let remoteApi = null; // remote hosts over ssh (src/remote.js)
+let companionApi = null; // LAN phone page (src/companion.js)
+let botsApi = null; // Jade Bots (src/bots.js)
 let modelsApi = null;
 let runtimeApi = null;
 let studioApi = null;
@@ -99,7 +102,7 @@ async function startEngine() {
   if (!python) { engineError = 'python-missing'; send('jade:engine', { state: 'python-missing' }); return false; }
   const home = app.getPath('home');
   engine = new Engine({ enginePath: enginePath(), python, cwd: home });
-  engine.on('event', (ev) => send('jade:event', ev));
+  engine.on('event', (ev) => { if (companionApi) companionApi.feed(ev); send('jade:event', ev); });
   engine.on('exit', ({ code, stderr }) => {
     send('jade:engine', { state: 'stopped', code, detail: redact(String(stderr || '').trim().split('\n').slice(-3).join('\n')) });
     engine = null;
@@ -117,6 +120,7 @@ async function startEngine() {
 }
 
 async function call(type, payload, timeoutMs) {
+  if (remoteApi && remoteApi.routes(type)) return scrub(await remoteApi.call(type, payload, timeoutMs)); // a remote project is the open one
   if (!engine) throw new Error('The Jade engine is not running.');
   const reply = await engine.request(type, payload, timeoutMs);
   return scrub(reply);
@@ -214,11 +218,19 @@ function handle(channel, fn) {
 }
 
 function registerIpc() {
-  verifyPanes = verify.register({ handle, getWin: () => win, send, readSettings, pickedFiles, userData: () => app.getPath('userData') });
+  verifyPanes = verify.register({ handle, getWin: () => win, send, readSettings, pickedFiles, userData: () => app.getPath('userData'), remote: () => remoteApi });
   reportsApi = require('./reports').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, shell, BrowserWindow, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-report-tour', name) : null });
   gatewayApi = require('./gateway').register({ handle, send, readSettings, writeSettings, safeStorage: require('electron').safeStorage, getPython: () => python, enginePath, home: () => app.getPath('home'), folderExists: (f) => fs.existsSync(f) && fs.statSync(f).isDirectory() });
   modelsApi = require('./models').register({ handle, call, readSettings, writeSettings });
-  editorApi.register({ handle, call, readSettings, trash: (f) => shell.trashItem(f) }); // code editor: files, search, HEAD text
+  remoteApi = require('./remote').register({ handle, send, readSettings, writeSettings, enginePath });
+  companionApi = require('./companion').register({ handle, send, readSettings, writeSettings, call, validate: v, rendererDir: path.join(__dirname, '..', 'renderer') });
+  botsApi = require('./bots').register({
+    handle, send, readSettings, writeSettings, call, timers: !SHOT_DIR, crypto: gatewayApi.cryptoFor(),
+    makeEngine: () => { if (!python) throw new Error('Python 3.10+ was not found.'); return new Engine({ enginePath: enginePath(), python, cwd: app.getPath('home') }); },
+    deliverTelegram: (title, text) => gatewayApi.deliverTo('telegram', title, text), folderExists: (f) => fs.existsSync(f) && fs.statSync(f).isDirectory(),
+  });
+  gatewayApi.onEvent((ev) => botsApi.onGatewayEvent(ev)); // `/task ...` from Telegram
+  editorApi.register({ handle, call, readSettings, trash: (f) => shell.trashItem(f), remote: remoteApi }); // code editor: files, search, HEAD text
   runtimeApi = require('./runtime').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-runtime-tour', name) : null });
   studioApi = require('./studio').register({ handle, getWin: () => win, send, readSettings, writeSettings, pickedFiles, userData: () => app.getPath('userData'), dialog, preview: verifyPanes, models: modelsApi, gateway: gatewayApi });
   handle('jade:status', async () => ({
@@ -232,6 +244,8 @@ function registerIpc() {
   handle('jade:history', async (p) => call('history', v.history(p), 30000));
   handle('jade:startSession', async (p) => {
     const req = v.startSession(p);
+    if (remoteApi.owns(req.root)) return call('start_session', { ...req, memory: false }, 120000); // the open remote project: the engine on the host
+    remoteApi.useLocal(); // a local folder: chat requests go to the local engine again
     if (!fs.existsSync(req.root) || !fs.statSync(req.root).isDirectory()) throw new Error('That folder does not exist.');
     if (!/[\\/]worktrees[\\/]ws[\\/]/.test(req.root)) writeSettings({ lastRoot: req.root }); // a workspace worktree may be archived: do not reopen it at launch
     const servers = await mcpServersForSession();
@@ -1051,6 +1065,7 @@ async function tour() {
   await tourMcp(js, until, shot, sleep);
     await require('./learn-tour').tourLearn({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./gateway-tour').tourGateway({ gateway: gatewayApi, js, until, shot });
+    await require('./remote-tour').tourRemote({ companion: companionApi, shotDir: SHOT_DIR, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./models-tour').tourModels({ js, until, shot, sleep });
     await require('./runtime-tour').tourRuntime({ js, until, shot, record: (m) => console.error('[tour] failed', m) });
     await require('./editor-tour').tourEditor({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
@@ -1079,12 +1094,16 @@ app.whenReady().then(async () => {
   if (SHOT_DIR && TOUR_ROOT) writeSettings({ lastRoot: TOUR_ROOT });
   const ok = await startEngine();
   if (!SHOT_DIR && gatewayApi) gatewayApi.init();
+  if (botsApi) botsApi.start();
   if (ok && SHOT_DIR && process.argv.includes('--tour')) setTimeout(tour, 1500);
 });
 
 let quitting = false;
 app.on('before-quit', async (e) => {
   if (scheduler) scheduler.stop();
+  if (botsApi) botsApi.stop();
+  if (companionApi) companionApi.stop().catch(() => {}); // the phone page goes off with the app
+  if (remoteApi) remoteApi.shutdown().catch(() => {});
   if (anyAgents) anyAgents.stopChannel().catch(() => {}); // the token file goes first: nothing can drive a closing app
   if (quitting || (!engine && !(gatewayApi && gatewayApi.running()))) return;
   e.preventDefault();
