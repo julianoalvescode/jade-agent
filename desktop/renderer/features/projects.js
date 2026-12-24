@@ -175,6 +175,7 @@
     ];
     const projMenu = (p) => [
       { label: 'New workspace', run: () => newWorkspace(p) }, { label: 'Edit (name, group, color)', run: () => editProject(p) },
+      ...(hub.projectMenu || []).map((f) => f(p)).filter(Boolean), // features/knowledge.js adds "Project settings"
       { label: 'Reveal in folder', run: () => call('projectReveal', { path: p.path }).catch((e) => toast(e.message)) }, '-', { label: 'Remove from list', danger: true, run: () => removeProject(p) },
     ];
     const groupMenu = (g) => [{ label: 'Rename group (F2)', run: () => renameGroup(g) }, { label: 'Delete group', danger: true, run: () => removeGroup(g) }];

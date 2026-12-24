@@ -176,7 +176,7 @@
     if (!(opts && (opts.pending || opts.plain))) {
       col.appendChild(actionBar([
         { label: 'Copy', icon: 'copy', title: 'Copy message', run: (b) => { ctx.copy(text); flashLabel(b, 'Copied'); } },
-        { label: 'Edit', icon: 'pencil', title: 'Edit and resend this message', latest: true, run: () => ctx.editLast(text) },
+        { label: 'Edit', icon: 'pencil', title: 'Edit and resend this message', latest: true, run: () => ctx.editLast(text, wrap) },
       ]));
       mark(null, wrap, 'lastUser');
     }

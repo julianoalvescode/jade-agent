@@ -59,6 +59,7 @@ from .serve_runtime import RuntimeMixin, parse_runtime
 from .serve_editor import EditorMixin
 from .serve_workspaces import WorkspacesMixin
 from .serve_agents import AgentsMixin
+from .serve_claude import ClaudeMixin, clean_context
 from .ui import PHASES
 
 ACCESS = ("read", "edit", "yolo")
@@ -129,7 +130,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin, RuntimeMixin, EditorMixin, WorkspacesMixin, AgentsMixin):
+class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin, RuntimeMixin, EditorMixin, WorkspacesMixin, AgentsMixin, ClaudeMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider
@@ -333,8 +334,10 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
             raise ValueError("tags may only contain scheduled or telegram")
         rt.tags = list(dict.fromkeys(tags))
         rt.recall = self.recall_on
+        rt.project_context = clean_context(req.get('project_context'))  # the project's instructions and knowledge files, from the app
         self.rt = rt
         rt.history_id = req["resume"] if resume else flows.new_session_id()  # a continued session keeps writing its own file
+        rt.sess.history_id = rt.history_id
         brief = rt.start_memory(req.get("title") or f"{root.name} session") if req.get("memory", True) else ""
         rt.build_agent(brief)
         if resume:
@@ -388,6 +391,8 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
         rt.sess.readonly = team
         self.steer_text = ""
         self.record_checkpoint(rt, text)
+        self.branch_mark(rt)  # serve_claude.py: where this message starts (so it can be edited into a branch) and the session inbox
+        prefix = getattr(self, 'pending_inbox', '') + prefix
 
         def work():
             final = {"event": "done", "status": "error", "text": "", "detail": ""}

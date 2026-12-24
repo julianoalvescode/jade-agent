@@ -36,8 +36,8 @@ function fileFor(rendererDir, url) {
 }
 
 /** Call before the app is ready. */
-function registerScheme(protocol) {
-  protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
+function registerScheme(protocol, extra) {
+  protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }, ...(extra || [])]);
 }
 
 /** Call after the app is ready: serves the editor page and the bundled Monaco files, read only. */

@@ -1,6 +1,6 @@
 'use strict';
 // Jade Desktop main process. Owns the engine, every OS action and all validation. The renderer is sandboxed.
-const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, clipboard, nativeTheme, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, clipboard, nativeTheme, Notification, globalShortcut, desktopCapturer, screen } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -14,7 +14,8 @@ const verify = require('./verify');
 const { createScheduler } = require('./lib/scheduler');
 const { randomUUID } = require('node:crypto');
 const editorApi = require('./editor');
-editorApi.registerScheme(require('electron').protocol); // before ready: the scheme the code editor frame is served from
+const artifactsApi = require('./artifacts');
+editorApi.registerScheme(require('electron').protocol, [artifactsApi.SCHEME_DEF]); // before ready: the schemes the code editor frame and the artifact frames are served from
 const mcp = require('./lib/mcp');
 const mcpApply = require('./lib/mcpapply');
 const conn = require('./lib/connectors');
@@ -42,6 +43,8 @@ let runtimeApi = null;
 let studioApi = null;
 let scheduler = null;
 let anyAgents = null;
+let knowledgeApi = null;
+let quickApi = null;
 const pickedFiles = new Set();
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -238,6 +241,8 @@ function registerIpc() {
     if (servers.length) req.mcp_servers = servers;
     Object.assign(req, modelsApi.sessionExtras(req, p)); // provider, model, keys and routes from Settings > Models
     req.runtime = runtimeApi.forRoot(req.root); // API backend only; the bridge CLIs keep running their own tools
+    const knowledge = knowledgeApi.contextFor(req.root); // the project's instructions and knowledge files (Project settings)
+    if (knowledge) req.project_context = knowledge;
     return call('start_session', req, 120000);
   });
   handle('jade:renameSession', async (p) => call('rename_session', v.renameSession(p)));
@@ -287,7 +292,11 @@ function registerIpc() {
   handle('jade:compare', async (p) => call('compare', v.compare(p), 30000));
   handle('jade:setAutoReview', async (p) => call('set_auto_review', v.autoReview(p)));
   require('./workspaces').register({ handle, call, pickedFiles });
-  require('./projects').register({ handle, call, readSettings, writeSettings, shell }); // the Projects rail: saved projects and groups // worktree workspaces and dropped files
+  const projectsApi = require('./projects').register({ handle, call, readSettings, writeSettings, shell }); // the Projects rail: saved projects and groups // worktree workspaces and dropped files
+  knowledgeApi = require('./knowledge').register({ handle, readSettings, writeSettings, getWin: () => win, dialog, projects: projectsApi }); // Project settings: instructions and knowledge files
+  artifactsApi.register({ handle, getWin: () => win, dialog, protocol: require('electron').protocol }); // Artifacts panel: sandboxed frames and Download
+  require('./claude').register({ handle, call }); // conversation branches and the session manager
+  quickApi = require('./quickentry').register({ handle, getWin: () => win, send, readSettings, writeSettings, app, BrowserWindow, globalShortcut, desktopCapturer, screen, ipcMain, pickedFiles, tour: !!SHOT_DIR }); // quick entry, screen capture, shortcuts
   require('./recall').register({ handle, call }); // cross-session recall: search, summarize, rebuild, setting
   anyAgents = require('./anyagents').register({ handle, call, getWin: () => win, send, version: app.getVersion() }); // usage, accounts, Custom CLI, `jade app` channel
   handle('jade:schedulesList', async () => scheduler.list());
@@ -519,7 +528,7 @@ function harden() {
   ses.setPermissionCheckHandler((wc, perm, _origin, details) => studioLib.allowPermission(perm, details, mainWc(wc)));
   ses.webRequest.onBeforeRequest((details, cb) => {
     // only the app's own files load; everything else (http, https, ws) is cancelled
-    const ok = details.url.startsWith('file:') || details.url.startsWith('devtools:') || details.url.startsWith('data:image/') || details.url.startsWith('jade-editor://app/');
+    const ok = details.url.startsWith('file:') || details.url.startsWith('devtools:') || details.url.startsWith('data:image/') || details.url.startsWith('jade-editor://app/') || details.url.startsWith('jade-artifact://a/');
     cb({ cancel: !ok });
   });
   require('./studio').getPdfSession(); // the PDF preview has its own session too
@@ -550,7 +559,7 @@ function createWindow() {
   win.once('ready-to-show', () => win.show());
   if (SHOT_DIR) win.webContents.on('console-message', (e) => console.log('[renderer]', e.level, e.message));
   win.loadFile(RENDERER);
-  win.on('closed', () => { if (verifyPanes) verifyPanes.destroy(); if (studioApi) studioApi.destroy(); win = null; });
+  win.on('closed', () => { if (quickApi) quickApi.destroy(); if (verifyPanes) verifyPanes.destroy(); if (studioApi) studioApi.destroy(); win = null; });
 }
 
 // -- evidence tour (only with --capture-dir and --tour): drives the real UI and saves screenshots -------------------
@@ -1054,6 +1063,7 @@ async function tour() {
     await require('./models-tour').tourModels({ js, until, shot, sleep });
     await require('./runtime-tour').tourRuntime({ js, until, shot, record: (m) => console.error('[tour] failed', m) });
     await require('./editor-tour').tourEditor({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
+    await require('./claude-tour').tourClaude({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m), root: TOUR_ROOT, readSettings, writeSettings, quick: quickApi, shotDir: SHOT_DIR });
     await require('./studio-tour').tourStudio({ studio: studioApi, panes: verifyPanes, root: TOUR_ROOT, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);

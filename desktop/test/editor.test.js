@@ -121,7 +121,7 @@ test('the editor frame has its own strict CSP and the page only allows that one 
   }
   const index = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
   const page = /Content-Security-Policy" content="([^"]+)"/.exec(index)[1];
-  assert.ok(page.includes('frame-src jade-editor://app;'));
+  assert.ok(page.includes('frame-src jade-editor://app jade-artifact://a;'));
   assert.ok(!/unsafe-inline|unsafe-eval|worker-src/.test(page), 'the main window keeps its strict CSP');
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
   assert.match(pkg.devDependencies['monaco-editor'], /^\d+\.\d+\.\d+$/);
