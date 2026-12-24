@@ -1120,7 +1120,7 @@ async function tour() {
     await require('./usagebar-tour').tourUsageBar({ js, until, shot });
     await require('./pacing-tour').tourPacing({ js, until, shot });
     await require('./nano-tour').tourNano({ js, until, shot });
-    await require('./polish-tour').tourShots({ js, shot, sleep, win });
+    await require('./polish-tour').tourShots({ js, shot, sleep, win, shotDir: SHOT_DIR });
   } catch (e) {
     console.error('[tour] failed', e);
   }

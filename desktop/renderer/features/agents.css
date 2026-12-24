@@ -56,8 +56,7 @@
 .pa-item > .btn { align-self: flex-start; }
 
 /* the switch needs room in the top bar: drop the least useful meters first */
-@container (max-width: 1100px) { #memory-meta { display: none; } .ag-btn { padding: 0 8px; } }
-@container (max-width: 1040px) { #model-meta { display: none; } }
+/* the top bar chips collapse into the "..." popover (features/responsive.js) */
 
 /* five tabs in the side panel */
 .panel-tab { padding: 0 6px; font-size: 12px; }

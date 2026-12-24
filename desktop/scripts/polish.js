@@ -16,7 +16,7 @@ const FAKE = path.join(REPO, 'tests', 'fake_backend.py');
 fs.writeFileSync(path.join(cfg, 'config.json'), JSON.stringify({ backends: { claude: { path: FAKE }, codex: { path: FAKE }, kiro: { path: FAKE } } }));
 const env = { ...process.env, JADE_CONFIG_DIR: cfg, FAKE_KIND: 'codex', FAKE_LOG: path.join(tmp, 'fake.log'), FAKE_LOGGED: '1', FAKE_MODE: 'ok' };
 delete env.ELECTRON_RUN_AS_NODE;
-const child = spawn(electron, ['.', `--capture-dir=${out}`, '--tour-polish', `--tour-root=${project}`, '--tour-backend=codex', `--user-data-dir=${path.join(tmp, 'ud')}`], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+const child = spawn(electron, ['.', `--capture-dir=${out}`, '--tour-polish', ...(process.env.POLISH_RESP ? ['--tour-resp'] : []), `--tour-root=${project}`, '--tour-backend=codex', `--user-data-dir=${path.join(tmp, 'ud')}`], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
 child.stdout.on('data', (d) => { const s = String(d); if (/\[tour\]|\[polish\]/.test(s)) process.stdout.write(s); });
 child.stderr.on('data', (d) => { if (/\[tour\] failed/.test(String(d))) process.stdout.write(d); });
 const timer = setTimeout(() => { console.error('polish: timeout'); child.kill(); }, 300000);

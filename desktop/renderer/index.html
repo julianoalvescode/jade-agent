@@ -39,6 +39,7 @@
 <link rel="stylesheet" href="features/envs.css">
   <link rel="stylesheet" href="features/polish.css">
 <link rel="stylesheet" href="features/claude.css">
+  <link rel="stylesheet" href="features/responsive.css">
 <link rel="stylesheet" href="features/usagebar.css">
 <link rel="stylesheet" href="features/themes.css">
 </head>
@@ -51,7 +52,7 @@
       <div class="brand"><p class="wordmark" aria-label="Jade Agent" translate="no"><span>Jade</span><span>Agent</span></p><p class="app-version" id="app-version" aria-label="Version"></p></div>
       <button class="btn btn-primary side-new" id="new-chat" type="button"><span aria-hidden="true">+</span> New chat</button>
       <div class="side-block">
-        <p class="side-label" id="project-label">Project</p>
+        <p class="side-label sr-only" id="project-label">Project</p>
         <button class="project" id="project" type="button" aria-describedby="project-label"><span class="project-name" id="project-name">Choose a folder</span><span class="project-path" id="project-path"></span></button>
       </div>
       <div class="side-block side-grow">
@@ -193,6 +194,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="features/resp-core.js"></script>
   <script src="markdown.js"></script>
 <script src="assets/avatar-data.js"></script>
 <script src="halftone.js"></script>
@@ -265,5 +267,6 @@
 <script src="features/pacing.js"></script>
     <script src="features/nano-core.js"></script>
     <script src="features/nano.js"></script>
+  <script src="features/responsive.js"></script>
 </body>
 </html>

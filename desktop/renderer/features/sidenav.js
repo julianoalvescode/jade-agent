@@ -124,10 +124,8 @@
       app.classList.toggle('side-collapsed', now);
       const b = doc.querySelector('.sx-side-btn'); if (b) b.setAttribute('aria-expanded', String(!now));
     }
-    if (app) {
-      new MutationObserver(fit).observe(app, { attributes: true, attributeFilter: ['class'] });
-      win.addEventListener('resize', fit);
-    }
+    // The auto-fold of the sidebar next to the side panel now lives in features/responsive.js (it plans every column together).
+    void fit;
     apply();
     win.jadeApp = win.jadeApp || {};
     win.jadeApp.sidenav = { pins: () => pins.slice(), open, close, more };
