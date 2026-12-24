@@ -46,6 +46,7 @@ from .serve_connect import ConnectMixin
 from .serve_reports import ReportsMixin
 from .serve_auto import AutoMixin
 from .serve_mcp import McpMixin, start_hub
+from .serve_services import ServicesMixin
 from .ui import PHASES
 
 ACCESS = ("read", "edit", "yolo")
@@ -116,7 +117,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin):
+class Server(ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider

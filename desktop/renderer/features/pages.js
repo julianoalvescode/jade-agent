@@ -354,7 +354,7 @@
 
   // -- Connections (GitHub and Azure DevOps; the page itself lives in features/connect.js) -------------------
   function renderConnections() {
-    const b = frame('Connections', 'Connections', 'Link GitHub and Azure DevOps. GitHub uses your own gh login; Azure DevOps uses a token from an environment variable. Jade never stores either.');
+    const b = frame('Connections', 'Connections', 'GitHub uses your own gh login and Azure DevOps a token from an environment variable. Jira, Figma and Datadog keep their credentials encrypted on this computer, in the same place as the MCP servers.');
     if (J.connect) J.connect.renderPage(b);
     else b.appendChild(stateBox('grid', 'Connections are not available', 'The Connections module did not load.'));
   }

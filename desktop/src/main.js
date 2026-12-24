@@ -13,6 +13,7 @@ const { createScheduler } = require('./lib/scheduler');
 const { randomUUID } = require('node:crypto');
 const mcp = require('./lib/mcp');
 const mcpApply = require('./lib/mcpapply');
+const conn = require('./lib/connectors');
 const { createStore: createMcpStore } = require('./lib/mcpstore');
 
 const DEV = process.argv.includes('--dev');
@@ -343,6 +344,48 @@ function registerIpc() {
   handle('jade:adoWorkItem', async (p) => call('ado_work_item', { ...connectRoot(), ...adoConn(), ...v.adoWorkItem(p) }, 40000));
   handle('jade:adoMyItems', async () => call('ado_my_items', { ...connectRoot(), ...adoConn() }, 60000));
   handle('jade:adoPrStatus', async (p) => call('ado_pr_status', { ...connectRoot(), ...adoConn(), ...v.adoPrStatus(p) }, 60000));
+  // Jira, Figma and Datadog: the credentials are the settings of the matching MCP server in the encrypted store above. They are read
+  // here, sent to the engine with each request and never returned to the page; the engine keeps nothing.
+  const connEntry = async (tool) => { try { return await mcpEntry(conn.TOOLS[tool].server); } catch { return conn.minimalEntry(tool); } };
+  const connCreds = (tool) => {
+    const r = conn.credsFor(tool, mcpStore.values(conn.TOOLS[tool].server));
+    if (r.missing.length) throw new Error(`${conn.TOOLS[tool].name} is not configured: fill in ${r.missing.join(', ')} with Configure.`);
+    return r.creds;
+  };
+  handle('jade:connectState', async (p) => {
+    const cat = await mcpLoadCatalog(!!(p && p.refresh === true));
+    const tools = {};
+    for (const t of conn.TOOL_IDS) {
+      const entry = await connEntry(t);
+      tools[t] = conn.describe(t, mcpStore.view(entry), mcpStore.values(conn.TOOLS[t].server));
+    }
+    const others = [...cat.servers, ...mcpStore.customs()].filter((s) => !conn.MAPPED_SERVERS.has(s.id)).map(mcpPublic).filter((s) => s.enabled)
+      .map((s) => ({ id: s.id, name: s.name, vendor: s.vendor, transport: s.transport, status: s.status, error: s.error }));
+    return { tools, others, encryption: mcpStore.canEncrypt() };
+  });
+  handle('jade:connectSave', async (p) => {
+    const r = v.connectSave(p);
+    const entry = await connEntry(r.tool);
+    const input = conn.saveInput(r.tool, r.values, r.clear);
+    const old = mcpStore.rec(entry.id);
+    mcpStore.save(entry, { enabled: !!(old && old.enabled), values: input.values, clear: input.clear });
+    return conn.describe(r.tool, mcpStore.view(entry), mcpStore.values(entry.id));
+  });
+  handle('jade:jiraStatus', async () => call('jira_status', connCreds('jira'), 30000));
+  handle('jade:jiraIssue', async (p) => call('jira_issue', { ...connCreds('jira'), ...v.jiraIssue(p) }, 40000));
+  handle('jade:jiraMyIssues', async () => call('jira_my_issues', connCreds('jira'), 40000));
+  handle('jade:figmaStatus', async () => call('figma_status', connCreds('figma'), 30000));
+  handle('jade:figmaFile', async (p) => call('figma_file', { ...connCreds('figma'), ...v.figmaFile(p) }, 60000));
+  handle('jade:figmaAttach', async (p) => {
+    const dir = path.join(app.getPath('userData'), 'attachments');
+    fs.mkdirSync(dir, { recursive: true });
+    const r = await call('figma_image', { ...connCreds('figma'), ...v.figmaFile(p), dest_dir: dir }, 90000);
+    pickedFiles.add(path.resolve(r.path)); // so the thumbnail (imageData) may show it
+    return { path: r.path };
+  });
+  handle('jade:datadogStatus', async () => call('datadog_status', connCreds('datadog'), 30000));
+  handle('jade:datadogMonitors', async () => call('datadog_monitors', connCreds('datadog'), 40000));
+  handle('jade:datadogLogs', async (p) => call('datadog_logs', { ...connCreds('datadog'), ...v.datadogLogs(p) }, 40000));
   // MCP servers: catalog from the engine, values in this process (secrets encrypted with safeStorage), config files written here.
   // The renderer only receives public views (set / not set, last 4 characters); resolved servers never leave this process
   // except to the engine (mcp_test, start_session) and the config files the user confirmed.
@@ -656,10 +699,41 @@ async function tourConnect(js, until, shot) {
   const seed = (extra) => js(`window.jadeApp.connect.demo(${JSON.stringify({ gh, checks, ado, item, mine, ...extra })})`);
   await seed({});
   await js("window.jadeApp.openPage('connections')");
-  await until("document.querySelectorAll('.cn-card').length === 2", 5000);
+  await until("document.querySelectorAll('.cn-card').length === 6", 5000);
   await shot('connect-page');
   await js("document.getElementById('page-host').scrollTop = 460");
   await shot('connect-azure');
+  // Jira, Figma, Datadog and the other MCP servers: fixed fake data (no engine request is made while the demo is on)
+  const fld = (name, label, secret, set, extra) => ({ name, label, secret, required: true, help: '', set, ...extra });
+  const tools = { encryption: true,
+    jira: { tool: 'jira', name: 'Jira', ready: true, missing: [], fields: [fld('JIRA_URL', 'Jira site', false, true, { value: 'https://acme.atlassian.net' })], server: { id: 'mcp-atlassian', saved: true, enabled: true, status: 'enabled', error: '' } },
+    figma: { tool: 'figma', name: 'Figma', ready: true, missing: [], fields: [fld('FIGMA_API_KEY', 'Personal access token', true, true, { hint: '9f3a' })], server: { id: 'figma-developer', saved: true, enabled: false, status: 'ready', error: '' } },
+    datadog: { tool: 'datadog', name: 'Datadog', ready: true, missing: [], fields: [fld('DD_API_KEY', 'API key', true, true, { hint: 'c0de' })], server: { id: 'datadog', saved: false, enabled: false, status: 'not set', error: '' } },
+    others: [{ id: 'sentry', name: 'Sentry', vendor: 'Sentry', transport: 'http', status: 'enabled', error: '' }, { id: 'context7', name: 'Context7', vendor: 'Upstash', transport: 'http', status: 'enabled', error: '' },
+      { id: 'postgres', name: 'PostgreSQL', vendor: 'Community', transport: 'stdio', status: 'error', error: 'connection refused' }] };
+  const jiraItem = { key: 'WEB-212', summary: 'Checkout shows the order total with shipping', type: 'Story', status: 'In Progress', assignee: 'Ana Souza', priority: 'High', sprint: 'Sprint 14',
+    description: 'As a shopper I want to see the final price, shipping included, before I pay.', acceptance: '- The summary lists items, shipping and total\n- An empty cart shows no total',
+    subtasks: [{ key: 'WEB-213', summary: 'Shipping line component', status: 'Done' }, { key: 'WEB-214', summary: 'Rounding helper', status: 'To Do' }], links: [{ relation: 'blocks', key: 'WEB-230', summary: 'Payment step', status: 'To Do' }],
+    url: 'https://acme.atlassian.net/browse/WEB-212' };
+  const jmine = [['WEB-212', 'Story', 'In Progress', 'Checkout shows the order total with shipping'], ['WEB-231', 'Bug', 'To Do', 'Coupon field accepts spaces'], ['WEB-198', 'Task', 'In Review', 'Totals helper unit tests']]
+    .map(([key, type, status, summary]) => ({ key, type, status, summary, priority: 'Medium', url: 'https://acme.atlassian.net/browse/' + key }));
+  const svc = {
+    jira: { status: { connected: true, site: 'https://acme.atlassian.net', name: 'Ana Souza' }, item: jiraItem, query: 'WEB-212', mine: jmine },
+    figma: { status: { connected: true, handle: 'ana.souza' }, query: 'https://www.figma.com/design/AbCdEfGhIjKlMn/Web-Store?node-id=12-34',
+      file: { key: 'AbCdEfGhIjKlMn', name: 'Web Store', last_modified: '2026-12-21T14:05:00Z', pages: [{ id: '0:1', name: 'Checkout' }, { id: '0:2', name: 'Components' }], node: { id: '12:34', name: 'Order summary', type: 'FRAME' }, render_url: 'https://s3-alpha.figma.com/img/demo.png', render_error: '', url: 'https://www.figma.com/design/AbCdEfGhIjKlMn?node-id=12-34' } },
+    datadog: { status: { connected: true, app_key_ok: true, site: 'datadoghq.eu' }, query: 'service:checkout status:error',
+      monitors: [{ id: 1, name: 'Checkout p95 latency above 800 ms', status: 'Alert', type: 'metric alert', priority: 2, url: 'https://app.datadoghq.eu/monitors/1' }, { id: 2, name: 'Payments error rate', status: 'Warn', type: 'metric alert', priority: 3, url: 'https://app.datadoghq.eu/monitors/2' }],
+      logs: [{ timestamp: '2026-12-23T20:31:07Z', status: 'error', service: 'checkout', message: 'Timeout calling shipping-rates (800 ms)' }, { timestamp: '2026-12-23T20:30:52Z', status: 'warn', service: 'checkout', message: 'Retrying shipping-rates, attempt 2' }] } };
+  await seed({ tools, svc });
+  await until("document.querySelectorAll('.cn-card[data-tool]').length === 3", 5000);
+  // overview: no opened issue, file or log search, so every card is short enough to fit one screenshot
+  await seed({ tools, item: null, mine: [], svc: { jira: { ...svc.jira, item: null, mine: [] }, figma: { ...svc.figma, file: null }, datadog: { ...svc.datadog, logs: null, monitors: [] } } });
+  await js("document.getElementById('page-host').scrollTop = 0; document.getElementById('page-host').style.zoom = '0.34'");
+  await shot('connections-all');
+  await seed({ tools, item, mine, svc });
+  await js("document.getElementById('page-host').style.zoom = ''; document.querySelector('.cn-card[data-tool=jira]').scrollIntoView({ block: 'start' })");
+  await shot('connections-jira');
+  await js("document.getElementById('page-host').scrollTop = 0");
   await js("window.jadeApp.closePage()");
   await js("document.getElementById('panel-toggle').click()");
   await js("document.getElementById('panel-tab-pr').click()");

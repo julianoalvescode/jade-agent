@@ -44,4 +44,18 @@
 .cn-settings .field { width: 280px; max-width: 100%; }
 .cn-settings .panel-row { padding-top: 16px; }
 
+/* Jira, Figma, Datadog and the list of other MCP servers */
+.cn-card-title-sm { font-size: 24px; }
+.cn-mcp { gap: 8px; align-items: center; }
+.cn-mcp-name { font: 12px var(--font-mono); color: var(--muted); }
+.cn-logs { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; max-height: 320px; overflow: auto; }
+.cn-log { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: start; gap: 8px; padding: 4px 0; }
+.cn-log .pn-chip { text-align: center; overflow: hidden; text-overflow: ellipsis; }
+.cn-log-text { font: 12px/1.5 var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
+.cn-others { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.cn-other { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px; border: 1px solid transparent; border-radius: 4px; }
+.cn-other:hover { background: rgba(157, 157, 255, 0.1); border-color: var(--line); }
+.cn-other-name { font: 600 14px var(--font-body); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cn-other-meta { font: 12px var(--font-mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 @media (prefers-reduced-motion: reduce) { .cn-card * { transition: none; animation: none; } }
