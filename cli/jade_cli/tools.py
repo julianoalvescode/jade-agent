@@ -324,6 +324,12 @@ def t_run_script(sess, path: str = "", code: str = "", timeout: int = 120) -> st
     return script_rpc.tool_run_script(sess, path, code, timeout)
 
 
+def t_device(sess, target: str = "", op: str = "", **kw) -> str:
+    from . import device_tool  # late: it imports ToolError from here
+
+    return device_tool.run(sess, target, op, **kw)
+
+
 def _s(props: dict, required: list | None = None) -> dict:
     return {"type": "object", "properties": props, "required": required or [], "additionalProperties": False}
 
@@ -337,6 +343,7 @@ TOOLS = {
     "edit_file": (t_edit_file, "Replace one exact occurrence of old_string. Shows a diff and asks the user.", _s({"path": _STR, "old_string": _STR, "new_string": _STR}, ["path", "old_string", "new_string"])),
     "run_command": (t_run_command, "Run a shell command in the project root. The user sees and approves it.", _s({"command": _STR, "timeout": {"type": "integer"}}, ["command"])),
     "run_script": (t_run_script, "Run a Python script that calls Jade's tools through `from jade_cli import rpc` (rpc.read_file, write_file, run, search, memory), so a multi-step pipeline costs no extra model turns. Pass `code` or the `path` of a project file. The user must approve the script; its writes and commands still ask as usual.", _s({"path": _STR, "code": _STR, "timeout": {"type": "integer"}})),
+    "device": (t_device, "Look at and drive an Android emulator (target android: list, screenshot, tap, swipe, type, key) or, only if the user turned it on in Devices, the ONE window they picked (target computer: status, screenshot, click, type, key). Needs Jade Desktop running. Every action is approved by the user. A screenshot is saved as a PNG and the path is returned; x/y are pixels of that picture.", _s({"target": {"type": "string", "enum": ["android", "computer"]}, "op": _STR, "serial": _STR, "x": {"type": "integer"}, "y": {"type": "integer"}, "x1": {"type": "integer"}, "y1": {"type": "integer"}, "x2": {"type": "integer"}, "y2": {"type": "integer"}, "ms": {"type": "integer"}, "text": _STR, "key": _STR, "button": _STR, "double": {"type": "boolean"}}, ["target", "op"])),
     "git_status": (t_git_status, "git status --short --branch.", _s({})),
     "git_diff": (t_git_diff, "git diff (optionally staged).", _s({"staged": {"type": "boolean"}})),
     "memory": (t_memory, "jade-memory: command is brief|search|list|stats|where|status|add; args are CLI args.", _s({"command": _STR, "args": {"type": "array", "items": _STR}}, ["command"])),

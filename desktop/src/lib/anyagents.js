@@ -74,7 +74,7 @@ function customSpec(p) {
 }
 
 // -- actions of `jade app` (the local channel). The same rules as the UI: folders must exist, the preview is local only. --
-const ACTIONS = ['status', 'open', 'new_chat', 'workspace_new', 'preview'];
+const ACTIONS = ['status', 'open', 'new_chat', 'workspace_new', 'preview', 'device'];
 const CHANNEL_BACKENDS = ['claude', 'codex', 'kiro', 'gemini', 'opencode', 'copilot', 'aider', 'goose', 'amp', 'qwen', 'grok', 'custom', 'api'];
 const WS_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,59}$/;
 
@@ -109,6 +109,7 @@ function appAction(body) {
       if (!url) bad('only local addresses can be previewed (localhost, 127.0.0.1)');
       return { action, url };
     }
+    case 'device': return require('./devices').agentAction(body); // Android emulator and computer use (lib/devices.js)
     default: return bad('unknown action');
   }
 }
