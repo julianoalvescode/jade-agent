@@ -495,7 +495,8 @@ def secret_names(env: dict) -> list:
 
 # -- compose generator ---------------------------------------------------------------------------
 def slug(root) -> str:
-    base = re.sub(r"[^a-z0-9]+", "-", Path(str(root)).name.lower()).strip("-") or "project"
+    name = str(root).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]  # same result for a Windows path on any OS
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "project"
     return base[:24]
 
 
