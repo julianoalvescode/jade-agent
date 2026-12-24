@@ -1,0 +1,39 @@
+/* Jade Desktop: model chip menu and Settings > Models. Uses the tokens from styles.css. 8-point grid. */
+
+.mdl-chip { cursor: pointer; }
+.mdl-chip:hover { color: var(--text); }
+.mdl-chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 4px; }
+.mdl-caret { margin-left: 4px; font-size: 12px; color: var(--muted); }
+
+.mdl-menu { position: fixed; z-index: 60; width: 400px; max-width: calc(100vw - 16px); max-height: min(560px, calc(100vh - 96px)); display: flex; flex-direction: column; gap: 8px; padding: 8px; background: var(--bg-alt); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5); }
+.mdl-menu input.mdl-search { box-sizing: border-box; width: 100%; height: 40px; min-height: 0; max-height: 40px; padding: 0 16px; flex: none; }
+.mdl-body { flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 80px; }
+.mdl-group { display: flex; flex-direction: column; gap: 4px; }
+.mdl-group-head { display: flex; align-items: center; gap: 8px; padding: 4px 8px; font: 600 12px var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.mdl-group-name { color: var(--text); }
+.mdl-group-state { margin-left: auto; text-transform: none; letter-spacing: 0; }
+.mdl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.mdl-dot.pass { background: #7be0a0; }
+.mdl-dot.fail { background: #ff8fa3; }
+.mdl-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 4px; color: var(--text); font: 14px var(--font-body); cursor: pointer; }
+.mdl-item:hover, .mdl-item:focus-visible { background: var(--blk); border-color: var(--line); outline: none; }
+.mdl-item.on { border-color: var(--text); }
+.mdl-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 13px; }
+.mdl-item-price { flex: none; font: 12px var(--font-mono); color: var(--muted); }
+.mdl-hint { margin: 0; padding: 4px 8px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.mdl-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.mdl-msg { margin: 0; min-height: 0; flex: 1 1 100%; font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.mdl-msg.ok { color: #b9f0c8; }
+.mdl-msg.bad { color: #ff8fa3; }
+
+.mdl-root { display: flex; flex-direction: column; gap: 16px; }
+.mdl-h { margin: 8px 0 0; font: 300 32px/1.1 var(--font-display); color: var(--text); }
+.mdl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }
+.mdl-card { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.mdl-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mdl-card-title { margin: 0; font: 600 16px/1.4 var(--font-body); color: var(--text); }
+.mdl-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 140px; }
+.mdl-field .field { width: 100%; }
+.mdl-label { margin: 0; font: 500 14px var(--font-body); color: var(--text); }
+.mdl-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mdl-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

@@ -6,11 +6,16 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { Engine, findPython } = require('./lib/engine');
 const v = require('./lib/validate');
+const vl = require('./lib/learn');
 const { allowExternal, isOwnPage } = require('./lib/urlallow');
 const { redact, scrub } = require('./lib/redact');
 const verify = require('./verify');
 const { createScheduler } = require('./lib/scheduler');
 const { randomUUID } = require('node:crypto');
+const mcp = require('./lib/mcp');
+const mcpApply = require('./lib/mcpapply');
+const conn = require('./lib/connectors');
+const { createStore: createMcpStore } = require('./lib/mcpstore');
 
 const DEV = process.argv.includes('--dev');
 const SHOT_DIR = (process.argv.find((a) => a.startsWith('--capture-dir=')) || '').slice('--capture-dir='.length) || null;
@@ -27,6 +32,10 @@ let engine = null;
 let python = null;
 let engineError = null;
 let verifyPanes = null;
+let reportsApi = null;
+let gatewayApi = null;
+let modelsApi = null;
+let runtimeApi = null;
 let scheduler = null;
 const pickedFiles = new Set();
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -59,7 +68,11 @@ function startScheduler() {
     },
     changed: (s) => send('jade:event', { event: 'schedule_update', schedule: s }),
     // the renderer turns this into a bell entry and, while the window is not focused, the system notification (jade:notify)
-    notify: (n) => send('jade:event', { event: 'schedule_run', schedule_id: n.id, status: n.status, title: n.title, body: n.body }),
+    notify: (n) => {
+      send('jade:event', { event: 'schedule_run', schedule_id: n.id, status: n.status, title: n.title, body: n.body });
+      // Deliver to Telegram / Slack / Discord / Teams (src/gateway.js); the renderer shows the outcome as a toast
+      if (gatewayApi && n.deliver && n.deliver !== 'desktop') gatewayApi.deliverTo(n.deliver, n.title, n.text || n.body).then((r) => send('jade:event', { event: 'schedule_delivery', schedule_id: n.id, target: n.deliver, ok: r.ok, error: r.error }));
+    },
   });
   if (!SHOT_DIR) scheduler.start(); // the evidence tour must not start real runs on a timer
 }
@@ -104,6 +117,85 @@ async function call(type, payload, timeoutMs) {
   return scrub(reply);
 }
 
+// -- MCP servers: helpers ----------------------------------------------------------------
+const { safeStorage } = require('electron');
+const mcpStore = createMcpStore({
+  read: readSettings, write: writeSettings,
+  crypto: {
+    available: () => safeStorage.isEncryptionAvailable() && !(process.platform === 'linux' && typeof safeStorage.getSelectedStorageBackend === 'function' && safeStorage.getSelectedStorageBackend() === 'basic_text'),
+    encrypt: (s) => safeStorage.encryptString(s).toString('base64'),
+    decrypt: (b) => safeStorage.decryptString(Buffer.from(b, 'base64')),
+  },
+});
+let mcpCatalogCache = null;
+async function mcpLoadCatalog(force) {
+  if (mcpCatalogCache && !force && mcpCatalogCache.source === 'engine') return mcpCatalogCache;
+  try {
+    const r = await call('mcp_catalog', {}, 20000);
+    const servers = mcp.normalizeCatalog(r && r.servers);
+    if (!servers.length) throw new Error('the engine returned no servers');
+    mcpCatalogCache = { servers, source: 'engine', error: '' };
+  } catch (e) {
+    mcpCatalogCache = { servers: mcp.FALLBACK_CATALOG, source: 'fallback', error: redact(String(e.message || e)).slice(0, 200) };
+  }
+  return mcpCatalogCache;
+}
+async function mcpEntry(id) {
+  const custom = mcpStore.customs().find((c) => c.id === id);
+  if (custom) return custom;
+  const e = (await mcpLoadCatalog(false)).servers.find((s) => s.id === id);
+  if (!e) throw new Error('Unknown MCP server.');
+  return e;
+}
+const mcpPublic = (entry) => ({ ...entry, ...mcpStore.view(entry) });
+async function mcpState(refresh) {
+  const cat = await mcpLoadCatalog(refresh);
+  const servers = [...cat.servers, ...mcpStore.customs()].map(mcpPublic);
+  return { servers, source: cat.source, error: cat.error, encryption: mcpStore.canEncrypt(), targets: mcpStore.targets(), platform: process.platform };
+}
+// Servers saved and enabled, with their real values. Used for the config writers and for the Jade API backend (start_session).
+async function mcpEnabled() {
+  const out = [];
+  for (const id of mcpStore.enabledIds()) {
+    let entry; try { entry = await mcpEntry(id); } catch { continue; }
+    const vals = mcpStore.values(id);
+    if (mcp.missingRequired(entry, vals).length) continue;
+    out.push({ entry, vals });
+  }
+  return out;
+}
+async function mcpServersForSession() {
+  if (!mcpStore.targets().api) return [];
+  try { return (await mcpEnabled()).map(({ entry, vals }) => mcp.resolveServer(entry, vals)); } catch { return []; }
+}
+function mcpRunner(cmd, args) {
+  return new Promise((resolve, reject) => {
+    require('node:child_process').execFile(cmd, args, { timeout: 30000, windowsHide: true, maxBuffer: 1 << 20 }, (err, stdout, stderr) => {
+      if (err && (err.code === 'ENOENT' || err.code === 'EINVAL' || err.code === 'EACCES')) { reject(err); return; }
+      resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') });
+    });
+  });
+}
+async function mcpMakePlan(req) {
+  const enabled = await mcpEnabled();
+  const items = enabled.map(({ entry, vals }) => {
+    const secret = new Set(mcp.secretNames(entry));
+    const maskedVals = Object.fromEntries(Object.entries(vals).map(([k, x]) => [k, secret.has(k) ? mcp.SECRET_TEXT : x]));
+    return {
+      id: entry.id, secretNames: [...secret].filter((n) => vals[n]),
+      lit: mcp.resolveServer(entry, vals), ref: mcp.resolveServer(entry, vals, { refs: true }),
+      masked: mcp.resolveServer(entry, maskedVals), maskedRef: mcp.resolveServer(entry, maskedVals, { refs: true }),
+    };
+  });
+  const secrets = enabled.flatMap(({ entry, vals }) => mcp.secretNames(entry).map((n) => vals[n]).filter(Boolean));
+  const home = app.getPath('home');
+  return mcpApply.buildPlan({
+    targets: req.targets, applied: mcpStore.targets(), refs: req.refs, items, secrets, managed: (t) => mcpStore.managed(t), run: mcpRunner,
+    paths: { codex: path.join(process.env.CODEX_HOME || path.join(home, '.codex'), 'config.toml'), kiro: path.join(home, '.kiro', 'settings', 'mcp.json') },
+  });
+}
+const mcpPlanPublic = (plan) => ({ targets: plan.map((p) => p.pub) });
+
 // -- IPC: one handler per action, payload validated first ---------------------
 function handle(channel, fn) {
   ipcMain.handle(channel, async (event, payload) => {
@@ -118,6 +210,10 @@ function handle(channel, fn) {
 
 function registerIpc() {
   verifyPanes = verify.register({ handle, getWin: () => win, send, readSettings, pickedFiles, userData: () => app.getPath('userData') });
+  reportsApi = require('./reports').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, shell, BrowserWindow, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-report-tour', name) : null });
+  gatewayApi = require('./gateway').register({ handle, send, readSettings, writeSettings, safeStorage: require('electron').safeStorage, getPython: () => python, enginePath, home: () => app.getPath('home'), folderExists: (f) => fs.existsSync(f) && fs.statSync(f).isDirectory() });
+  modelsApi = require('./models').register({ handle, call, readSettings, writeSettings });
+  runtimeApi = require('./runtime').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-runtime-tour', name) : null });
   handle('jade:status', async () => ({
     engine: engine && engine.ready ? 'ready' : (engineError === 'python-missing' ? 'python-missing' : (engine ? 'starting' : 'stopped')),
     python: python ? python.version : null, pythonCmd: python ? [python.cmd, ...python.args].join(' ') : null, version: app.getVersion(), home: app.getPath('home'),
@@ -131,6 +227,10 @@ function registerIpc() {
     const req = v.startSession(p);
     if (!fs.existsSync(req.root) || !fs.statSync(req.root).isDirectory()) throw new Error('That folder does not exist.');
     writeSettings({ lastRoot: req.root });
+    const servers = await mcpServersForSession();
+    if (servers.length) req.mcp_servers = servers;
+    Object.assign(req, modelsApi.sessionExtras(req, p)); // provider, model, keys and routes from Settings > Models
+    req.runtime = runtimeApi.forRoot(req.root); // API backend only; the bridge CLIs keep running their own tools
     return call('start_session', req, 120000);
   });
   handle('jade:renameSession', async (p) => call('rename_session', v.renameSession(p)));
@@ -179,6 +279,7 @@ function registerIpc() {
   handle('jade:sideAsk', async (p) => call('side_ask', v.textOnly(p), 15000));
   handle('jade:compare', async (p) => call('compare', v.compare(p), 30000));
   handle('jade:setAutoReview', async (p) => call('set_auto_review', v.autoReview(p)));
+  require('./recall').register({ handle, call }); // cross-session recall: search, summarize, rebuild, setting
   handle('jade:schedulesList', async () => scheduler.list());
   handle('jade:scheduleSave', async (p) => {
     const s = v.schedule(p);
@@ -243,6 +344,20 @@ function registerIpc() {
   handle('jade:memorySearch', async (p) => call('memory_search', v.memorySearch(p), 60000));
   handle('jade:skillsList', async (p) => call('skills_list', v.rootOnly(p), 30000));
   handle('jade:skillRead', async (p) => call('skill_read', v.skillRead(p), 30000));
+  // Learning loop (cli/jade_cli/serve_learn.py): candidate skills, skill patches, memory suggestions, the user profile. Nothing goes live without an approve.
+  const learnRoot = (p) => ({ ...(readSettings().lastRoot ? { root: readSettings().lastRoot } : {}), ...p });
+  handle('jade:learnCandidates', async (p) => call('learn_candidates', learnRoot(vl.rootOnly(p)), 30000));
+  handle('jade:learnEdit', async (p) => call('learn_edit', learnRoot(vl.candidateEdit(p)), 30000));
+  handle('jade:learnApprove', async (p) => call('learn_approve', learnRoot(vl.candidate(p)), 30000));
+  handle('jade:learnReject', async (p) => call('learn_reject', learnRoot(vl.candidate(p)), 30000));
+  handle('jade:skillPatchList', async (p) => call('skill_patch_list', learnRoot(vl.rootOnly(p)), 30000));
+  handle('jade:skillPatchApprove', async (p) => call('skill_patch_approve', learnRoot(vl.patchId(p)), 30000));
+  handle('jade:skillPatchReject', async (p) => call('skill_patch_reject', learnRoot(vl.patchId(p)), 30000));
+  handle('jade:memorySuggest', async () => call('memory_suggest', {}, 30000));
+  handle('jade:memorySave', async (p) => call('memory_save', learnRoot(vl.memorySave(p)), 60000));
+  handle('jade:profileGet', async () => call('profile_get', {}, 20000));
+  handle('jade:profileSet', async (p) => call('profile_set', vl.profile(p), 20000));
+  handle('jade:learnSettings', async (p) => call('learn_settings', vl.settings(p), 20000));
   // Connections: GitHub through the user's own `gh` login, Azure DevOps with a token the engine reads from an environment variable.
   // Only the NAME of that variable (plus org and project) is stored in settings; this process never reads the token.
   const connectRoot = (p) => ({ ...(readSettings().lastRoot ? { root: readSettings().lastRoot } : {}), ...v.rootOnly(p) });
@@ -257,6 +372,114 @@ function registerIpc() {
   handle('jade:adoWorkItem', async (p) => call('ado_work_item', { ...connectRoot(), ...adoConn(), ...v.adoWorkItem(p) }, 40000));
   handle('jade:adoMyItems', async () => call('ado_my_items', { ...connectRoot(), ...adoConn() }, 60000));
   handle('jade:adoPrStatus', async (p) => call('ado_pr_status', { ...connectRoot(), ...adoConn(), ...v.adoPrStatus(p) }, 60000));
+  // Jira, Figma and Datadog: the credentials are the settings of the matching MCP server in the encrypted store above. They are read
+  // here, sent to the engine with each request and never returned to the page; the engine keeps nothing.
+  const connEntry = async (tool) => { try { return await mcpEntry(conn.TOOLS[tool].server); } catch { return conn.minimalEntry(tool); } };
+  const connCreds = (tool) => {
+    const r = conn.credsFor(tool, mcpStore.values(conn.TOOLS[tool].server));
+    if (r.missing.length) throw new Error(`${conn.TOOLS[tool].name} is not configured: fill in ${r.missing.join(', ')} with Configure.`);
+    return r.creds;
+  };
+  handle('jade:connectState', async (p) => {
+    const cat = await mcpLoadCatalog(!!(p && p.refresh === true));
+    const tools = {};
+    for (const t of conn.TOOL_IDS) {
+      const entry = await connEntry(t);
+      tools[t] = conn.describe(t, mcpStore.view(entry), mcpStore.values(conn.TOOLS[t].server));
+    }
+    const others = [...cat.servers, ...mcpStore.customs()].filter((s) => !conn.MAPPED_SERVERS.has(s.id)).map(mcpPublic).filter((s) => s.enabled)
+      .map((s) => ({ id: s.id, name: s.name, vendor: s.vendor, transport: s.transport, status: s.status, error: s.error }));
+    return { tools, others, encryption: mcpStore.canEncrypt() };
+  });
+  handle('jade:connectSave', async (p) => {
+    const r = v.connectSave(p);
+    const entry = await connEntry(r.tool);
+    const input = conn.saveInput(r.tool, r.values, r.clear);
+    const old = mcpStore.rec(entry.id);
+    mcpStore.save(entry, { enabled: !!(old && old.enabled), values: input.values, clear: input.clear });
+    return conn.describe(r.tool, mcpStore.view(entry), mcpStore.values(entry.id));
+  });
+  handle('jade:jiraStatus', async () => call('jira_status', connCreds('jira'), 30000));
+  handle('jade:jiraIssue', async (p) => call('jira_issue', { ...connCreds('jira'), ...v.jiraIssue(p) }, 40000));
+  handle('jade:jiraMyIssues', async () => call('jira_my_issues', connCreds('jira'), 40000));
+  handle('jade:figmaStatus', async () => call('figma_status', connCreds('figma'), 30000));
+  handle('jade:figmaFile', async (p) => call('figma_file', { ...connCreds('figma'), ...v.figmaFile(p) }, 60000));
+  handle('jade:figmaAttach', async (p) => {
+    const dir = path.join(app.getPath('userData'), 'attachments');
+    fs.mkdirSync(dir, { recursive: true });
+    const r = await call('figma_image', { ...connCreds('figma'), ...v.figmaFile(p), dest_dir: dir }, 90000);
+    pickedFiles.add(path.resolve(r.path)); // so the thumbnail (imageData) may show it
+    return { path: r.path };
+  });
+  handle('jade:datadogStatus', async () => call('datadog_status', connCreds('datadog'), 30000));
+  handle('jade:datadogMonitors', async () => call('datadog_monitors', connCreds('datadog'), 40000));
+  handle('jade:datadogLogs', async (p) => call('datadog_logs', { ...connCreds('datadog'), ...v.datadogLogs(p) }, 40000));
+  // MCP servers: catalog from the engine, values in this process (secrets encrypted with safeStorage), config files written here.
+  // The renderer only receives public views (set / not set, last 4 characters); resolved servers never leave this process
+  // except to the engine (mcp_test, start_session) and the config files the user confirmed.
+  handle('jade:mcpState', async (p) => mcpState(p && p.refresh === true));
+  handle('jade:mcpSave', async (p) => {
+    const r = v.mcpSave(p);
+    const entry = await mcpEntry(r.id);
+    mcpStore.save(entry, r);
+    return mcpPublic(entry);
+  });
+  handle('jade:mcpCustomSave', async (p) => {
+    const r = v.mcpCustom(p);
+    const entry = mcp.customEntry(r);
+    if (!entry) throw new v.ValidationError('this server is not valid');
+    if (!p.id && mcpStore.rec(r.id)) throw new v.ValidationError('a custom server with this name already exists');
+    const names = entry.env.map((f) => f.name);
+    const values = {};
+    r.rows.forEach((row, i) => { if (row.value !== '') values[names[i]] = row.value; });
+    mcpStore.save(entry, { enabled: r.enabled, values });
+    return mcpPublic(entry);
+  });
+  handle('jade:mcpRemove', async (p) => { const { id } = v.mcpId(p); mcpStore.remove(id); return true; });
+  handle('jade:mcpTest', async (p) => {
+    const r = v.mcpTest(p);
+    const entry = await mcpEntry(r.id);
+    const vals = { ...mcpStore.values(r.id), ...Object.fromEntries(Object.entries(r.values).filter(([, x]) => x !== '')) };
+    const missing = mcp.missingRequired(entry, vals);
+    if (missing.length) return { ok: false, tools: [], error: `Fill in ${missing.join(', ')} first.` };
+    const secrets = Object.values(vals);
+    const clean = (s, n) => mcp.maskText(redact(String(s || '')), secrets).slice(0, n);
+    let reply;
+    try { reply = await call('mcp_test', { server: mcp.resolveServer(entry, vals) }, 40000); } catch (e) { reply = { ok: false, error: String(e.message || e) }; }
+    const out = {
+      ok: !!(reply && reply.ok), error: clean(reply && reply.error, 600),
+      tools: (reply && Array.isArray(reply.tools) ? reply.tools : []).slice(0, 200).map((t) => ({ name: clean(t && t.name, 120), description: clean(t && t.description, 300) })),
+    };
+    if (mcpStore.rec(r.id)) mcpStore.setTest(r.id, out.ok, out.error);
+    return out;
+  });
+  handle('jade:mcpDocs', async (p) => {
+    const { id } = v.mcpId(p);
+    const entry = await mcpEntry(id);
+    const url = mcp.docsUrl(entry && entry.docs_url);
+    if (!url) throw new Error('This server has no documentation link.');
+    if (!allowExternal(url)) {
+      const r = await dialog.showMessageBox(win, { type: 'question', buttons: ['Open in browser', 'Cancel'], defaultId: 1, cancelId: 1, title: 'Open documentation', message: 'Open this link in your browser?', detail: url });
+      if (r.response !== 0) return false;
+    }
+    await shell.openExternal(url);
+    return true;
+  });
+  handle('jade:mcpPlan', async (p) => mcpPlanPublic(await mcpMakePlan(v.mcpPlan(p))));
+  handle('jade:mcpApply', async (p) => {
+    const req = v.mcpApply(p);
+    const plan = await mcpMakePlan(req);
+    const results = await mcpApply.runPlan(plan);
+    const applied = { ...mcpStore.targets() };
+    for (const r of results) {
+      if (!r.ok) continue;
+      applied[r.target] = !!req.targets[r.target];
+      if (r.managed) mcpStore.setManaged(r.target, r.managed);
+      else if (r.target !== 'api' && !req.targets[r.target]) mcpStore.setManaged(r.target, []);
+    }
+    mcpStore.setTargets(applied);
+    return { results: results.map((r) => ({ target: r.target, label: r.label, ok: r.ok, error: r.error, errors: r.errors, wrote: r.wrote, removed: r.removed, skipped: r.skipped, backup: r.backup ? path.basename(r.backup) : '' })), targets: mcpStore.targets() };
+  });
   handle('jade:settingsGet', async () => uiSettings());
   handle('jade:settingsSet', async (p) => { writeSettings(v.uiSettings(p)); return uiSettings(); });
   handle('jade:copy', async (p) => {
@@ -328,6 +551,13 @@ const TOUR_PROMPTS = [
   + 'state) using PASS and N/A. Then one short sentence.',
 ];
 // Evidence only: a few saved sessions (several days, one pinned) so the sessions list has something to group.
+function sampleTranscript() {
+  const m = (role, content) => ({ t: '2026-06-17T09:00:00', role, content: JSON.stringify(content) });
+  return [m('user', 'The login redirect sends people to the home page. Fix it.'),
+    m('assistant', 'The redirect ignored the `next` parameter. I now read it, check it is a local path, and fall back to the dashboard.\n\n- `auth/redirect.ts`: reads `next`\n- one test added'),
+    m('user', 'Add a test for an external URL.'),
+    m('assistant', 'Added: an external `next` is ignored and the user lands on the dashboard.')];
+}
 function seedSessions() {
   const cfg = process.env.JADE_CONFIG_DIR;
   if (!cfg) return;
@@ -339,10 +569,36 @@ function seedSessions() {
     const d = new Date(Date.now() - ago * 86400000 - i * 3600000);
     const id = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}00`;
     const time = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
-    fs.writeFileSync(path.join(dir, id + '.json'), JSON.stringify({ title, status: 'done', project, time, transcript: [] }));
+    fs.writeFileSync(path.join(dir, id + '.json'), JSON.stringify({ title, status: 'done', project, time, transcript: i === 0 ? sampleTranscript() : [] }));
     return id;
   });
   fs.writeFileSync(path.join(cfg, 'sessions_meta.json'), JSON.stringify({ pinned: [ids[2]] }));
+}
+// sessions tour: opening a saved session must keep the live chat; Continue starts a live session seeded with it
+async function tourSessions(js, until, shot) {
+  const fail = (m) => console.error('[tour] failed: sessions: ' + m);
+  const settle = () => js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 600))))');
+  const open = "(() => { const b = Array.from(document.querySelectorAll('#history .sx-main')).find((x) => x.querySelector('.h-title').textContent === 'Fix the login redirect'); if (b) b.click(); return !!b; })()";
+  const live = "document.getElementById('chat').children.length";
+  const before = await js(live);
+  await js('window.jadeApp.actions.loadHistory()');
+  await until("document.querySelectorAll('#history .sx-row').length >= 5", 10000);
+  if (!(await js(open))) return fail('seeded row not found');
+  await until("!document.getElementById('past').hidden", 10000);
+  if (!(await js("document.getElementById('chat').hidden")) || (await js(live)) !== before) fail('the live chat changed when a saved session opened');
+  await settle();
+  await shot('sessions-switch');
+  await js("document.getElementById('past-back').click()");
+  if ((await js("document.getElementById('chat').hidden")) || (await js(live)) !== before) fail('Back did not restore the live chat as it was');
+  if (!(await js("document.querySelectorAll('#history .sx-row').length >= 5"))) fail('the session list emptied after a click');
+  if (!(await js(open)) || !(await until("!document.getElementById('past').hidden", 10000))) return fail('a saved session did not open a second time');
+  await js("document.getElementById('past-continue').click()");
+  if (!(await until("Array.from(document.querySelectorAll('#chat .status-line')).some((n) => n.textContent.startsWith('Continued from'))", 25000))) {
+    return fail('Continue did not start a session: ' + (await js("document.getElementById('toast').textContent")));
+  }
+  if (!(await js("document.getElementById('past').hidden"))) fail('the saved view stayed open after Continue');
+  await settle();
+  await shot('sessions-continue');
 }
 // pages tour: seeds two memory entries (through the real memory script), then shows Memory, Skills and Settings
 async function tourPages(js, until, shot) {
@@ -504,10 +760,41 @@ async function tourConnect(js, until, shot) {
   const seed = (extra) => js(`window.jadeApp.connect.demo(${JSON.stringify({ gh, checks, ado, item, mine, ...extra })})`);
   await seed({});
   await js("window.jadeApp.openPage('connections')");
-  await until("document.querySelectorAll('.cn-card').length === 2", 5000);
+  await until("document.querySelectorAll('.cn-card').length === 6", 5000);
   await shot('connect-page');
   await js("document.getElementById('page-host').scrollTop = 460");
   await shot('connect-azure');
+  // Jira, Figma, Datadog and the other MCP servers: fixed fake data (no engine request is made while the demo is on)
+  const fld = (name, label, secret, set, extra) => ({ name, label, secret, required: true, help: '', set, ...extra });
+  const tools = { encryption: true,
+    jira: { tool: 'jira', name: 'Jira', ready: true, missing: [], fields: [fld('JIRA_URL', 'Jira site', false, true, { value: 'https://acme.atlassian.net' })], server: { id: 'mcp-atlassian', saved: true, enabled: true, status: 'enabled', error: '' } },
+    figma: { tool: 'figma', name: 'Figma', ready: true, missing: [], fields: [fld('FIGMA_API_KEY', 'Personal access token', true, true, { hint: '9f3a' })], server: { id: 'figma-developer', saved: true, enabled: false, status: 'ready', error: '' } },
+    datadog: { tool: 'datadog', name: 'Datadog', ready: true, missing: [], fields: [fld('DD_API_KEY', 'API key', true, true, { hint: 'c0de' })], server: { id: 'datadog', saved: false, enabled: false, status: 'not set', error: '' } },
+    others: [{ id: 'sentry', name: 'Sentry', vendor: 'Sentry', transport: 'http', status: 'enabled', error: '' }, { id: 'context7', name: 'Context7', vendor: 'Upstash', transport: 'http', status: 'enabled', error: '' },
+      { id: 'postgres', name: 'PostgreSQL', vendor: 'Community', transport: 'stdio', status: 'error', error: 'connection refused' }] };
+  const jiraItem = { key: 'WEB-212', summary: 'Checkout shows the order total with shipping', type: 'Story', status: 'In Progress', assignee: 'Ana Souza', priority: 'High', sprint: 'Sprint 14',
+    description: 'As a shopper I want to see the final price, shipping included, before I pay.', acceptance: '- The summary lists items, shipping and total\n- An empty cart shows no total',
+    subtasks: [{ key: 'WEB-213', summary: 'Shipping line component', status: 'Done' }, { key: 'WEB-214', summary: 'Rounding helper', status: 'To Do' }], links: [{ relation: 'blocks', key: 'WEB-230', summary: 'Payment step', status: 'To Do' }],
+    url: 'https://acme.atlassian.net/browse/WEB-212' };
+  const jmine = [['WEB-212', 'Story', 'In Progress', 'Checkout shows the order total with shipping'], ['WEB-231', 'Bug', 'To Do', 'Coupon field accepts spaces'], ['WEB-198', 'Task', 'In Review', 'Totals helper unit tests']]
+    .map(([key, type, status, summary]) => ({ key, type, status, summary, priority: 'Medium', url: 'https://acme.atlassian.net/browse/' + key }));
+  const svc = {
+    jira: { status: { connected: true, site: 'https://acme.atlassian.net', name: 'Ana Souza' }, item: jiraItem, query: 'WEB-212', mine: jmine },
+    figma: { status: { connected: true, handle: 'ana.souza' }, query: 'https://www.figma.com/design/AbCdEfGhIjKlMn/Web-Store?node-id=12-34',
+      file: { key: 'AbCdEfGhIjKlMn', name: 'Web Store', last_modified: '2026-12-21T14:05:00Z', pages: [{ id: '0:1', name: 'Checkout' }, { id: '0:2', name: 'Components' }], node: { id: '12:34', name: 'Order summary', type: 'FRAME' }, render_url: 'https://s3-alpha.figma.com/img/demo.png', render_error: '', url: 'https://www.figma.com/design/AbCdEfGhIjKlMn?node-id=12-34' } },
+    datadog: { status: { connected: true, app_key_ok: true, site: 'datadoghq.eu' }, query: 'service:checkout status:error',
+      monitors: [{ id: 1, name: 'Checkout p95 latency above 800 ms', status: 'Alert', type: 'metric alert', priority: 2, url: 'https://app.datadoghq.eu/monitors/1' }, { id: 2, name: 'Payments error rate', status: 'Warn', type: 'metric alert', priority: 3, url: 'https://app.datadoghq.eu/monitors/2' }],
+      logs: [{ timestamp: '2026-12-23T20:31:07Z', status: 'error', service: 'checkout', message: 'Timeout calling shipping-rates (800 ms)' }, { timestamp: '2026-12-23T20:30:52Z', status: 'warn', service: 'checkout', message: 'Retrying shipping-rates, attempt 2' }] } };
+  await seed({ tools, svc });
+  await until("document.querySelectorAll('.cn-card[data-tool]').length === 3", 5000);
+  // overview: no opened issue, file or log search, so every card is short enough to fit one screenshot
+  await seed({ tools, item: null, mine: [], svc: { jira: { ...svc.jira, item: null, mine: [] }, figma: { ...svc.figma, file: null }, datadog: { ...svc.datadog, logs: null, monitors: [] } } });
+  await js("document.getElementById('page-host').scrollTop = 0; document.getElementById('page-host').style.zoom = '0.34'");
+  await shot('connections-all');
+  await seed({ tools, item, mine, svc });
+  await js("document.getElementById('page-host').style.zoom = ''; document.querySelector('.cn-card[data-tool=jira]').scrollIntoView({ block: 'start' })");
+  await shot('connections-jira');
+  await js("document.getElementById('page-host').scrollTop = 0");
   await js("window.jadeApp.closePage()");
   await js("document.getElementById('panel-toggle').click()");
   await js("document.getElementById('panel-tab-pr').click()");
@@ -598,6 +885,45 @@ async function tourAuto(js, until, shot, sleep) {
   await js("window.jadeApp.auto.setAutoReview(false)");
 }
 
+// MCP servers tour: real IPC (secrets go through safeStorage into the temporary profile), the engine's catalog request fails in the
+// smoke run (the fake engine has no catalog), so the page shows the three built-in examples. The test result is a demo value.
+async function tourMcp(js, until, shot, sleep) {
+  process.env.CODEX_HOME = path.join(app.getPath('userData'), 'codex-demo'); // plan only; the tour never applies
+  const seedOk = await js(`(async () => {
+    const a = await window.jade.mcpSave({ id: 'brave-search', enabled: true, values: { BRAVE_API_KEY: 'BSA-demo-key-000000000abcd1234' } });
+    const b = await window.jade.mcpSave({ id: 'filesystem', enabled: true, values: { ALLOWED_DIR: 'C:\\\\Users\\\\you\\\\notes' } });
+    return !!(a && a.ok && b && b.ok);
+  })()`);
+  await js("window.jadeApp.openPage('mcp')");
+  await until("document.querySelectorAll('.mcp-card').length >= 3", 15000);
+  await js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))'); await sleep(800);
+  await shot('mcpui-catalog');
+  await js("window.jadeApp.mcp.demo({ test: { ok: true, error: '', tools: [{ name: 'brave_web_search', description: 'Search the web with Brave' }, { name: 'brave_local_search', description: 'Find places near a location' }] } })");
+  await js("window.jadeApp.mcp.openConfigure('brave-search')");
+  await until("document.querySelector('dialog.mcp-dlg[open]')", 5000);
+  await js("(() => { const b = [...document.querySelectorAll('dialog.mcp-dlg[open] button')].find((x) => x.textContent === 'Test connection'); b && b.click(); })()");
+  await until("document.querySelector('.mcp-test.ok')", 5000);
+  await shot('mcpui-configure');
+  await js("window.jadeApp.mcp.demo(null); window.jadeApp.mcp.closeDialogs()");
+  await js("window.jadeApp.mcp.openPreview({ claude: true, codex: true, kiro: true, api: true })");
+  await until("document.querySelectorAll('dialog.mcp-dlg[open] .mcp-plan').length >= 3", 20000);
+  await js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))'); await sleep(800);
+  await shot('mcpui-apply');
+  await js("window.jadeApp.mcp.closeDialogs(); window.jadeApp.closePage()");
+  await js("Promise.all([window.jade.mcpRemove({ id: 'brave-search' }), window.jade.mcpRemove({ id: 'filesystem' })])");
+  if (!seedOk) console.error('[tour] note: safeStorage was unavailable, the MCP screenshots show unsaved servers');
+}
+// markdown tour: the table from a user's screenshot plus a task list, rendered by the real renderer inside a chat answer
+async function tourMarkdown(js, shot) {
+  const md = [
+    'Resumo do dia, direto da sessão:',
+    '| Horário | Frente | O que foi feito |', '|---|:---:|---|',
+    '| 09:00 | **Chat** | Corrigi o `parse()` das tabelas GFM |', '| 10:30 | Agentes | Cards e drawer usam o mesmo `markdown.js` |', '| 14:00 | ~~Docs~~ | Adiado |',
+    '', '- [x] Tabelas', '- [ ] Revisar o drawer', '  - item aninhado', '', '> Streaming: a tabela incompleta aparece como texto até fechar.',
+  ].join('\n');
+  await js(`(() => { const chat = document.getElementById('chat'); const wrap = document.createElement('div'); wrap.className = 'msg msg-jade'; const a = document.createElement('div'); a.className = 'answer'; wrap.appendChild(a); chat.appendChild(wrap); const m = window.JadeMarkdown; m.render(document, m.parse(${JSON.stringify(md)}), a, {}); chat.scrollTop = chat.scrollHeight; })()`);
+  await shot('markdown-table');
+}
 async function tour() {
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -618,6 +944,7 @@ async function tour() {
       await until("document.getElementById('send').disabled === false", 300000);
       done += 1;
       await shot(done === 1 ? '3-chat-answer' : '4-phases-verdict');
+      if (done === 1) await shot('thinkart-answer');
     }
     // side panel: one shot per tab, then a file diff, then close it so the later shots are unchanged
     await js("document.getElementById('panel-toggle').click()");
@@ -653,8 +980,11 @@ async function tour() {
     await shot('shell-sessions');
     await js("document.querySelector('.sx-menu .sx-item').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
     const key = (k) => js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, ctrlKey: true, bubbles: true }))`);
+    await shot('navicons-sidebar');
     await key('b');
     if (!(await js("document.getElementById('app').classList.contains('side-collapsed')"))) console.error('[tour] failed: Ctrl+B did not collapse');
+    await sleep(1200);
+    await shot('navicons-collapsed');
     await key('b');
     await key('k');
     await js("(() => { const i = document.querySelector('.sx-pal-input'); i.value = 'se'; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
@@ -670,6 +1000,7 @@ async function tour() {
     await js(`(() => { const a = window.jadeApp; a.addUser('Bump the version and check the attached icon.', [${JSON.stringify(icon)}]); a.state.busy = true; a.renderTop(); })()`);
     await sleep(1200);
     await shot('chat-0-thinking');
+    await shot('thinkart-thinking');
     for (const [name, detail] of [['read_file', 'VERSION'], ['grep', 'version in desktop/package.json'], ['edit_file', 'desktop/package.json'], ['run_tests', 'npm test']]) {
       await js(`window.jadeApp.handleEvent({ event: 'tool_call', name: ${JSON.stringify(name)}, detail: ${JSON.stringify(detail)} })`);
       await sleep(350);
@@ -692,13 +1023,22 @@ async function tour() {
     await js("Array.from(document.querySelectorAll('.msg-jade')).pop().querySelector('.msg-actions').style.opacity = '1'");
     await shot('chat-3-options');
     await js("document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight");
+    await tourSessions(js, until, shot);
     await tourControl(js, until, shot, sleep);
+  await tourMarkdown(js, shot);
     await tourAgents(js, until, shot, sleep);
     await tourReview(js, until, shot, sleep);
     await tourPages(js, until, shot);
     await require('./verify-tour').tourVerify({ panes: verifyPanes, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await tourConnect(js, until, shot);
+    await require('./recall-tour').tourRecall({ js, until, shot });
+    await require('./reports-tour').tourReports({ reports: reportsApi, js, until, shot, shotDir: SHOT_DIR });
     await tourAuto(js, until, shot, sleep);
+  await tourMcp(js, until, shot, sleep);
+    await require('./learn-tour').tourLearn({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
+    await require('./gateway-tour').tourGateway({ gateway: gatewayApi, js, until, shot });
+    await require('./models-tour').tourModels({ js, until, shot, sleep });
+    await require('./runtime-tour').tourRuntime({ js, until, shot, record: (m) => console.error('[tour] failed', m) });
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');
@@ -719,16 +1059,18 @@ app.whenReady().then(async () => {
   createWindow();
   if (SHOT_DIR && TOUR_ROOT) writeSettings({ lastRoot: TOUR_ROOT });
   const ok = await startEngine();
+  if (!SHOT_DIR && gatewayApi) gatewayApi.init();
   if (ok && SHOT_DIR && process.argv.includes('--tour')) setTimeout(tour, 1500);
 });
 
 let quitting = false;
 app.on('before-quit', async (e) => {
   if (scheduler) scheduler.stop();
-  if (quitting || !engine) return;
+  if (quitting || (!engine && !(gatewayApi && gatewayApi.running()))) return;
   e.preventDefault();
   quitting = true;
-  try { await engine.stop(); } catch { /* exiting anyway */ }
+  try { if (gatewayApi) await gatewayApi.shutdown(); } catch { /* exiting anyway */ }
+  try { if (engine) await engine.stop(); } catch { /* exiting anyway */ }
   app.quit();
 });
 app.on('window-all-closed', () => app.quit());

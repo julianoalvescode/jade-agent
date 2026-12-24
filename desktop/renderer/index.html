@@ -18,6 +18,13 @@
   <link rel="stylesheet" href="features/verify.css">
   <link rel="stylesheet" href="features/connect.css">
   <link rel="stylesheet" href="features/auto.css">
+  <link rel="stylesheet" href="features/mcp.css">
+  <link rel="stylesheet" href="features/gateway.css">
+<link rel="stylesheet" href="features/models.css">
+  <link rel="stylesheet" href="features/reports.css">
+  <link rel="stylesheet" href="features/recall.css">
+  <link rel="stylesheet" href="features/learn.css">
+<link rel="stylesheet" href="features/runtime.css">
 </head>
 <body>
   <a class="skip" href="#composer-input">Skip to the message box</a>
@@ -36,13 +43,17 @@
         <ul class="history" id="history" aria-labelledby="history-label"></ul>
       </div>
       <nav class="side-nav" aria-label="Pages">
-        <button class="side-link" data-page="chat" type="button" aria-current="page"><span class="nav-mark" aria-hidden="true"></span> Chat</button>
-        <button class="side-link" data-page="memory" type="button"><span class="nav-mark" aria-hidden="true"></span> Memory</button>
-        <button class="side-link" data-page="skills" type="button"><span class="nav-mark" aria-hidden="true"></span> Skills</button>
-        <button class="side-link" data-page="board" type="button"><span class="nav-mark" aria-hidden="true"></span> Board</button>
-        <button class="side-link" data-page="connections" type="button"><span class="nav-mark" aria-hidden="true"></span> Connections</button>
-        <button class="side-link" data-page="schedules" type="button"><span class="nav-mark" aria-hidden="true"></span> Schedules</button>
-        <button class="side-link" id="open-settings" data-page="settings" type="button"><span class="nav-mark" aria-hidden="true"></span> Settings</button>
+        <button class="side-link" data-page="chat" type="button" aria-current="page" title="Chat" aria-label="Chat"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Chat</span></button>
+        <button class="side-link" data-page="memory" type="button" title="Memory" aria-label="Memory"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Memory</span></button>
+        <button class="side-link" data-page="skills" type="button" title="Skills" aria-label="Skills"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Skills</span></button>
+        <button class="side-link" data-page="board" type="button" title="Board" aria-label="Board"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Board</span></button>
+        <button class="side-link" data-page="connections" type="button" title="Connections" aria-label="Connections"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Connections</span></button>
+        <button class="side-link" data-page="mcp" type="button" title="MCP servers" aria-label="MCP servers"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">MCP</span></button>
+        <button class="side-link" data-page="schedules" type="button" title="Schedules" aria-label="Schedules"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Schedules</span></button>
+        <button class="side-link" data-page="gateway" type="button" title="Gateway" aria-label="Gateway"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Gateway</span></button>
+        <button class="side-link" data-page="reports" type="button" title="Reports" aria-label="Reports"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Reports</span></button>
+        <button class="side-link" data-page="recall" type="button" title="Search sessions" aria-label="Search sessions"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Search</span></button>
+        <button class="side-link" id="open-settings" data-page="settings" type="button" title="Settings" aria-label="Settings"><span class="nav-ico" aria-hidden="true"></span><span class="nav-label">Settings</span></button>
       </nav>
     </aside>
 
@@ -84,6 +95,14 @@
           <h1>Your AI, Jade&#x2019;s team</h1>
           <p>Pick a project folder and an AI, then ask. Jade runs the team lifecycle and proves every criterion.</p>
         </div>
+      </section>
+      <section class="chat past" id="past" aria-label="Past session" tabindex="-1" hidden>
+        <div class="past-bar" id="past-bar">
+          <p class="past-note" id="past-note"></p>
+          <button class="btn btn-primary" id="past-continue" type="button">Continue this session</button>
+          <button class="btn" id="past-back" type="button">Back to the current chat</button>
+        </div>
+        <div class="past-body" id="past-body"></div>
       </section>
 
       <form class="composer" id="composer" autocomplete="off">
@@ -151,6 +170,7 @@
 <script src="halftone.js"></script>
   <script src="features/chat.js"></script>
   <script src="app.js"></script>
+  <script src="features/navicons.js"></script>
   <script src="features/shell.js"></script>
   <script src="features/panel.js"></script>
   <script src="features/pages.js"></script>
@@ -161,5 +181,13 @@
   <script src="features/verify.js"></script>
   <script src="features/connect.js"></script>
   <script src="features/auto.js"></script>
+  <script src="features/mcp.js"></script>
+  <script src="features/gateway.js"></script>
+<script src="features/models.js"></script>
+  <script src="report-core.js"></script>
+  <script src="features/reports.js"></script>
+  <script src="features/recall.js"></script>
+  <script src="features/learn.js"></script>
+<script src="features/runtime.js"></script>
 </body>
 </html>

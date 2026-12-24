@@ -22,6 +22,7 @@ from . import config as cfgmod
 from . import skills as skills_mod
 from . import tools as toolmod
 from .agent import Agent, Budget, Result
+from . import models as modelsmod
 from .bridge import BridgeSession, compact_system
 from .safety import redact
 
@@ -215,6 +216,8 @@ class Parallel:
         self.runs: dict[str, _Run] = {}
         self.cancelled = False
         self.lock = threading.Lock()
+        # Settings > Models: at most this many agents run at once (the rest wait their turn)
+        self.slots = threading.Semaphore(modelsmod.max_parallel(rt, compare))
 
     # -- control --------------------------------------------------------
     def cancel_all(self) -> None:
@@ -245,7 +248,8 @@ class Parallel:
 
         def work(r):
             try:
-                results[r.id] = self._one(r)
+                with self.slots:
+                    results[r.id] = self._one(r)
             finally:
                 r.done.set()
 
@@ -330,19 +334,23 @@ class Parallel:
 
     def _make_agent(self, sess, workdir: Path, access: str, r: _Run | None = None):
         rt = self.rt
-        budget = Budget(rt.budget.max_tokens, rt.budget.max_cost)
+        role = "compare" if self.compare else "subagents"
+        budget = Budget(*modelsmod.role_budget(rt, role, rt.budget.max_tokens, rt.budget.max_cost))
         own = r.backend if r and r.backend else None
         name = own or rt.backend_name
-        if name != "api" and (own or rt.bridge):
+        routed = None if own else modelsmod.route_provider(rt, role, None)  # a route with its own API provider beats the bridge CLI
+        if name != "api" and (own or rt.bridge) and routed is None:
             b = backmod.make(name, rt.cfg, workdir, access)
             b.model = r.model if own else rt.bridge.model
             return BridgeSession(b, sess, compact_system(workdir, ""), budget, hud=None, yolo=access == "yolo")
-        provider = rt.provider
+        provider = routed or rt.provider
         if provider is None:
             raise ValueError("no API key for the api backend")
         if own and r.model:
             provider = copy.copy(provider)
             provider.model = r.model
+        elif routed is None:  # the route for this role (provider, model); falls back to the session's model
+            provider = modelsmod.route_provider(rt, role, provider)
         system = skills_mod.build_system(workdir, f"## Session\nProject: {workdir.name}\nSub-agent: yes")
         return Agent(provider, sess, system, budget, int(rt.cfg.get("max_iterations", 25)), hud=None)
 
@@ -365,6 +373,9 @@ def followup_prompt(results: list[dict]) -> str:
 def run_turn(rt, task: str, emit, ask, on_par=None) -> Result:
     """One user turn: the main run, then (parallel mode, valid marker) the sub-agents and the synthesis turn."""
     con = rt.console
+    from . import recall
+
+    task = recall.maybe_inject(rt, task)  # first turn only, when "Recall past sessions" is on
     tap_console(con)
     con.spawn_lines.clear()
     res = rt.agent.run(task)

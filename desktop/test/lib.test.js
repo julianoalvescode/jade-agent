@@ -115,6 +115,72 @@ test('markdown: an unfinished streamed code block does not break', () => {
   assert.equal(ast[1].v, 'print(1)');
 });
 
+const SHOT_TABLE = 'Resumo do dia, direto da sessão:\n| Horário | Frente | O que foi feito |\n|---|---|---|\n| 09:00 | **Chat** | Corrigi o `parse()` das tabelas |\n| 10:30 | Agentes | Cards com `markdown.js` |';
+const textOf = (cs) => cs.map((c) => (c.v !== undefined ? c.v : textOf(c.c || []))).join('');
+
+test('markdown: the GitHub table from the screenshot becomes a table (even right after a text line)', () => {
+  const ast = md.parse(SHOT_TABLE);
+  assert.deepEqual(ast.map((b) => b.t), ['p', 'table']);
+  const t = ast[1];
+  assert.deepEqual(t.head.map(textOf), ['Horário', 'Frente', 'O que foi feito']);
+  assert.equal(t.rows.length, 2);
+  assert.equal(t.rows[0][1][0].t, 'strong');
+  assert.equal(t.rows[0][2][1].t, 'code');
+  assert.equal(t.rows[0][2][1].v, 'parse()');
+  assert.equal(t.rows[1][2][1].v, 'markdown.js');
+});
+
+test('markdown: table alignment, escaped pipe, missing cells and rows without outer pipes', () => {
+  const t = md.parse('| a | b | c |\n|:---|:---:|---:|\n| 1 \\| x | `y` | 3 |\n| only |').find((b) => b.t === 'table');
+  assert.deepEqual(t.align, ['left', 'center', 'right']);
+  assert.equal(textOf(t.rows[0][0]), '1 | x');
+  assert.deepEqual(t.rows[1].map(textOf), ['only', '', '']);
+  const bare = md.parse('a | b\n--|--\n1 | 2')[0];
+  assert.equal(bare.t, 'table');
+  assert.deepEqual(bare.rows[0].map(textOf), ['1', '2']);
+  assert.equal(md.parse('| a | b |\n|---|\n| 1 | 2 |')[0].t, 'p'); // column counts differ: not a table
+});
+
+test('markdown: a half-received table never throws and becomes a table once complete', () => {
+  const full = SHOT_TABLE;
+  for (let n = 0; n <= full.length; n += 1) assert.doesNotThrow(() => md.parse(full.slice(0, n)));
+  assert.deepEqual(md.parse('| h1 | h2 |').map((b) => b.t), ['p']);
+  assert.deepEqual(md.parse('| h1 | h2 |\n|---|').map((b) => b.t), ['p']);
+  const part = md.parse('| h1 | h2 |\n|---|---|\n| 1 | **b');
+  assert.equal(part[0].t, 'table');
+  assert.deepEqual(part[0].rows[0].map(textOf), ['1', '**b']);
+  assert.equal(md.parse('| h1 | h2 |\n|---|---|\n| 1 | 2 |')[0].rows.length, 1);
+});
+
+test('markdown: task lists, strike, nested and numbered lists, quotes, rules, autolinks, fences', () => {
+  const l = md.parse('- [ ] todo\n- [x] done\n  - nested **b**\n\n5. five\n6. six')[0];
+  assert.deepEqual(l.items.map((i) => i.task), [false, true]);
+  assert.equal(l.items[1].sub[0].items.length, 1);
+  assert.equal(md.parse('5. five\n6. six')[0].start, 5);
+  assert.equal(md.parse('~~old~~ new')[0].c[0].t, 'del');
+  const q = md.parse('> quoted\n> - a\n> - b')[0];
+  assert.equal(q.t, 'quote');
+  assert.deepEqual(q.b.map((b) => b.t), ['p', 'list']);
+  assert.deepEqual(md.parse('###### h6\n\n***')[0].level, 6);
+  assert.equal(md.parse('***')[0].t, 'hr');
+  const links = md.parse('see https://example.com/a. and <https://x.dev/y> and http://bad.com and javascript:alert(1)')[0].c.filter((n) => n.t === 'link').map((n) => n.href);
+  assert.deepEqual(links, ['https://example.com/a', 'https://x.dev/y']);
+  assert.equal(md.parse('```c#\nint a;\n```')[0].lang, 'c#');
+  assert.equal(md.parse('a\\*b\\*')[0].c[0].v, 'a*b*');
+});
+
+test('markdown: render builds a scrollable table wrapper with DOM only', () => {
+  const made = [];
+  const mk = (tag) => { const e = { tag, children: [], className: '', attrs: {}, dataset: {}, setAttribute(k, v) { this.attrs[k] = v; }, appendChild(c) { this.children.push(c); return c; }, addEventListener() {}, get firstChild() { return this.children[0] || null; }, removeChild(c) { this.children.splice(this.children.indexOf(c), 1); } }; made.push(e); return e; };
+  const doc = { createElement: mk, createTextNode: (v) => ({ text: v }) };
+  const host = mk('div');
+  md.render(doc, md.parse(SHOT_TABLE), host, {});
+  const wrap = host.children[1];
+  assert.equal(wrap.className, 'md-table');
+  assert.equal(wrap.children[0].tag, 'table');
+  assert.equal(made.filter((e) => e.tag === 'th').length, 3);
+  assert.equal(made.filter((e) => e.tag === 'td').length, 6);
+});
 test('python discovery order and version check', () => {
   assert.deepEqual(candidates('C:\\py.exe', 'win32', {}).slice(0, 3), [['C:\\py.exe'], ['py', '-3'], ['python']]);
   assert.deepEqual(candidates(null, 'linux', { JADE_PYTHON: '/opt/py' }), [['/opt/py'], ['python3'], ['python']]);

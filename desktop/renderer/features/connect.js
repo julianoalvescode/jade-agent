@@ -73,7 +73,49 @@
     return s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`;
   }
 
-  const lib = { REFRESH_MS, DRAFT_PROMPT, parseWorkItemId, workItemContext, bucketKind, reviewLabel, reviewKind, checksText, voteKind, buildKind, ago };
+  /** A Jira issue key from "ABC-123" or a browse / board link of an Atlassian cloud site. Null when it is none of those. */
+  function parseJiraKey(text) {
+    const s = String(text === undefined || text === null ? '' : text).trim();
+    let m = /^([A-Za-z][A-Za-z0-9_]{1,19}-\d{1,9})$/.exec(s);
+    if (!m) m = /^https:\/\/[a-z0-9-]+\.atlassian\.net\/\S*?(?:browse\/|selectedIssue=)([A-Za-z][A-Za-z0-9_]{1,19}-\d{1,9})(?:[/?#&]\S*)?$/i.exec(s);
+    return m ? m[1].toUpperCase() : null;
+  }
+
+  /** Compact text for "Use as context" of a Jira issue. */
+  function jiraContext(it) {
+    if (!it) return '';
+    const lines = [`Jira ${it.key} (${[it.type, it.status, it.priority && 'priority ' + it.priority].filter(Boolean).join(', ')}): ${it.summary}`];
+    const meta = [it.assignee && `Assigned to ${it.assignee}`, it.sprint && `Sprint ${it.sprint}`].filter(Boolean);
+    if (meta.length) lines.push(meta.join(' | '));
+    if (it.description) lines.push('Description: ' + clip(it.description, 500));
+    if (it.acceptance) lines.push('Acceptance criteria: ' + clip(it.acceptance, 700));
+    if (it.subtasks && it.subtasks.length) lines.push('Subtasks: ' + it.subtasks.slice(0, 8).map((s) => `${s.key} ${s.summary}`).join('; '));
+    if (it.links && it.links.length) lines.push('Links: ' + it.links.slice(0, 6).map((l) => `${l.relation} ${l.key}`).join('; '));
+    if (it.url) lines.push(it.url);
+    return lines.join('\n');
+  }
+
+  /** Compact text for "Use as context" of a Figma file or frame. The image is attached separately. */
+  function figmaContext(f) {
+    if (!f) return '';
+    const lines = [`Figma file "${f.name}"${f.node && f.node.name ? `, ${String(f.node.type || 'node').toLowerCase()} "${f.node.name}" (${f.node.id})` : ''}`];
+    if (f.last_modified) lines.push('Last modified ' + f.last_modified);
+    if (f.pages && f.pages.length) lines.push('Pages: ' + f.pages.slice(0, 12).map((p) => p.name).join(', '));
+    if (f.url) lines.push(f.url);
+    return lines.join('\n');
+  }
+
+  /** Compact text for "Use as context" of the Datadog monitors and the last log search. */
+  function datadogContext(d) {
+    const lines = [];
+    const mons = (d && d.monitors) || [];
+    const logs = (d && d.logs) || [];
+    if (mons.length) lines.push('Datadog monitors in alert or warning:', ...mons.slice(0, 15).map((m) => `- [${m.status}] ${m.name}${m.url ? ' ' + m.url : ''}`));
+    if (logs.length) lines.push(`Datadog logs (last 15 min, query "${(d && d.query) || '*'}"), newest first:`, ...logs.slice(0, 20).map((l) => `${l.timestamp} ${l.status || ''} ${l.service || ''}: ${clip(l.message, 200)}`));
+    return lines.join('\n');
+  }
+
+  const lib = { REFRESH_MS, DRAFT_PROMPT, parseJiraKey, jiraContext, figmaContext, datadogContext, parseWorkItemId, workItemContext, bucketKind, reviewLabel, reviewKind, checksText, voteKind, buildKind, ago };
 
   // -- DOM -----------------------------------------------------------------------
   lib.mount = function mount(win, doc) {
@@ -95,6 +137,7 @@
       gh: null, ghErr: '', checks: null, checksErr: '', ado: null, adoErr: '', adoPr: null, adoPrErr: '', at: 0, loading: false,
       form: { title: '', body: '', draft: true, base: '', touched: false }, confirm: false, creating: false, createErr: '',
       item: null, itemErr: '', itemBusy: false, query: '', mine: null, mineErr: '', mineBusy: false,
+      tools: null, toolsErr: '', svc: { jira: {}, figma: {}, datadog: {} },
     };
     const views = new Set(); // functions that repaint a surface that is on screen
 
@@ -405,11 +448,299 @@
       return c;
     }
 
+    // -- Jira, Figma, Datadog ------------------------------------------------------------
+    // Credentials sit in the same encrypted store as the MCP servers (main process). This code only learns "set / not set".
+    const SVC = {
+      jira: { status: 'jiraStatus', lead: 'Atlassian Cloud with an API token.' },
+      figma: { status: 'figmaStatus', lead: 'Personal access token.' },
+      datadog: { status: 'datadogStatus', lead: 'API key and application key.' },
+    };
+    const sv = (t) => S.svc[t] || (S.svc[t] = {});
+    async function checkTool(t) {
+      const x = sv(t);
+      if (!S.tools || !S.tools[t] || !S.tools[t].ready) { x.status = null; x.err = ''; return; }
+      x.busy = true; x.err = ''; repaint(false);
+      try { x.status = await call(SVC[t].status); } catch (e) { x.status = null; x.err = e.message; }
+      x.busy = false;
+      repaint(false);
+    }
+    async function loadTools(refresh) {
+      if (S.demo) return;
+      try { S.tools = await call('connectState', refresh ? { refresh: true } : {}); S.toolsErr = ''; } catch (e) { S.tools = null; S.toolsErr = e.message; }
+      repaint(false);
+      if (S.tools) {
+        await Promise.all(['jira', 'figma', 'datadog'].map(checkTool));
+        const j = sv('jira'), d = sv('datadog');
+        if (j.status && j.mine === undefined && !j.mineBusy) loadJiraMine();
+        if (d.status && d.monitors === undefined && !d.monBusy) loadMonitors();
+      }
+    }
+    function toComposer(text, note) {
+      const input = doc.getElementById('composer-input');
+      if (!input || !text) return;
+      if (typeof hub.closePage === 'function') hub.closePage(false);
+      input.value = input.value.trim() ? input.value.replace(/\s+$/, '') + '\n\n' + text : text;
+      input.dispatchEvent(new win.Event('input', { bubbles: true }));
+      input.focus();
+      toast(note);
+    }
+    async function findJira(text) {
+      const x = sv('jira'); const key = parseJiraKey(text);
+      x.query = text;
+      if (!key) { x.itemErr = 'Type an issue key, like ABC-123, or paste its link.'; x.item = null; repaint(true); return; }
+      x.itemBusy = true; x.itemErr = ''; repaint(true);
+      try { x.item = (await call('jiraIssue', { key })).issue; } catch (e) { x.item = null; x.itemErr = e.message; }
+      x.itemBusy = false; repaint(true);
+    }
+    async function loadJiraMine() {
+      const x = sv('jira'); x.mineBusy = true; x.mineErr = ''; repaint(true);
+      try { x.mine = (await call('jiraMyIssues')).issues; } catch (e) { x.mine = null; x.mineErr = e.message; }
+      x.mineBusy = false; repaint(true);
+    }
+    async function openFigma(text) {
+      const x = sv('figma'); x.query = text;
+      if (!String(text).trim()) { x.fileErr = 'Paste a Figma link or a file key.'; x.file = null; repaint(true); return; }
+      x.busy2 = true; x.fileErr = ''; repaint(true);
+      try { x.file = (await call('figmaFile', { file: text.trim() })).file; } catch (e) { x.file = null; x.fileErr = e.message; }
+      x.busy2 = false; repaint(true);
+    }
+    async function attachFigma() {
+      const x = sv('figma');
+      if (!x.file || !hub.actions || !hub.actions.attachPath) return;
+      x.imgBusy = true; repaint(true);
+      try { const r = await call('figmaAttach', { file: x.file.url }); hub.actions.attachPath(r.path); toast('Image attached to the next message.'); } catch (e) { toast(e.message); }
+      x.imgBusy = false; repaint(true);
+    }
+    async function loadMonitors() {
+      const x = sv('datadog'); x.monBusy = true; x.monErr = ''; repaint(true);
+      try { x.monitors = (await call('datadogMonitors')).monitors; } catch (e) { x.monitors = null; x.monErr = e.message; }
+      x.monBusy = false; repaint(true);
+    }
+    async function searchLogs(query) {
+      const x = sv('datadog'); x.query = query; x.logBusy = true; x.logErr = ''; repaint(true);
+      try { x.logs = (await call('datadogLogs', { query: query.trim() || undefined, from: 'now-15m' })).logs; } catch (e) { x.logs = null; x.logErr = e.message; }
+      x.logBusy = false; repaint(true);
+    }
+    function openMcp(id) {
+      if (typeof hub.openPage === 'function') hub.openPage('mcp');
+      if (hub.mcp && hub.mcp.focus) hub.mcp.focus(id);
+    }
+
+    const MCP_CHIP = { 'not set': ['not set', 'idle'], ready: ['configured, off', 'blocked'], enabled: ['enabled', 'pass'], error: ['error', 'fail'] };
+    function toolChip(t) {
+      const d = S.tools && S.tools[t]; const x = sv(t);
+      if (S.toolsErr) return chip('error', 'fail');
+      if (!d) return chip('checking', 'idle');
+      if (!d.ready) return chip('not configured', 'blocked');
+      if (x.err) return chip('error', 'fail');
+      return x.status ? chip('connected', 'pass') : chip('checking', 'idle');
+    }
+    function configureDialog(t) {
+      const d = S.tools && S.tools[t];
+      if (!d) return;
+      const dlg = el('dialog', 'modal mcp-dlg modal-wide');
+      dlg.setAttribute('aria-label', 'Configure ' + d.name);
+      doc.body.appendChild(dlg);
+      const form = el('form', 'modal-body');
+      form.method = 'dialog';
+      form.appendChild(el('p', 'label', 'Connection'));
+      form.appendChild(el('h2', 'modal-title', d.name));
+      form.appendChild(el('p', 'modal-lead', `Saved in the same encrypted store as the MCP server "${d.server.id}", so one place holds each secret. Secret values are never shown again.`));
+      const inputs = {};
+      let n = 0;
+      d.fields.forEach((f) => {
+        n += 1;
+        const w = el('div', 'mcp-field');
+        const inp = el('input', 'field'); inp.id = `cn-cfg-${t}-${n}`; inp.type = f.secret ? 'password' : 'text'; inp.autocomplete = 'off'; inp.spellcheck = false; inp.maxLength = 4000;
+        if (f.secret) inp.placeholder = f.set ? 'Saved' + (f.hint ? ' \u2022\u2022\u2022\u2022' + f.hint : '') + ' (leave empty to keep)' : 'Not set'; else if (f.value !== undefined) inp.value = f.value;
+        if (f.secret && S.tools.encryption === false) inp.disabled = true;
+        const l = el('label', 'mcp-label', f.label + (f.required ? ' *' : '')); l.htmlFor = inp.id;
+        w.appendChild(l); w.appendChild(inp);
+        if (f.help) { const h = el('p', 'muted small', f.help); h.id = inp.id + '-h'; inp.setAttribute('aria-describedby', h.id); w.appendChild(h); }
+        inputs[f.name] = inp;
+        form.appendChild(w);
+      });
+      if (S.tools.encryption === false) form.appendChild(el('p', 'mcp-banner warn', 'Secure storage is not available on this computer, so secret values cannot be saved.'));
+      const msg = el('p', 'cmp-msg'); msg.setAttribute('role', 'alert');
+      const actions = el('div', 'modal-actions');
+      const cancel = btn('Cancel', () => { dlg.close('cancel'); }, 'btn btn-ghost');
+      const save = btn('Save', null, 'btn btn-primary'); save.type = 'submit';
+      actions.append(cancel, save);
+      form.append(msg, actions);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const values = {};
+        d.fields.forEach((f) => { values[f.name] = inputs[f.name].value.trim(); });
+        const miss = d.fields.filter((f) => f.required && !values[f.name] && !f.set);
+        if (miss.length) { msg.textContent = 'Fill in: ' + miss.map((f) => f.label).join(', ') + '.'; return; }
+        save.disabled = true;
+        try {
+          S.tools[t] = await call('connectSave', { tool: t, values });
+          dlg.close('saved'); toast(d.name + ' saved.');
+          S.svc[t] = {};
+          await checkTool(t);
+          if (t === 'jira' && sv('jira').status) loadJiraMine();
+          if (t === 'datadog' && sv('datadog').status) loadMonitors();
+        } catch (err) { msg.textContent = err.message; }
+        save.disabled = false;
+      });
+      dlg.addEventListener('close', () => dlg.remove());
+      dlg.appendChild(form);
+      dlg.showModal();
+    }
+    function mcpLine(t) {
+      const d = S.tools && S.tools[t];
+      const row = el('div', 'panel-row cn-mcp');
+      if (!d) return row;
+      const c = MCP_CHIP[d.server.status] || MCP_CHIP['not set'];
+      row.appendChild(el('span', 'panel-label', 'MCP server'));
+      row.appendChild(el('span', 'cn-mcp-name', d.server.id));
+      row.appendChild(chip(c[0], c[1]));
+      return row;
+    }
+    function toolCard(t) {
+      const d = S.tools && S.tools[t]; const x = sv(t);
+      const c = card(d ? d.name : { jira: 'Jira', figma: 'Figma', datadog: 'Datadog' }[t], toolChip(t));
+      c.dataset.tool = t;
+      const dl = el('dl', 'facts panel-facts');
+      if (t === 'jira') { fact(dl, 'Site', x.status && x.status.site); fact(dl, 'Account', x.status && (x.status.name || x.status.email)); }
+      if (t === 'figma') fact(dl, 'Account', x.status && (x.status.handle || x.status.email));
+      if (t === 'datadog') { fact(dl, 'Site', x.status && x.status.site); fact(dl, 'Keys', x.status ? (x.status.app_key_ok ? 'API key and application key accepted' : 'API key accepted, application key not accepted') : ''); }
+      c.appendChild(dl);
+      const help = S.toolsErr || (d && !d.ready ? `Not configured yet. Missing: ${d.missing.join(', ')}.` : '') || x.err;
+      if (help) { const p = el('p', 'panel-note' + (S.toolsErr || x.err ? ' err' : ''), help); if (S.toolsErr || x.err) p.setAttribute('role', 'alert'); c.appendChild(p); }
+      c.appendChild(mcpLine(t));
+      const row = el('div', 'panel-row cn-actions');
+      row.appendChild(btn(d && d.ready ? 'Configure' : 'Set up', () => configureDialog(t), 'btn btn-primary btn-sm'));
+      if (d) row.appendChild(btn('Open MCP server', () => openMcp(d.server.id)));
+      if (d && d.ready) row.appendChild(btn(x.busy ? 'Checking\u2026' : 'Refresh', () => { checkTool(t); if (t === 'jira') loadJiraMine(); if (t === 'datadog') loadMonitors(); }));
+      c.appendChild(row);
+      if (d && d.ready && x.status) ({ jira: jiraBody, figma: figmaBody, datadog: datadogBody })[t](c, x);
+      return c;
+    }
+    function searchForm(id, label, ph, value, busy, go, btnText) {
+      const f = el('form', 'cn-search'); f.setAttribute('role', 'search');
+      const lab = el('label', 'sr-only', label); lab.htmlFor = id;
+      const q = el('input', 'field'); q.id = id; q.type = 'text'; q.placeholder = ph; q.value = value || ''; q.autocomplete = 'off'; q.maxLength = 600;
+      const b = el('button', 'btn btn-primary', busy ? 'Searching\u2026' : btnText); b.type = 'submit'; b.disabled = !!busy;
+      f.append(lab, q, b);
+      f.addEventListener('submit', (e) => { e.preventDefault(); go(q.value); });
+      return f;
+    }
+    function listBlock(c, title, items, err, busy, reload, rowFn, emptyText) {
+      const h = el('div', 'panel-row');
+      h.appendChild(el('h3', 'cn-sub', title)); h.appendChild(el('span', 'panel-spacer')); h.appendChild(btn(busy ? 'Loading\u2026' : 'Refresh', reload));
+      c.appendChild(h);
+      if (err) c.appendChild(el('p', 'panel-note err', err));
+      else if (items && !items.length) c.appendChild(el('p', 'panel-note', emptyText));
+      else if (items) { const ul = el('ul', 'cn-mine'); items.forEach((it) => { const li = el('li'); li.appendChild(rowFn(it)); ul.appendChild(li); }); c.appendChild(ul); }
+    }
+    function jiraBody(c, x) {
+      c.appendChild(searchForm('cn-jq', 'Issue key', 'Issue key, like ABC-123', x.query, x.itemBusy, findJira, 'Find'));
+      if (x.itemErr) { const p = el('p', 'panel-note err', x.itemErr); p.setAttribute('role', 'alert'); c.appendChild(p); }
+      const it = x.item;
+      if (it) {
+        const box = el('div', 'cn-item');
+        const top = el('div', 'panel-row');
+        top.appendChild(el('span', 'cn-pr-num', it.key)); top.appendChild(chip(String(it.type || 'issue').toUpperCase(), 'idle')); top.appendChild(chip(String(it.status || '').toUpperCase(), /^(done|closed|resolved)$/i.test(it.status) ? 'pass' : 'blocked'));
+        box.appendChild(top);
+        box.appendChild(el('h3', 'cn-item-title', it.summary));
+        const dl = el('dl', 'facts panel-facts');
+        fact(dl, 'Assignee', it.assignee); fact(dl, 'Priority', it.priority); fact(dl, 'Sprint', it.sprint);
+        fact(dl, 'Subtasks', it.subtasks && it.subtasks.length ? it.subtasks.map((s) => s.key).join(', ') : '');
+        fact(dl, 'Links', it.links && it.links.length ? it.links.map((l) => `${l.relation} ${l.key}`).join(', ') : '');
+        box.appendChild(dl);
+        if (it.description) { box.appendChild(el('p', 'panel-label', 'Description')); box.appendChild(el('p', 'cn-text', clip(it.description, 1200))); }
+        if (it.acceptance) { box.appendChild(el('p', 'panel-label', 'Acceptance criteria')); box.appendChild(el('p', 'cn-text', clip(it.acceptance, 1200))); }
+        const row = el('div', 'panel-row cn-actions');
+        row.appendChild(btn('Use as context', () => toComposer(jiraContext(it), `Jira ${it.key} added to the message.`), 'btn btn-primary btn-sm'));
+        row.appendChild(btn('Open', () => openLink(it.url)));
+        box.appendChild(row);
+        c.appendChild(box);
+      }
+      listBlock(c, 'My issues', x.mine, x.mineErr, x.mineBusy, loadJiraMine, (i) => {
+        const b = el('button', 'cn-mine-row'); b.type = 'button';
+        b.setAttribute('aria-label', `Issue ${i.key}, ${i.type}, ${i.status}: ${i.summary}`);
+        b.append(el('span', 'cn-mine-id', i.key), el('span', 'cn-mine-type', i.type), el('span', 'cn-mine-title', i.summary), el('span', 'cn-mine-state', i.status));
+        b.addEventListener('click', () => findJira(i.key));
+        return b;
+      }, 'Nothing is assigned to you right now.');
+    }
+    function figmaBody(c, x) {
+      c.appendChild(searchForm('cn-fq', 'Figma link or file key', 'Figma link (with a frame) or file key', x.query, x.busy2, openFigma, 'Open'));
+      if (x.fileErr) { const p = el('p', 'panel-note err', x.fileErr); p.setAttribute('role', 'alert'); c.appendChild(p); }
+      const f = x.file;
+      if (!f) return;
+      const box = el('div', 'cn-item');
+      box.appendChild(el('h3', 'cn-item-title', f.name));
+      const dl = el('dl', 'facts panel-facts');
+      fact(dl, 'Frame', f.node && f.node.name ? `${f.node.name} (${f.node.id})` : ''); fact(dl, 'Last modified', f.last_modified);
+      fact(dl, 'Pages', f.pages && f.pages.length ? f.pages.map((p) => p.name).join(', ') : '');
+      fact(dl, 'PNG render', f.render_url ? 'ready' : f.render_error || 'not available');
+      box.appendChild(dl);
+      const row = el('div', 'panel-row cn-actions');
+      row.appendChild(btn('Use as context', () => toComposer(figmaContext(f), 'Figma file added to the message.'), 'btn btn-primary btn-sm'));
+      const a = btn(x.imgBusy ? 'Downloading\u2026' : 'Attach image', attachFigma); a.disabled = !f.render_url || !!x.imgBusy;
+      row.appendChild(a);
+      row.appendChild(btn('Open in Figma', () => openLink(f.url)));
+      box.appendChild(row);
+      c.appendChild(box);
+    }
+    function datadogBody(c, x) {
+      listBlock(c, 'Monitors in alert or warning', x.monitors, x.monErr, x.monBusy, loadMonitors, (m) => {
+        const b = el('button', 'cn-mine-row'); b.type = 'button';
+        b.setAttribute('aria-label', `Open monitor ${m.name}, ${m.status}`);
+        b.append(el('span', 'cn-mine-id', m.status), el('span', 'cn-mine-type', m.type), el('span', 'cn-mine-title', m.name), el('span', 'cn-mine-state', m.priority ? 'P' + m.priority : ''));
+        if (m.url) b.addEventListener('click', () => openLink(m.url));
+        return b;
+      }, 'No monitor is in alert or warning.');
+      const h = el('div', 'panel-row'); h.appendChild(el('h3', 'cn-sub', 'Logs, last 15 minutes')); c.appendChild(h);
+      c.appendChild(searchForm('cn-dq', 'Log query', 'Log query, like service:web status:error', x.query, x.logBusy, searchLogs, 'Search'));
+      if (x.logErr) { const p = el('p', 'panel-note err', x.logErr); p.setAttribute('role', 'alert'); c.appendChild(p); }
+      else if (x.logs && !x.logs.length) c.appendChild(el('p', 'panel-note', 'No log lines in the last 15 minutes for this query.'));
+      else if (x.logs) {
+        const ul = el('ul', 'cn-logs'); ul.setAttribute('aria-label', 'Log lines');
+        x.logs.forEach((l) => { const li = el('li', 'cn-log'); li.appendChild(chip(String(l.status || 'log').toUpperCase().slice(0, 8), /err|crit|alert|emerg/i.test(l.status) ? 'fail' : /warn/i.test(l.status) ? 'blocked' : 'idle')); li.appendChild(el('span', 'cn-log-text', `${String(l.timestamp).slice(11, 19)} ${l.service ? l.service + ': ' : ''}${l.message}`)); ul.appendChild(li); });
+        c.appendChild(ul);
+      }
+      if ((x.monitors && x.monitors.length) || (x.logs && x.logs.length)) {
+        const row = el('div', 'panel-row cn-actions');
+        row.appendChild(btn('Use as context', () => toComposer(datadogContext({ monitors: x.monitors, logs: x.logs, query: x.query }), 'Datadog data added to the message.'), 'btn btn-primary btn-sm'));
+        c.appendChild(row);
+      }
+    }
+    function othersCard() {
+      const c = el('section', 'cn-card');
+      const h = el('div', 'cn-card-head');
+      h.appendChild(el('h2', 'cn-card-title cn-card-title-sm', 'Other connected tools'));
+      h.appendChild(btn('MCP servers', () => openMcp(''), 'btn btn-ghost btn-sm'));
+      c.appendChild(h);
+      const list = S.tools && S.tools.others;
+      if (!S.tools) c.appendChild(el('p', 'panel-note', S.toolsErr || 'Loading\u2026'));
+      else if (!list.length) c.appendChild(el('p', 'panel-note', 'No other MCP server is enabled. Turn servers on in MCP servers.'));
+      else {
+        const ul = el('ul', 'cn-others'); ul.setAttribute('aria-label', 'Enabled MCP servers');
+        list.forEach((s) => {
+          const li = el('li', 'cn-other');
+          const k = (MCP_CHIP[s.status] || MCP_CHIP['not set']);
+          li.appendChild(el('span', 'cn-other-name', s.name));
+          li.appendChild(el('span', 'cn-other-meta', (s.transport === 'http' ? 'remote' : 'local') + (s.vendor ? ' \u00b7 ' + s.vendor : '')));
+          const ch = chip(k[0], k[1]); if (s.error) ch.title = s.error;
+          li.appendChild(ch);
+          const o = btn('Open', () => openMcp(s.id)); o.setAttribute('aria-label', 'Open MCP server ' + s.name); li.appendChild(o);
+          ul.appendChild(li);
+        });
+        c.appendChild(ul);
+      }
+      return c;
+    }
+
     function renderPage(body) {
       views.add(pagePaint);
       pageHost = body;
       pagePaint();
       loadAll(false);
+      loadTools(false);
       if (S.mine === null && !S.mineBusy) loadMine();
     }
     let pageHost = null;
@@ -479,6 +810,8 @@
         }
       }
       pageHost.appendChild(az);
+      ['jira', 'figma', 'datadog'].forEach((t) => pageHost.appendChild(toolCard(t)));
+      pageHost.appendChild(othersCard());
       if (keep) { const n = doc.getElementById(keep); if (n) n.focus(); }
     }
 

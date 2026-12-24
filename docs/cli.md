@@ -101,6 +101,7 @@ jade spec explore|propose <name>|status
 jade gate                 quality gate matrix from the last session
 jade config get|set|path
 jade history [n]          local transcripts (secrets redacted)
+jade report               tasks done in a period: table, or an .xlsx / .csv file (see below)
 jade --version
 ```
 
@@ -131,6 +132,29 @@ Slash commands inside a session:
 ### Parallel agents
 
 In parallel mode the main AI can end a turn with one `JADE-SPAWN: [{"label": "...", "task": "...", "write": false}]` line (in single mode this line is hidden and ignored). Jade then runs every part as its own agent on the same AI and model, at the same time, and prints progress lines (`agents: a1 ...`, `a1 done in 4.2s`). Parts are read-only unless `write` is true, and always read-only in a read/plan session. A write part works in its own `git worktree` under the Jade config folder (`worktrees/<session>/<agent>`, from `HEAD`, so uncommitted changes are not included) and Jade lists its changed files; without git it runs read-only. Afterwards the main AI gets the results and writes the final answer. Jade Desktop uses the same engine (`set_agents`, `cancel_agent`, `agent_*` events in `jade serve --jsonl`).
+### Reports of the tasks done
+
+`jade report` lists what you did in a period, from three sources, for your manager or your timesheet.
+
+```
+jade report                                         this week (Monday to today), all sources, as a table
+jade report --from 2026-12-01 --to 2026-12-15 --sources jade,azure
+jade report --from 2026-12-01 --to 2026-12-31 --format xlsx --out C:\reports\december.xlsx
+jade report --out hours.csv --delimiter ";"         CSV with BOM; ";" and decimal comma for pt-BR Excel
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--from`, `--to` | `YYYY-MM-DD`, both days included; at most 400 days |
+| `--sources` | `jade` (finished sessions from local history), `azure` (work items changed in the period, assigned to you, with CompletedWork hours and the parent U.S.), `github` (pull requests you opened or merged, through `gh`) |
+| `--group-by` | `day` (default), `item` or `project`: the order of the rows and the groups in the totals |
+| `--format`, `--out` | `xlsx` or `csv` (the format follows the extension of `--out`). `--format pdf` is not available here: PDF is made in the desktop app (Reports page, Export PDF) |
+| `--delimiter` | `,` (default) or `;` |
+
+A source that is not available (no `AZURE_DEVOPS_PAT`, no organization in `jade.project.json`, `gh` missing or logged out) adds a warning and no rows; the other sources still report. The Azure DevOps token is read only from the environment variable, as on the Connections page. Jade sessions have an hours value only when the history file records a duration; otherwise hours are 0.
+
+The XLSX has two sheets: `Tasks` (bold, frozen, filtered header; real date cells; hours with two decimals) and `Summary` (per day, per source and per state). Titles that start with `=`, `+`, `-` or `@` get a leading `'` in CSV so Excel does not run them as formulas. The desktop app uses the engine requests `report_data` and `report_export` (see `cli/jade_cli/serve_reports.py`).
+
 ## 7. Permission modes: what each AI is allowed to do
 
 The backend runs its tools itself, so Jade maps its own levels to each CLI's permission flags.

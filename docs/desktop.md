@@ -35,7 +35,7 @@ Jade drives the official CLIs you are logged in to. It never reads their tokens 
 - **Lifecycle:** the stepper shows `0 CONTEXT 360` to `7 CLOSE`. Tool calls, the team critique and the team verdict (PASS, FAIL, BLOCKED, NOT RUN, N/A) appear as cards.
 - **History:** past sessions (redacted) are in the sidebar; opening one shows it read-only.
 
-### Everything in the app (2.4.0)
+### Everything in the app (2.5.0)
 
 | Area | What you get | Where |
 | --- | --- | --- |
@@ -58,6 +58,15 @@ Jade drives the official CLIs you are logged in to. It never reads their tokens 
 | Azure DevOps | work item by id ("Use as context"), my work items, Azure Repos PR status; token only from the `AZURE_DEVOPS_PAT` environment variable | Connections page |
 | Schedules | prompts that run on days and times while Jade is open (plan or auto, never yolo) | Schedules page |
 | Auto-review | a reviewer approves safe steps; delete, push, network and installs always ask you | Settings, palette |
+| MCP servers | catalog of 60+ servers (Jira, GitHub, Azure DevOps, Datadog, Figma, Sentry, Slack…), configure with secrets encrypted, test, apply to Claude Code / Codex / Kiro / Jade API | MCP page |
+| Jira, Figma, Datadog | issue / file / monitors and logs lookup with "Use as context", next to GitHub and Azure DevOps | Connections page |
+| Reports | tasks done from Jade, Azure DevOps and GitHub by period; export Excel (.xlsx), CSV or PDF | Reports page, `jade report` |
+| Search sessions | full-text search over every past session, AI summary, past context recalled automatically | Search page, Ctrl+Shift+F, `jade search` |
+| Learning | skills drafted after hard tasks and skill patches (approve first), memory suggestions, your profile | Skills > Learned, Memory > You, `/learn` |
+| Gateway | talk to Jade from Telegram (pairing, approval buttons, voice), notices to Slack / Discord / Teams | Gateway page, `jade gateway` |
+| Models | OpenRouter, OpenAI-compatible endpoints, Ollama, Gemini, Anthropic, OpenAI; sub-agent routes; cheap helper model | model chip, Settings > Models, `/model` |
+| Runtime | run the API agent's commands in Docker or over SSH, `jade script`, export trajectories, CLI autocomplete | Settings > Engine, Reports, `jade export` |
+| Sessions | live session kept when you open another; "Continue" an old one; saved after every answer | sidebar |
 | Memory, Skills, Settings | project memory, skill viewer, tabs General / Appearance / Engine / Security / Connections / About | pages |
 
 ### Permission modes
@@ -114,7 +123,7 @@ The workflow `.github/workflows/desktop-build.yml` builds Windows, macOS and Lin
 
 1. Bump `VERSION`, `desktop/package.json`, `skills-lock.json`, README and the site footer, and merge to `main`.
 2. The push to `main` starts the release by itself: a `plan` job reads the version in `desktop/package.json`, and if the tag `desktop-v<version>` does not exist yet it builds all three systems and the `release` job creates the tag at that commit and publishes. If the tag exists, nothing is built. Two more ways to start it:
-   - push a tag that matches the app version: `git tag desktop-v2.4.0` then `git push origin desktop-v2.4.0`;
+   - push a tag that matches the app version: `git tag desktop-v2.5.0` then `git push origin desktop-v2.5.0`;
    - or open Actions > **Build Jade Desktop** > **Run workflow** on `main`, tick **release** (and **prerelease** if you want). Use this to refill a release whose build failed.
 3. The tag must equal `desktop-v<desktop/package.json version>`, so a wrong tag fails before anything is published. Running it again for the same tag replaces the files.
 4. Only the `release` job has `contents: write`. Pull requests that touch `desktop/` or `cli/` still run the three builds and keep the files as run artifacts for 14 days.

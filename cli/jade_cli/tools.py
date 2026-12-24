@@ -9,6 +9,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import runtime as runtime_mod
 from . import skills as skills_mod
 from .safety import SafetyError, command_risk, confine, is_env_file, redact
 
@@ -16,7 +17,7 @@ MAX_READ = 200_000
 MAX_OUT = 20_000
 SKIP_DIRS = {".git", "node_modules", ".jade", "__pycache__", ".venv", "venv", "dist", "build", ".next"}
 READ_ONLY_TOOLS = {"list_dir", "read_file", "search", "git_status", "git_diff", "memory", "rag_context", "ask_user",
-                   "load_skill", "read_reference", "set_phase", "team_critique", "team_verdict"}
+                   "load_skill", "read_reference", "recall_search", "set_phase", "team_critique", "team_verdict"}
 
 
 class ToolError(Exception):
@@ -40,6 +41,9 @@ class Session:
     verdict: list = field(default_factory=list)
     edits: list = field(default_factory=list)  # (path, old_content or None)
     checks: list = field(default_factory=list)  # command results for the gate
+    mcp: object = None  # mcp_tools.McpHub for the API provider
+    yolo: bool = False  # MCP calls skip approval only in yolo
+    runtime: object = None  # runtime.DockerEnv / SshEnv for the API agent; None = this computer
 
     def ask(self, prompt: str) -> str:
         try:
@@ -69,7 +73,13 @@ def _safe(sess: Session, path: str) -> Path:
         raise ToolError(str(e))
 
 
+def _remote(sess) -> bool:
+    return bool(getattr(sess.runtime, "remote_files", False))
+
+
 def t_list_dir(sess, path: str = ".") -> str:
+    if _remote(sess):
+        return sess.runtime.list_dir(path)
     p = _safe(sess, path)
     if not p.is_dir():
         raise ToolError("not a directory")
@@ -81,13 +91,20 @@ def t_list_dir(sess, path: str = ".") -> str:
     return "\n".join(rows) or "(empty)"
 
 
-def t_read_file(sess, path: str, start: int = 1, end: int = 0) -> str:
+def read_text(sess, path: str) -> str:
+    """Raw text of a project file (on the SSH host when the runtime is ssh)."""
+    if _remote(sess):
+        return sess.runtime.read_text(path)
     p = _safe(sess, path)
     if not p.is_file():
         raise ToolError("not a file")
     if p.stat().st_size > 2_000_000:
         raise ToolError("file too large (>2MB); use start/end on a smaller file or search")
-    lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+    return p.read_text(encoding="utf-8", errors="replace")
+
+
+def t_read_file(sess, path: str, start: int = 1, end: int = 0) -> str:
+    lines = read_text(sess, path).splitlines()
     s = max(1, int(start))
     e = int(end) if end else len(lines)
     out = "\n".join(f"{i}: {ln}" for i, ln in enumerate(lines[s - 1 : e], s))
@@ -97,6 +114,8 @@ def t_read_file(sess, path: str, start: int = 1, end: int = 0) -> str:
 
 
 def t_search(sess, pattern: str, path: str = ".", max_results: int = 100) -> str:
+    if _remote(sess):
+        return sess.runtime.search(pattern, path, max_results)
     base = _safe(sess, path)
     try:
         rx = re.compile(pattern)
@@ -141,11 +160,30 @@ def _write(sess: Session, p: Path, new: str, label: str) -> str:
     return f"{label} {rel} ({len(new)} bytes)"
 
 
+def _write_remote(sess, path: str, new: str, label: str, old: str | None) -> str:
+    # shortcut: edits on an SSH host are not recorded for /undo-last-edit; use git on the host.
+    sess.console.diff(old or "", new, path)
+    if not sess.approve("write", f"{label} {path} on {sess.runtime.host}"):
+        raise ToolError("user declined the edit")
+    sess.runtime.write_text(path, new)
+    return f"{label} {path} ({len(new)} bytes)"
+
+
 def t_write_file(sess, path: str, content: str) -> str:
+    if _remote(sess):
+        return _write_remote(sess, path, content, "write", sess.runtime.read_text_or_none(path))
     return _write(sess, _safe(sess, path), content, "write")
 
 
 def t_edit_file(sess, path: str, old_string: str, new_string: str) -> str:
+    if _remote(sess):
+        text = sess.runtime.read_text_or_none(path)
+        if text is None:
+            raise ToolError("file not found")
+        n = text.count(old_string)
+        if not old_string or n != 1:
+            raise ToolError(f"old_string must match exactly once (found {n})")
+        return _write_remote(sess, path, text.replace(old_string, new_string, 1), "edit", text)
     p = _safe(sess, path)
     if not p.is_file():
         raise ToolError("file not found")
@@ -178,9 +216,14 @@ def t_run_command(sess, command: str, timeout: int = 120) -> str:
     sess.console.write(sess.console.c("gray", "$ ") + redact(command))
     if risk != "allowed" and not sess.approve("command", command, external=(risk == "external")):
         raise ToolError("user declined the command")
+    limit = max(1, min(int(timeout), 600))
+    if sess.runtime is not None:  # docker or ssh: argument lists, no local shell
+        rc, out = sess.runtime.run(command, limit)
+        sess.checks.append({"command": redact(command)[:200], "exit": rc, "runtime": sess.runtime.kind})
+        return f"exit {rc}\n{out[-MAX_OUT:]}"
     try:
         p = subprocess.run(command, shell=True, cwd=str(sess.root), capture_output=True, text=True,
-                           timeout=max(1, min(int(timeout), 600)), env=_clean_env(), encoding="utf-8", errors="replace")
+                           timeout=limit, env=_clean_env(), encoding="utf-8", errors="replace")
     except subprocess.TimeoutExpired:
         raise ToolError("command timed out")
     out = (p.stdout or "") + (p.stderr or "")
@@ -269,6 +312,18 @@ def t_team_verdict(sess, rows: list) -> str:
     return "verdict recorded"
 
 
+def t_recall_search(sess, query: str, limit: int = 5, project: str = "") -> str:
+    """Search earlier Jade sessions. Default: this project; project "*" searches all of them."""
+    from . import recall
+
+    proj = None if project == "*" else (project or sess.root.name)
+    return recall.search_text(str(query)[:300], max(1, min(int(limit), 10)), proj)
+def t_run_script(sess, path: str = "", code: str = "", timeout: int = 120) -> str:
+    from . import script_rpc  # late: it imports this module
+
+    return script_rpc.tool_run_script(sess, path, code, timeout)
+
+
 def _s(props: dict, required: list | None = None) -> dict:
     return {"type": "object", "properties": props, "required": required or [], "additionalProperties": False}
 
@@ -281,10 +336,12 @@ TOOLS = {
     "write_file": (t_write_file, "Create or overwrite a file. Shows a diff and asks the user.", _s({"path": _STR, "content": _STR}, ["path", "content"])),
     "edit_file": (t_edit_file, "Replace one exact occurrence of old_string. Shows a diff and asks the user.", _s({"path": _STR, "old_string": _STR, "new_string": _STR}, ["path", "old_string", "new_string"])),
     "run_command": (t_run_command, "Run a shell command in the project root. The user sees and approves it.", _s({"command": _STR, "timeout": {"type": "integer"}}, ["command"])),
+    "run_script": (t_run_script, "Run a Python script that calls Jade's tools through `from jade_cli import rpc` (rpc.read_file, write_file, run, search, memory), so a multi-step pipeline costs no extra model turns. Pass `code` or the `path` of a project file. The user must approve the script; its writes and commands still ask as usual.", _s({"path": _STR, "code": _STR, "timeout": {"type": "integer"}})),
     "git_status": (t_git_status, "git status --short --branch.", _s({})),
     "git_diff": (t_git_diff, "git diff (optionally staged).", _s({"staged": {"type": "boolean"}})),
     "memory": (t_memory, "jade-memory: command is brief|search|list|stats|where|status|add; args are CLI args.", _s({"command": _STR, "args": {"type": "array", "items": _STR}}, ["command"])),
     "rag_context": (t_rag_context, "Retrieve short RAG excerpts of project docs.", _s({"query": _STR}, ["query"])),
+    "recall_search": (t_recall_search, "Search earlier Jade sessions (full text). Returns date, id, title and a snippet. Default project: this one; use \"*\" for all.", _s({"query": _STR, "limit": {"type": "integer"}, "project": _STR}, ["query"])),
     "load_skill": (t_load_skill, "Load an installed Jade skill by name.", _s({"name": _STR}, ["name"])),
     "read_reference": (t_read_reference, "Read a reference file inside a skill folder.", _s({"skill": _STR, "path": _STR}, ["skill", "path"])),
     "ask_user": (t_ask_user, "Ask the user a question and wait for the answer.", _s({"question": _STR}, ["question"])),
@@ -294,18 +351,40 @@ TOOLS = {
 }
 
 
-def schemas(readonly: bool = False) -> list:
-    return [{"name": n, "description": d, "input_schema": s} for n, (_f, d, s) in TOOLS.items() if not readonly or n in READ_ONLY_TOOLS]
+def schemas(readonly: bool = False, sess: Session | None = None) -> list:
+    out = [{"name": n, "description": d, "input_schema": s} for n, (_f, d, s) in TOOLS.items() if not readonly or n in READ_ONLY_TOOLS]
+    if sess is not None and sess.mcp is not None:
+        out += sess.mcp.schemas(readonly)
+    return out
+
+
+def _mcp_call(sess: Session, name: str, args: dict) -> tuple[str, bool]:
+    """Every MCP call asks first. A write-capable server is asked every time (no "always") unless yolo."""
+    hub = sess.mcp
+    t = hub.tools[name]
+    write = hub.write_capable(name)
+    sess.console.write(sess.console.c("gray", "mcp ") + redact(f"{t['server']}.{t['tool']} {args_json(args)}")[:300])
+    if not sess.yolo and not sess.approve("mcp:" + t["server"], redact(f"call {t['tool']} on {t['server']} {args_json(args)}")[:400], external=write):
+        return "ERROR: user declined the MCP call", True
+    return hub.call(name, args)
 
 
 def execute(sess: Session, name: str, args: dict) -> tuple[str, bool]:
     """Run one tool. Returns (text, is_error). Never raises."""
+    if sess.mcp is not None and sess.mcp.owns(name):
+        if sess.readonly and sess.mcp.write_capable(name):
+            return f"unknown or disabled tool: {name}", True
+        try:
+            text, err = _mcp_call(sess, name, args if isinstance(args, dict) else {})
+            return redact(text), err
+        except Exception as e:
+            return redact(f"ERROR: {type(e).__name__}: {e}"), True
     if name not in TOOLS or (sess.readonly and name not in READ_ONLY_TOOLS):
         return f"unknown or disabled tool: {name}", True
     fn = TOOLS[name][0]
     try:
         return redact(str(fn(sess, **(args or {})))), False
-    except ToolError as e:
+    except (ToolError, runtime_mod.RuntimeFail) as e:
         return redact(f"ERROR: {e}"), True
     except TypeError as e:
         return redact(f"ERROR: bad arguments: {e}"), True

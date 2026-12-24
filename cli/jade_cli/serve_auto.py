@@ -19,6 +19,7 @@ from pathlib import Path
 
 from . import agents as agentmod
 from . import backends as backmod
+from . import models as modelsmod
 from .agent import Result
 from .safety import command_risk, is_env_file, redact
 
@@ -181,6 +182,9 @@ class _Quiet:
 
 def review_call(rt, prompt: str) -> str:
     """One read-only call on the session's own AI. Raises when it cannot answer."""
+    helper = modelsmod.helper_provider(rt)  # the cheap helper model, when one is set
+    if helper is not None:
+        return helper.stream([{"text": REVIEW_SYSTEM, "cache": False}], [{"role": "user", "content": prompt}], []).text
     if rt.bridge:
         b = backmod.make(rt.backend_name, rt.cfg, rt.root, "read")
         b.model, b.timeout = rt.bridge.model, 90

@@ -30,8 +30,10 @@ class Usage:
     output_tokens: int = 0
     cache_read: int = 0
     cache_write: int = 0
+    cost: float = 0.0  # USD reported by the provider itself (OpenRouter); 0 = not known, estimate from prices
 
     def add(self, other: "Usage") -> None:
+        self.cost += other.cost
         self.input_tokens += other.input_tokens
         self.output_tokens += other.output_tokens
         self.cache_read += other.cache_read
@@ -62,9 +64,10 @@ def check_url(url: str) -> None:
         raise ProviderError("refusing to send an API key over a non-HTTPS URL (http is allowed only for localhost)")
 
 
-def open_stream(url: str, headers: dict, body: dict, timeout: float = 120.0, retries: int = 4):
+def open_stream(url: str, headers: dict, body: dict, timeout: float = 120.0, retries: int = 4, check: bool = True):
     """POST JSON and return the response object, retrying 429/5xx and network errors with backoff + jitter."""
-    check_url(url)
+    if check:  # a keyless local server sends no secret, so plain http to a LAN host is fine
+        check_url(url)
     data = json.dumps(body).encode("utf-8")
     last: Exception | None = None
     for attempt in range(retries):

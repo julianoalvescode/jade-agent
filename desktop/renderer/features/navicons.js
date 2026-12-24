@@ -1,0 +1,57 @@
+/* Jade Desktop: one original 16x16 line icon per page (sidebar, collapsed rail, command palette).
+   Drawn here as plain geometry and built with createElementNS (DOM calls only, no sprite fetch, so the CSP stays as it is).
+   Stroke 1.5, currentColor, round caps and joins. Loaded before shell.js. */
+(function () {
+  'use strict';
+  const SVG = 'http://www.w3.org/2000/svg';
+  const rect = (x, y, w, h, r) => ['rect', { x, y, width: w, height: h, rx: r === undefined ? 1.5 : r }];
+  const path = (d) => ['path', { d }];
+
+  // Names are what the page links announce. `short` is the label shown beside the icon when the full name is long.
+  const NAV = {
+    chat: { name: 'Chat', shapes: [path('M2.5 3h11v7.5h-6L4.5 13v-2.5h-2z')] },
+    memory: { name: 'Memory', shapes: [rect(4, 2, 9, 12), path('M4 5H2.5M4 8H2.5M4 11H2.5M7 5.5h3.5M7 8h3.5')] },
+    skills: { name: 'Skills', shapes: [rect(2, 3, 3, 10, 0.75), rect(6.5, 3, 3, 10, 0.75), path('M10.8 4.2l2.7-.7 2 8.6-2.7.7z')] },
+    board: { name: 'Board', shapes: [rect(2, 2.5, 3.5, 11, 1), rect(6.25, 2.5, 3.5, 6.5, 1), rect(10.5, 2.5, 3.5, 9, 1)] },
+    connections: { name: 'Connections', shapes: [path('M5.5 2v3M10.5 2v3M4 5h8v2.5a4 4 0 0 1-8 0z M8 11.5V14')] },
+    mcp: { name: 'MCP servers', short: 'MCP', shapes: [rect(2, 2.5, 12, 4.5), rect(2, 9, 12, 4.5), path('M4.75 4.75h.01M4.75 11.25h.01')] },
+    schedules: { name: 'Schedules', shapes: [rect(2, 3, 12, 10.5), path('M2 6.5h12M5.5 1.5v3M10.5 1.5v3M8 8.5V10.5l1.5 1')] },
+    reports: { name: 'Reports', shapes: [path('M2 14h12M4 14V8.5M8 14V3M12 14V6')] },
+    recall: { name: 'Search sessions', short: 'Search', shapes: [['circle', { cx: 7, cy: 7, r: 4.5 }], path('M10.4 10.4L14 14')] },
+    gateway: { name: 'Gateway', shapes: [path('M2 7.5L14 2.5l-3 11-3.5-4z'), path('M7.5 9.5L14 2.5')] },
+    settings: { name: 'Settings', shapes: [['circle', { cx: 8, cy: 8, r: 4.5 }], ['circle', { cx: 8, cy: 8, r: 1.5 }],
+      path('M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3')] },
+  };
+
+  function icon(page) {
+    const spec = NAV[page];
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('class', 'nav-svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('width', '16');
+    svg.setAttribute('height', '16');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.5');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    if (!spec) return svg;
+    spec.shapes.forEach(([tag, attrs]) => {
+      const n = document.createElementNS(SVG, tag);
+      Object.keys(attrs).forEach((k) => n.setAttribute(k, String(attrs[k])));
+      svg.appendChild(n);
+    });
+    return svg;
+  }
+
+  const api = { NAV, icon, pages: () => Object.keys(NAV) };
+  if (typeof document === 'undefined') { if (typeof module === 'object' && module && module.exports) module.exports = api; return; }
+  window.jadeNavIcons = api;
+  // Fill the sidebar links: the icon slot is in the markup, the drawing is added here.
+  document.querySelectorAll('.side-nav .side-link[data-page]').forEach((b) => {
+    const slot = b.querySelector('.nav-ico');
+    if (slot && NAV[b.dataset.page]) slot.appendChild(icon(b.dataset.page));
+  });
+})();

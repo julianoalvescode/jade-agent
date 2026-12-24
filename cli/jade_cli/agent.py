@@ -56,9 +56,10 @@ class Agent:
         self.messages: list = []
         self.usage = Usage()
         self.transcript: list = []
-        self.price = cfgmod.price_for(sess.cfg, provider.model)
+        self.price = (0.0, 0.0) if getattr(provider, "name", "") == "ollama" else cfgmod.price_for(sess.cfg, provider.model)
         self.cancelled = threading.Event()
         self.notes: list[str] = []  # live steer: user notes injected before the next model call
+        self.dangling = False  # a Ctrl+C left the last message unanswered: the next task continues that turn
         self.on_note = None
 
     def steer(self, text: str) -> None:
@@ -92,6 +93,8 @@ class Agent:
     def cost(self) -> float:
         pin, pout = self.price
         u = self.usage
+        if u.cost > 0:  # the provider reported the real cost
+            return u.cost
         return (u.input_tokens * pin + u.output_tokens * pout + u.cache_read * pin * 0.1 + u.cache_write * pin * 1.25) / 1_000_000
 
     def over_budget(self) -> str:
@@ -109,14 +112,36 @@ class Agent:
     def _log(self, role: str, content) -> None:
         self.transcript.append({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "role": role, "content": redact(json.dumps(content, default=str))[:20000]})
 
+    def _append_task(self, task: str) -> None:
+        """Add the user's message. After an interruption the correction joins the open user message (roles keep alternating)."""
+        last = self.messages[-1] if self.messages else None
+        if self.dangling and last and last["role"] == "user":
+            if isinstance(last["content"], str):
+                last["content"] += "\n\n" + task
+            else:
+                last["content"] = [*last["content"], {"type": "text", "text": task}]
+        else:
+            self.messages.append({"role": "user", "content": task})
+        self.dangling = False
+
+    def _close_open_tool_uses(self) -> None:
+        """Ctrl+C can stop between a tool call and its result; the API needs a result for every call, so add 'interrupted'."""
+        last = self.messages[-1] if self.messages else None
+        if last and last["role"] == "assistant" and isinstance(last["content"], list):
+            ids = [b["id"] for b in last["content"] if isinstance(b, dict) and b.get("type") == "tool_use"]
+            if ids:
+                self.messages.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": i, "is_error": True,
+                                                                    "content": "interrupted by the user before this ran"} for i in ids]})
+        self.dangling = True
+
     # -- loop -----------------------------------------------------------
     def run(self, task: str) -> Result:
         con = self.sess.console
         self.cancelled.clear()
-        self.messages.append({"role": "user", "content": task})
+        self._append_task(task)
         self._log("user", task)
         failures: dict[str, int] = {}
-        tools = toolmod.schemas(self.sess.readonly)
+        tools = toolmod.schemas(self.sess.readonly, self.sess)
         try:
             for _ in range(self.max_iterations):
                 if self.cancelled.is_set():
@@ -171,5 +196,6 @@ class Agent:
             con.status("warn", msg)
             return Result("max_iterations", detail=msg)
         except KeyboardInterrupt:
+            self._close_open_tool_uses()
             con.status("warn", "interrupted")
             return Result("interrupted", detail="interrupted by user")

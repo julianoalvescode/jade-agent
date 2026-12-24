@@ -185,6 +185,7 @@
   const mem = { query: '', kind: '', all: false };
   function renderMemory() {
     const b = frame('Memory', 'Project memory', 'What Jade remembers about this project: decisions, lessons and handoffs. Jade writes entries at the end of each session; this page only reads them.');
+    if (J.learn) J.learn.memoryYou(b); // Memory > You: the user profile (features/learn.js)
     const bar = el('div', 'page-toolbar');
     const sLabel = el('label', 'sr-only', 'Search memory');
     sLabel.htmlFor = 'mem-search';
@@ -321,6 +322,7 @@
     };
     search.addEventListener('input', draw);
     draw();
+    if (J.learn) J.learn.skillsTabs(b); // Installed | Learned tabs (features/learn.js)
   }
   async function openSkill(name, b) {
     const mine = ++seq;
@@ -354,13 +356,13 @@
 
   // -- Connections (GitHub and Azure DevOps; the page itself lives in features/connect.js) -------------------
   function renderConnections() {
-    const b = frame('Connections', 'Connections', 'Link GitHub and Azure DevOps. GitHub uses your own gh login; Azure DevOps uses a token from an environment variable. Jade never stores either.');
+    const b = frame('Connections', 'Connections', 'GitHub uses your own gh login and Azure DevOps a token from an environment variable. Jira, Figma and Datadog keep their credentials encrypted on this computer, in the same place as the MCP servers.');
     if (J.connect) J.connect.renderPage(b);
     else b.appendChild(stateBox('grid', 'Connections are not available', 'The Connections module did not load.'));
   }
 
   // -- Settings ----------------------------------------------------------------------------------
-  const TABS = [['general', 'General'], ['appearance', 'Appearance'], ['engine', 'Engine'], ['connections', 'Connections'], ['security', 'Security'], ['about', 'About']];
+  const TABS = [['general', 'General'], ['appearance', 'Appearance'], ['engine', 'Engine'], ['connections', 'Connections'], ['models', 'Models'], ['mcp', 'MCP servers'], ['security', 'Security'], ['about', 'About']];
   let tab = 'general';
   let doctorRows = null;
   let doctorBox = null;
@@ -398,7 +400,7 @@
       btns.forEach((t, i) => { const on = TABS[i][0] === id; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
       panel.setAttribute('aria-labelledby', 'tab-' + id);
       panel.textContent = '';
-      ({ general: tabGeneral, appearance: tabAppearance, engine: tabEngine, connections: (p) => { if (J.connect) J.connect.renderSettings(p); }, security: tabSecurity, about: tabAbout })[id](panel);
+      ({ general: tabGeneral, appearance: tabAppearance, engine: tabEngine, connections: (p) => { if (J.connect) J.connect.renderSettings(p); }, models: (p) => { if (J.models) J.models.renderInto(p); else p.appendChild(el('p', 'muted', 'The models module did not load.')); }, mcp: (p) => { if (J.mcp) J.mcp.renderInto(p); else p.appendChild(el('p', 'muted', 'The MCP servers module did not load.')); }, security: tabSecurity, about: tabAbout })[id](panel);
     }
     select(tab);
   }
@@ -468,6 +470,7 @@
     p.appendChild(row('Parallel agents at most', 'The most sub-agents that run at once in parallel mode.',
       seg('Maximum parallel agents', [['2', '2'], ['3', '3'], ['4', '4']], String(prefs.agentsMax), (v) => savePrefs({ agentsMax: Number(v) }))));
     p.appendChild(row('Language', 'The interface is in English.', el('p', 'set-static', 'English')));
+    if (J.learn) J.learn.settingsRows().forEach((r) => p.appendChild(r)); // learning loop settings (features/learn.js)
   }
 
   function tabAppearance(p) {
@@ -506,6 +509,7 @@
     doctorBox = el('div', 'doctor');
     p.appendChild(doctorBox);
     if (doctorRows) paintDoctor(doctorRows); else doctorBox.appendChild(stateBox('grid', 'No doctor run yet', 'Run doctor to check Python, memory, skills and each AI.'));
+    if (J.runtime) J.runtime.renderInto(p);
     p.appendChild(el('p', 'muted small', 'Logins: claude auth login \u00b7 codex login \u00b7 kiro-cli login. API keys are read only from your environment and never shown here.'));
   }
   function runDoctor() {
@@ -543,6 +547,7 @@
       ['yolo', 'No approvals, no sandbox', 'The AI runs tools on its own: it can delete files, push code and call the network. Only for Claude Code, Codex and Kiro. Turning it on always shows a confirmation, every time.'],
     ];
     if (J.auto && J.auto.securityRow) p.appendChild(J.auto.securityRow());
+    if (J.recall && J.recall.settingRow) p.appendChild(J.recall.settingRow());
     cards.forEach(([mode, title, text]) => {
       const c = el('article', 'sec-card' + (mode === 'yolo' ? ' sec-yolo' : ''));
       const top = el('div', 'sec-top');

@@ -174,6 +174,7 @@
     const items = [
       ['Rename', () => startEdit(h)],
       [h.pinned ? 'Unpin' : 'Pin to top', () => setPinned(h, !h.pinned)],
+      ...(hooks.runtime && hooks.runtime.exportSession ? [['Export trajectory', () => hooks.runtime.exportSession(h)]] : []),
       ['Delete\u2026', () => askDelete(h), 'danger'],
     ];
     items.forEach(([label, fn, cls]) => {
@@ -216,10 +217,12 @@
     }
     const main = btn('sx-main');
     main.appendChild(el('span', 'h-title', h.title || 'Untitled'));
+    if (h.live) main.appendChild(el('span', 'st st-ok sx-tag', 'live'));
     if ((h.tags || []).includes('scheduled')) main.appendChild(el('span', 'st st-idle sx-tag', 'scheduled'));
+    if ((h.tags || []).includes('telegram')) main.appendChild(el('span', 'st st-idle sx-tag', 'telegram'));
     main.appendChild(el('span', 'h-meta', [fmtTime(h.time), h.project, h.status].filter(Boolean).join(' \u00b7 ')));
     if (sx.current === h.id) main.setAttribute('aria-current', 'true');
-    main.addEventListener('click', () => { sx.current = h.id; act().openSession(h.id).then(renderSessions).catch((e) => toast(e.message)); });
+    main.addEventListener('click', () => { act().openSession(h.id).then(() => renderSessions()).catch((e) => toast(e.message)); });
     main.addEventListener('dblclick', () => startEdit(h));
     main.addEventListener('keydown', (e) => { if (e.key === 'F2') { e.preventDefault(); startEdit(h); } });
     const star = btn('sx-star' + (h.pinned ? ' on' : ''), h.pinned ? '\u2605' : '\u2606', (h.pinned ? 'Unpin ' : 'Pin ') + (h.title || 'session'));
@@ -417,7 +420,7 @@
     const a = act();
     const s = appState();
     const list = [
-      { label: 'New chat', group: 'Chat', hint: '', run: () => a.newChat() },
+      { label: 'New chat', group: 'Chat', hint: '', icon: 'chat', run: () => a.newChat() },
       { label: 'Choose the AI\u2026', group: 'AI', run: () => a.chooseAI() },
     ];
     [['claude', 'Claude Code'], ['codex', 'Codex'], ['kiro', 'Kiro'], ['api', 'API key']].forEach(([name, nice]) => {
@@ -429,9 +432,9 @@
     ['single', 'parallel'].forEach((mode) => {
       list.push({ label: 'Agents: ' + mode, group: 'Agents', hint: hooks.agents && hooks.agents.mode() === mode ? 'current' : '', run: () => a.setAgents(mode) });
     });
-    list.push({ label: 'Open Settings', group: 'App', hint: '', run: () => a.openSettings() });
-    [['memory', 'Memory'], ['skills', 'Skills'], ['board', 'Board'], ['connections', 'Connections'], ['schedules', 'Schedules'], ['chat', 'Chat']].forEach(([page, nice]) => {
-      list.push({ label: 'Open ' + nice, group: 'App', hint: '', run: () => { if (hooks.openPage) hooks.openPage(page); } });
+    list.push({ label: 'Open Settings', group: 'App', hint: '', icon: 'settings', run: () => a.openSettings() });
+    [['memory', 'Memory'], ['skills', 'Skills'], ['board', 'Board'], ['connections', 'Connections'], ['mcp', 'MCP servers'], ['schedules', 'Schedules'], ['gateway', 'Gateway'], ['reports', 'Reports'], ['recall', 'Search sessions'], ['chat', 'Chat']].forEach(([page, nice]) => {
+      list.push({ label: 'Open ' + nice, group: 'App', hint: '', icon: page, run: () => { if (hooks.openPage) hooks.openPage(page); } });
     });
     if (hooks.control) {
       list.push({ label: 'Rewind\u2026', group: 'Chat', hint: 'Esc Esc', run: () => hooks.control.openRewind() });
@@ -459,7 +462,10 @@
       li.setAttribute('role', 'option');
       li.setAttribute('aria-selected', String(i === pIndex));
       li.appendChild(el('span', 'sx-pal-group', a.group));
-      li.appendChild(el('span', 'sx-pal-label', a.label));
+      const lab = el('span', 'sx-pal-label');
+      if (a.icon && window.jadeNavIcons) lab.appendChild(window.jadeNavIcons.icon(a.icon));
+      lab.appendChild(el('span', 'sx-pal-text', a.label));
+      li.appendChild(lab);
       if (a.hint) li.appendChild(el('span', 'sx-pal-key', a.hint));
       li.addEventListener('click', () => runPalette(i));
       li.addEventListener('pointermove', () => { if (pIndex !== i) { pIndex = i; markPalette(); } });
@@ -507,7 +513,7 @@
     body.appendChild(el('p', 'label', 'Keyboard'));
     body.appendChild(el('h2', 'modal-title', 'Shortcuts'));
     const dl = el('dl', 'sx-keys');
-    [[MOD + '+K', 'Command palette'], [MOD + '+B', 'Show or hide the sidebar'], [MOD + '+/', 'This help'], ['Enter', 'Send the message'], ['Shift+Enter', 'New line in the message'],
+    [[MOD + '+K', 'Command palette'], [MOD + '+B', 'Show or hide the sidebar'], [MOD + '+/', 'This help'], [MOD + '+Shift+F', 'Search every saved session'], ['Enter', 'Send the message'], ['Shift+Enter', 'New line in the message'],
       ['Alt+Shift+A', 'Switch between single and parallel agents'], ['Esc', 'Stop the running task, or close a window'], ['Esc Esc', 'Rewind to a checkpoint (empty message box)'], ['Ctrl+Shift+Enter', 'Side question'], ['F2', 'Rename the focused session'], ['Right-click', 'Session menu (rename, pin, delete)']].forEach(([k, v]) => {
       dl.appendChild(el('dt', '', k));
       dl.appendChild(el('dd', '', v));
@@ -542,4 +548,5 @@
 
   hooks.shell = { renderSessions, toggleSidebar, openPalette, openHelp, notify, lib };
   renderSessions(appState().history || []);
+  hooks.on('view', (v) => { sx.current = v && v.id ? v.id : null; renderSessions(); });
 }());

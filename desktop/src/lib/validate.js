@@ -50,6 +50,10 @@ function startSession(p) {
   if (am) { out.agents_mode = am; out.agents_max = agentsMax(p.agentsMax ?? 3); }
   const title = str(p.title, 'title', { max: 200, optional: true });
   if (title) out.title = title;
+  if (p.resume !== undefined && p.resume !== null) {
+    out.resume = str(p.resume, 'resume', { min: 1, max: 40 });
+    if (!/^[0-9A-Za-z_-]+$/.test(out.resume)) bad('resume has a bad format');
+  }
   return out;
 }
 
@@ -219,6 +223,7 @@ const UI_SETTINGS = {
   adoOrg: (v) => plainLine(v, 'adoOrg', 200),
   adoProject: (v) => plainLine(v, 'adoProject', 100),
   autoReview: (v) => { if (typeof v !== 'boolean') bad('autoReview must be true or false'); return v; },
+  recallPast: (v) => { if (typeof v !== 'boolean') bad('recallPast must be true or false'); return v; },
 };
 
 function memoryList(p) {
@@ -367,6 +372,7 @@ function autoReview(p) {
 
 const SCHEDULE_BACKENDS = ['claude', 'codex', 'kiro', 'api'];
 const SCHEDULE_ACCESS = ['read', 'edit']; // yolo is never allowed in an unattended run
+const SCHEDULE_DELIVER = ['desktop', 'telegram', 'slack', 'discord', 'teams']; // where the result goes (src/gateway.js)
 const MAX_SCHEDULES = 20;
 const SCHEDULE_ID = /^[0-9a-f-]{8,40}$/;
 function scheduleId(p) {
@@ -384,6 +390,7 @@ function schedule(p) {
   const out = {
     title: title.trim(), prompt, root: folder(p.root, 'root'),
     backend: oneOf(p.backend, SCHEDULE_BACKENDS, 'backend'), access: oneOf(p.access ?? 'read', SCHEDULE_ACCESS, 'access'),
+    deliver: oneOf(p.deliver ?? 'desktop', SCHEDULE_DELIVER, 'deliver'),
     mode: oneOf(p.mode, ['days', 'hours'], 'mode'), enabled: p.enabled !== false,
   };
   if (out.mode === 'days') {
@@ -399,4 +406,144 @@ function schedule(p) {
   return out;
 }
 
-module.exports = { ValidationError, reviewFile, reviewComments, agentRef, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS, rewind, textOnly, REWIND_MODES, previewOpen, previewBounds, previewNav, runCommand, ghPrCreate, adoWorkItem, adoPrStatus, compare, autoReview, schedule, scheduleId, MAX_SCHEDULES };
+
+// -- MCP servers ---------------------------------------------------------------------
+const MCP = require('./mcp');
+const MAX_VALUE = 4000;
+
+function mcpId(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const id = str(p.id, 'id', { min: 1, max: 48 });
+  if (!MCP.ID_RE.test(id)) bad('id has characters that are not allowed');
+  return { id };
+}
+
+function mcpValues(v, name) {
+  if (v === undefined || v === null) return {};
+  if (!isObj(v)) bad(`${name} must be an object`);
+  const keys = Object.keys(v);
+  if (keys.length > 64) bad(`${name} has too many entries`);
+  const out = {};
+  for (const k of keys) {
+    if (!MCP.ENV_RE.test(k)) bad(`${name} has a bad name`);
+    out[k] = str(v[k], `${name}.${k}`, { max: MAX_VALUE });
+  }
+  return out;
+}
+
+function mcpSave(p) {
+  const { id } = mcpId(p);
+  const clear = p.clear === undefined ? [] : p.clear;
+  if (!Array.isArray(clear) || clear.length > 64 || !clear.every((n) => typeof n === 'string' && MCP.ENV_RE.test(n))) bad('clear must be a list of setting names');
+  return { id, enabled: p.enabled === true, values: mcpValues(p.values, 'values'), clear };
+}
+
+const mcpCommandText = (v, name) => { const s = str(v, name, { min: 1, max: 300 }).trim(); if (!s || /[\u0001-\u001f]/.test(s)) bad(`${name} is empty or has control characters`); return s; };
+
+/** A custom server from the form: stdio (command, args, env rows) or http (url, header rows). */
+function mcpCustom(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const name = str(p.name, 'name', { min: 1, max: 80 }).trim();
+  if (!name) bad('name is empty');
+  const transport = oneOf(p.transport, ['stdio', 'http'], 'transport');
+  let id = p.id === undefined || p.id === null ? undefined : mcpId({ id: p.id }).id;
+  if (id && !id.startsWith('custom-')) bad('a custom server id starts with custom-');
+  if (!id) {
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
+    if (!slug) bad('name needs letters or digits');
+    id = 'custom-' + slug;
+  }
+  const rowsIn = p.rows === undefined ? [] : p.rows;
+  if (!Array.isArray(rowsIn) || rowsIn.length > 24) bad('rows must be a list of at most 24');
+  const seen = new Set();
+  const rows = rowsIn.map((r) => {
+    if (!isObj(r)) bad('a row must be an object');
+    const key = str(r.key, 'row name', { min: 1, max: 64 });
+    if (!(transport === 'stdio' ? MCP.ENV_RE : MCP.HEADER_RE).test(key)) bad(transport === 'stdio' ? 'an environment variable name uses letters, digits and _' : 'a header name uses letters, digits and -');
+    if (seen.has(key.toLowerCase())) bad(`${key} is listed twice`);
+    seen.add(key.toLowerCase());
+    return { key, secret: r.secret === true, value: str(r.value ?? '', 'row value', { max: MAX_VALUE }) };
+  });
+  const out = { id, name, transport, rows, enabled: p.enabled === true };
+  if (transport === 'stdio') {
+    out.command = mcpCommandText(p.command, 'command');
+    const args = p.args === undefined ? [] : p.args;
+    if (!Array.isArray(args) || args.length > 40 || !args.every((a) => typeof a === 'string' && a.length <= 500 && !/[\u0000]/.test(a))) bad('args must be a list of at most 40 short strings');
+    out.args = args;
+  } else {
+    const url = str(p.url, 'url', { min: 1, max: 500 }).trim();
+    let u;
+    try { u = new URL(url); } catch { bad('url is not a valid address'); }
+    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname))) bad('url must be https (http is only allowed for localhost)');
+    if (u.username || u.password) bad('url must not contain a user name or password; use a header');
+    out.url = url;
+  }
+  return out;
+}
+
+function mcpTest(p) {
+  const { id } = mcpId(p);
+  return { id, values: mcpValues(p.values, 'values') };
+}
+
+function mcpTargets(t, name) {
+  if (!isObj(t)) bad(`${name} must be an object`);
+  const out = {};
+  for (const k of Object.keys(t)) if (!MCP.TARGETS.includes(k)) bad(`${name} has an unknown tool`);
+  for (const k of MCP.TARGETS) out[k] = t[k] === true;
+  return out;
+}
+
+function mcpPlan(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  return { targets: mcpTargets(p.targets, 'targets'), refs: p.refs === true };
+}
+
+function mcpApply(p) {
+  const out = mcpPlan(p);
+  if (p.confirm !== true) bad('apply needs an explicit confirmation');
+  return out;
+}
+// -- Jira, Figma, Datadog (Connections page) ---------------------------------------------
+const CONN = require('./connectors');
+const oneLine = (v, name, max) => { const s = str(v, name, { max }); if (/[\u0001-\u001f\u007f]/.test(s)) bad(`${name} has control characters`); return s.trim(); };
+
+function connectTool(p) {
+  if (!isObj(p) || !CONN.isTool(p.tool)) bad('tool is not allowed');
+  return p.tool;
+}
+function connectSave(p) {
+  const tool = connectTool(p);
+  const clear = p.clear === undefined ? [] : p.clear;
+  if (!Array.isArray(clear) || clear.length > 8 || !clear.every((n) => typeof n === 'string' && MCP.ENV_RE.test(n))) bad('clear must be a list of setting names');
+  return { tool, values: mcpValues(p.values, 'values'), clear };
+}
+function jiraIssue(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const key = oneLine(p.key, 'key', 40).toUpperCase();
+  if (!/^[A-Z][A-Z0-9_]{1,19}-[0-9]{1,9}$/.test(key)) bad('key looks like ABC-123');
+  return { key };
+}
+function figmaFile(p) {
+  if (!isObj(p)) bad('payload must be an object');
+  const out = { file: oneLine(p.file, 'file', 600) };
+  if (!out.file) bad('file is required');
+  if (p.node !== undefined && p.node !== null && p.node !== '') {
+    out.node = oneLine(p.node, 'node', 40);
+    if (!/^[0-9]{1,10}[:-][0-9]{1,10}$/.test(out.node)) bad('node looks like 12:34');
+  }
+  return out;
+}
+function datadogLogs(p) {
+  if (p === undefined || p === null) return {};
+  if (!isObj(p)) bad('payload must be an object');
+  const out = {};
+  if (p.query !== undefined && p.query !== null && p.query !== '') out.query = oneLine(p.query, 'query', 500);
+  if (p.from !== undefined && p.from !== null && p.from !== '') {
+    out.from = oneLine(p.from, 'from', 20);
+    const m = /^now-([0-9]{1,2})m$/.exec(out.from);
+    if (!m || Number(m[1]) < 1 || Number(m[1]) > 15) bad('from is now-1m up to now-15m');
+  }
+  return out;
+}
+module.exports = { connectTool, connectSave, jiraIssue, figmaFile, datadogLogs, mcpId, mcpSave, mcpCustom, mcpTest, mcpPlan, mcpApply, ValidationError, reviewFile, reviewComments, agentRef, startSession, send, approve, backend, remember, access, rootOnly, history, renameSession, deleteSession, pinSession, notify, settings, imagePath, changes, ls, showFolder, memoryList, memorySearch, skillRead, uiSettings, setAgents, cancelAgent, UI_SETTINGS, AGENT_MODES, BACKENDS, ACCESS, rewind, textOnly, REWIND_MODES, previewOpen, previewBounds, previewNav, runCommand, ghPrCreate, adoWorkItem, adoPrStatus, compare, autoReview, schedule, scheduleId, MAX_SCHEDULES };

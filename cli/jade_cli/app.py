@@ -14,20 +14,25 @@ from . import agents as agentmod
 from . import backends as backmod
 from . import config as cfgmod
 from . import flows
+from . import runtime as runtime_mod
+from . import termux
 from . import skills as skills_mod
 from . import tools as toolmod
 from .agent import Agent, Budget
 from .bridge import BridgeSession, compact_system
+from . import learn as learn_mod
 from .memory_bridge import Memory
-from .providers import ProviderError, make_provider
+from . import models as modelsmod
+from .providers import PROVIDERS, ProviderError, make_provider
 from .safety import redact
 from .ui import PHASES, Console
 
 SLASH_HELP = [
-    ("/help", "this list"), ("/model [id]", "show or change the model"), ("/phase [0-7]", "show or set the lifecycle phase"),
+    ("/help", "this list"), ("/model [provider/id|list|test]", "show, list or switch the model (no restart)"), ("/phase [0-7]", "show or set the lifecycle phase"),
     ("/team <task>", "critique only, no edits"), ("/gate", "quality gate matrix of this session"), ("/memory [cmd]", "memory brief|search|list|stats"),
     ("/backend [name]", "show or switch backend (claude|codex|kiro|api)"), ("/cost", "tokens and estimated cost"), ("/diff", "git diff of the project"), ("/undo-last-edit", "revert the last approved edit"),
-    ("/agents [mode] [n]", "single or parallel sub-agents (n = 2..4)"), ("/clear", "forget the conversation (keeps memory)"), ("/exit", "end the session"),
+    ("/agents [mode] [n]", "single or parallel sub-agents (n = 2..4)"), ("/recall <words>", "search earlier sessions"), ("/learn [cmd]", "candidate skills, skill patches, memory nudges"), ("/skills [candidates]", "list skills or the learned candidates"),
+    ("/clear", "forget the conversation (keeps memory)"), ("/exit", "end the session"),
 ]
 
 
@@ -35,7 +40,7 @@ def _common() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(add_help=False)
     s = argparse.SUPPRESS
     p.add_argument("--model", default=s)
-    p.add_argument("--provider", choices=["anthropic", "openai"], default=s)
+    p.add_argument("--provider", choices=list(PROVIDERS), default=s)
     p.add_argument("--base-url", dest="base_url", default=s)
     p.add_argument("--max-tokens", dest="max_tokens", type=int, default=s, help="stop after this many tokens (in+out)")
     p.add_argument("--max-cost", dest="max_cost", type=float, default=s, help="stop at this estimated USD cost")
@@ -62,7 +67,8 @@ def build_parser() -> argparse.ArgumentParser:
     sv = sub.add_parser("serve", parents=[com], help="machine mode for Jade Desktop: JSON lines on stdin/stdout")
     sv.add_argument("--jsonl", action="store_true", required=True, help="speak JSON lines (the only supported protocol)")
     sub.add_parser("doctor", parents=[com], help="check the environment")
-    sub.add_parser("skills", parents=[com], help="list installed skills and triggers")
+    sk = sub.add_parser("skills", parents=[com], help="list installed skills and triggers (candidates: the learned ones)")
+    sk.add_argument("what", nargs="?", choices=["candidates"])
     m = sub.add_parser("memory", parents=[com], help="jade-memory: brief|search|list|stats")
     m.add_argument("sub", choices=["brief", "search", "list", "stats"])
     m.add_argument("rest", nargs="*")
@@ -70,11 +76,27 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("sub", choices=["explore", "propose", "status"])
     s.add_argument("rest", nargs="*")
     sub.add_parser("gate", parents=[com], help="quality gate matrix from the last session")
+    md = sub.add_parser("model", parents=[com], help="providers and models: list|use|test|route")
+    md.add_argument("sub", nargs="?", choices=["list", "use", "test", "route"], default="list")
+    md.add_argument("rest", nargs="*")
     c = sub.add_parser("config", parents=[com], help="config get|set|path")
     c.add_argument("sub", choices=["get", "set", "path"])
     c.add_argument("rest", nargs="*")
     h = sub.add_parser("history", parents=[com], help="local transcripts (secrets redacted)")
     h.add_argument("index", nargs="?", type=int, default=None)
+    from .report_cmd import add_parser as add_report
+    from .recall_cmd import add_parser as add_search
+
+    add_report(sub, com)
+    add_search(sub, com)
+    from .gateway_cmd import add_parser as add_gateway
+
+    add_gateway(sub, com)
+    from .export_cmd import add_parser as add_export
+    from .script_cmd import add_parser as add_script
+
+    add_export(sub, com)
+    add_script(sub, com)
     return ap
 
 
@@ -142,6 +164,27 @@ class Runtime:
         self.last_status = "done"
         self.last_text = ""
         self.agents_mode, self.agents_max = "single", agentmod.DEFAULT_MAX
+        self.history_id = None  # set by the desktop engine: the history file this live session keeps rewriting
+
+    def attach_runtime(self, bridge: bool) -> None:
+        """Where the API agent's commands and files go (local, Docker, SSH). Bridge CLIs keep running their own tools."""
+        self.close_runtime()
+        cfg = self.cfg.get("runtime")
+        if bridge or not cfg:
+            return
+        try:
+            env = runtime_mod.make(cfg, self.root)
+        except ValueError as e:
+            self.console.status("warn", f"runtime ignored: {e}")
+            return
+        self.sess.runtime = env
+        if env:
+            self.console.status("info", env.describe())
+
+    def close_runtime(self) -> None:
+        env, self.sess.runtime = self.sess.runtime, None
+        if env:
+            env.close()
 
     def hud_state(self) -> dict:
         a = self.agent
@@ -231,11 +274,12 @@ class Runtime:
             self.console.status("info", "falling back to the API provider")
             self.backend_name = "api"
         prov = self.cfg["provider"]
-        key, _src = cfgmod.resolve_key(prov)
-        if not key:
+        key = modelsmod.key_for(self, prov)
+        if not key and prov not in cfgmod.NO_KEY:
             key = cfgmod.prompt_for_key(prov)
-        if not key:
-            self.console.status("err", f"no API key for '{prov}'. Set ANTHROPIC_API_KEY, OPENAI_API_KEY or JADE_API_KEY, or run in a terminal to be prompted.")
+        if not key and prov not in cfgmod.NO_KEY:
+            env = cfgmod.KEY_ENVS[prov][0]
+            self.console.status("err", f"no API key for '{prov}'. Set {env} (or JADE_API_KEY), or run in a terminal to be prompted.")
             return False
         try:
             self.provider = make_provider(prov, key, self.cfg["model"], self.cfg.get("base_url", ""), int(self.cfg.get("max_tokens_out", 4096)))
@@ -252,26 +296,33 @@ class Runtime:
         return out
 
     def build_agent(self, brief: str) -> None:
+        brief = learn_mod.with_profile(brief)  # the compact user profile (Memory > You), see learn.py
         self.brief = brief
+        self.attach_runtime(bridge=bool(self.bridge))
         if self.bridge:
             self.agent = BridgeSession(self.bridge, self.sess, compact_system(self.root, brief), self.budget, hud=None, yolo=self.yolo)
             agentmod.apply_mode(self)
             return
-        dyn = f"## Session\nProject: {self.root.name}\nBranch: {git_branch(self.root)}\n\n<active_memory>\n{redact(brief)[:3500]}\n</active_memory>"
+        where = f"\n{self.sess.runtime.describe()}" if self.sess.runtime else ""
+        dyn = f"## Session\nProject: {self.root.name}\nBranch: {git_branch(self.root)}{where}\n\n<active_memory>\n{redact(brief)[:3500]}\n</active_memory>"
         system = skills_mod.build_system(self.root, dyn)
         self.agent = Agent(self.provider, self.sess, system, self.budget, int(self.cfg.get("max_iterations", 25)), hud=self.show_hud)
         agentmod.apply_mode(self)
 
-    def finish(self, title: str) -> None:
-        """Always runs: memory finish + local transcript."""
-        a = self.agent
-        status = self.last_status
-        done = f"status {status}; phase {self.sess.phase}; edits {len(self.sess.edits)}; verdict rows {len(self.sess.verdict)}"
-        if a:
+    def save_history(self, title: str) -> None:
+        """Write the transcript now (after every turn and at the end); a desktop session rewrites one file."""
+        if self.agent and not (self.history_id and not self.agent.transcript):  # an untouched desktop chat leaves no empty entry
             try:
-                flows.save_session(self.sess, a, title, status, getattr(self, "tags", None))
+                flows.save_session(self.sess, self.agent, title, self.last_status, getattr(self, "tags", None), self.history_id, self.backend_name or "")
             except OSError as e:
                 self.console.status("warn", f"could not save history: {e}")
+
+    def finish(self, title: str) -> None:
+        """Always runs: memory finish + local transcript."""
+        status = self.last_status
+        self.close_runtime()
+        done = f"status {status}; phase {self.sess.phase}; edits {len(self.sess.edits)}; verdict rows {len(self.sess.verdict)}"
+        self.save_history(title)
         if self.memory.available and self.memory.started:
             out = self.memory.finish(title, done, "see team verdict / open items" if status != "done" else "review the diff and open the PR",
                                      failed="" if status == "done" else status)
@@ -315,6 +366,13 @@ def slash(rt: Runtime, line: str) -> bool:
     if cmd == "/help":
         for name, desc in SLASH_HELP:
             con.write(con.c("cyan", f"{name:<18}") + desc)
+    elif cmd == "/recall":
+        from .recall_cmd import show
+
+        if rest:
+            show(con, rest, rt.root.name)
+        else:
+            con.status("warn", "usage: /recall <words>")
     elif cmd == "/backend":
         if not rest:
             infos = backmod.detect(rt.cfg, rt.root)
@@ -339,6 +397,10 @@ def slash(rt: Runtime, line: str) -> bool:
             rt.show_hud()
         else:
             rt.backend_name, rt.bridge, rt.agent = old
+    elif cmd == "/model" and rest and not rt.bridge:
+        modelsmod.slash_model(rt, rest)
+    elif cmd == "/model" and not rest and not rt.bridge:
+        modelsmod.slash_model(rt, "")
     elif cmd == "/model":
         if rt.bridge and rest:
             rt.bridge.model = rest
@@ -385,6 +447,18 @@ def slash(rt: Runtime, line: str) -> bool:
         rows, ready = flows.gate_matrix(data)
         con.verdict_table(rows)
         con.status("ok" if ready == "READY" else "warn", "gate: " + ready)
+    elif cmd == "/learn":
+        from .learn_cmd import run as learn_run
+
+        learn_run(rt, rest.split(), con)
+    elif cmd == "/skills":
+        if rest.split()[:1] == ["candidates"]:
+            from .learn_cmd import run as learn_run
+
+            learn_run(rt, [], con)
+        else:
+            for s in skills_mod.list_skills(rt.root):
+                con.write(con.c("cyan", f"{s['name']:<26}", bold=True) + skills_mod.trigger(s["description"])[:con.width - 28])
     elif cmd == "/memory":
         sub, *r = (rest or "brief").split()
         con.write(rt.memory.command(sub, *r) if rt.memory.available else "memory not available")
@@ -429,6 +503,8 @@ def cmd_interactive(args, console, input_fn, provider) -> int:
     rt.build_agent(brief)
     rt.show_hud()
     first_task = None
+    if is_tty():
+        termux.install_readline(SLASH_HELP)
     try:
         while True:
             try:
@@ -438,12 +514,28 @@ def cmd_interactive(args, console, input_fn, provider) -> int:
             if not line:
                 continue
             if line.startswith("/"):
+                kind, val = termux.complete_line(line, SLASH_HELP)
+                if kind == "list":  # several candidates: show them with their descriptions
+                    for name, desc in val:
+                        console.write(console.c("cyan", f"{name:<18}") + desc)
+                    continue
+                if kind == "line":
+                    line = val
                 if not slash(rt, line):
                     break
                 continue
             first_task = first_task or line
-            res = run_agents_turn(rt, line)
+            from .learn_cmd import after_turn, make_learner
+
+            learner = make_learner(rt)
+            learner.begin()
+            res = termux.turn_with_redirect(lambda t: run_agents_turn(rt, t), line, input_fn, lambda m: console.status("warn", m),
+                                            cancel=lambda: rt.agent.cancel() if rt.agent else None)
             rt.last_status = res.status
+            try:
+                after_turn(rt, learner, line, res.status, res.text)
+            except Exception:  # learning must never break a turn
+                pass
             rt.show_hud()
     except KeyboardInterrupt:
         console.write("")
@@ -489,6 +581,11 @@ def cmd_doctor(args, console) -> int:
 
 def cmd_skills(args, console) -> int:
     root = find_root(getattr(args, "root", None))
+    if getattr(args, "what", None) == "candidates":
+        from .learn_cmd import run as learn_run
+
+        learn_run(root, [], console)
+        return 0
     for s in skills_mod.list_skills(root):
         console.write(console.c("cyan", f"{s['name']:<26}", bold=True) + skills_mod.trigger(s["description"])[:console.width - 28])
     return 0
@@ -591,6 +688,10 @@ def main(argv=None, provider=None, input_fn=None, out=None) -> int:
         from .serve import main as serve_main
 
         return serve_main(args)
+    if args.cmd == "gateway":
+        from .gateway_cmd import cmd_gateway
+
+        return cmd_gateway(args)
     console = Console(out=out, plain=True if getattr(args, "plain", False) else None, anim=not getattr(args, "no_anim", False))
     input_fn = input_fn or input
     cmd = args.cmd
@@ -601,6 +702,24 @@ def main(argv=None, provider=None, input_fn=None, out=None) -> int:
             return cmd_task(args, console, input_fn, provider, readonly=False)
         if cmd == "team":
             return cmd_task(args, console, input_fn, provider, readonly=True)
+        if cmd == "report":
+            from .report_cmd import cmd_report
+
+            return cmd_report(args, console)
+        if cmd == "search":
+            from .recall_cmd import cmd_search
+
+            return cmd_search(args, console)
+        if cmd == "model":
+            return modelsmod.cmd_model(args, console)
+        if cmd == "export":
+            from .export_cmd import cmd_export
+
+            return cmd_export(args, console)
+        if cmd == "script":
+            from .script_cmd import cmd_script
+
+            return cmd_script(args, console, input_fn)
         handler = {"doctor": cmd_doctor, "skills": cmd_skills, "memory": cmd_memory, "spec": cmd_spec, "gate": cmd_gate,
                    "config": cmd_config, "history": cmd_history}[cmd]
         return handler(args, console)

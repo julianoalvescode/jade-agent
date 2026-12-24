@@ -36,7 +36,17 @@ def history_dir() -> Path:
     return cfgmod.config_dir() / "history"
 
 
-def save_session(sess, agent, title: str, status: str, tags: list | None = None) -> Path:
+def new_session_id() -> str:
+    """A free history id (the file stem). A live session keeps it so every save rewrites the same file."""
+    base = time.strftime("%Y%m%d-%H%M%S")
+    sid, n = base, 1
+    while (history_dir() / f"{sid}.json").exists():
+        n += 1
+        sid = f"{base}-{n}"
+    return sid
+
+
+def save_session(sess, agent, title: str, status: str, tags: list | None = None, session_id: str | None = None, backend: str = "") -> Path:
     d = history_dir()
     d.mkdir(parents=True, exist_ok=True)
     data = {
@@ -44,12 +54,18 @@ def save_session(sess, agent, title: str, status: str, tags: list | None = None)
         "time": time.strftime("%Y-%m-%dT%H:%M:%S"), "project": str(sess.root.name),
         "tokens_in": agent.usage.input_tokens, "tokens_out": agent.usage.output_tokens, "cost_estimate_usd": round(agent.cost, 6),
         "phase": sess.phase, "critique": sess.critique, "verdict": sess.verdict, "checks": sess.checks,
-        "transcript": agent.transcript,
+        "transcript": agent.transcript, "backend": backend, "root": str(sess.root),
+        "thread_id": str(getattr(agent, "session_id", "") or ""),
     }
     if tags:
         data["tags"] = list(tags)
-    p = d / (time.strftime("%Y%m%d-%H%M%S") + ".json")
-    p.write_text(redact(json.dumps(data, indent=1, default=str)), encoding="utf-8")
+    p = d / ((session_id or time.strftime("%Y%m%d-%H%M%S")) + ".json")
+    tmp = p.with_suffix(".tmp")  # write then replace: a crash mid-save never truncates the previous copy
+    tmp.write_text(redact(json.dumps(data, indent=1, default=str)), encoding="utf-8")
+    tmp.replace(p)
+    from . import recall
+
+    recall.index_saved(p)  # cross-session recall; never raises
     return p
 
 

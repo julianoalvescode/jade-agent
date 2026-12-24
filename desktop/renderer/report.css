@@ -1,0 +1,52 @@
+/* Jade Desktop: print-only report page (A4, light paper). Same blue, wordmark and type as the app; on screen the sheet is
+   drawn at A4 width so the evidence screenshot matches the PDF. Margins come from printToPDF, so print has no padding. */
+:root { --ink: #14143a; --muted: #55557a; --blue: #1f1fff; --line: #d6d6ee; --soft: #f0f0ff; --font-display: "Barlow Condensed", "Arial Narrow", sans-serif; --font-body: "Inter", "Segoe UI", Arial, sans-serif; --font-mono: "JetBrains Mono", Consolas, monospace; }
+* { box-sizing: border-box; }
+html { background: #c9c9dc; }
+body { margin: 0; color: var(--ink); font: 9pt/1.4 var(--font-body); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sheet { width: 210mm; margin: 0 auto; padding: 11.4mm; background: #fff; min-height: 297mm; }
+@page { size: A4; }
+@media screen { html { overflow-x: hidden; } ::-webkit-scrollbar { display: none; } }
+@media print {
+  html { background: #fff; }
+  .sheet { width: auto; margin: 0; padding: 0; min-height: 0; }
+}
+p, h1, h2 { margin: 0; }
+.rp-head { display: flex; gap: 8mm; align-items: flex-start; padding-bottom: 5mm; border-bottom: 2px solid var(--blue); }
+.rp-mark { display: flex; flex-direction: column; margin: 0; line-height: 0.88; color: var(--blue); font: 500 30pt var(--font-display); text-transform: uppercase; letter-spacing: 0.01em; }
+.rp-mark span:last-child { font-size: 22pt; letter-spacing: 0.18em; }
+.rp-title { flex: 1; text-align: right; }
+.rp-kicker { font: 500 8pt var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--blue); }
+.rp-title h1 { font: 300 24pt/1.1 var(--font-display); letter-spacing: 0.01em; }
+.rp-sub { color: var(--muted); font-size: 8.5pt; }
+.rp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(26mm, 1fr)); gap: 3mm; margin: 5mm 0; }
+.rp-card { padding: 3mm 4mm; background: var(--soft); border-left: 3px solid var(--blue); border-radius: 2px; break-inside: avoid; }
+.rp-card-label { font: 500 7pt var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.rp-card-value { font: 400 20pt/1.1 var(--font-display); color: var(--ink); }
+.rp-card-sub { font-size: 7.5pt; color: var(--muted); overflow-wrap: anywhere; }
+.rp-warn { margin: 0 0 4mm; padding: 2.5mm 4mm; border: 1px solid var(--ink); border-radius: 2px; font-size: 8pt; break-inside: avoid; }
+.rp-warn-title { font-weight: 600; }
+.rp-block { margin-top: 5mm; }
+.rp-block h2 { font: 300 15pt/1.1 var(--font-display); letter-spacing: 0.02em; text-transform: uppercase; margin-bottom: 2mm; color: var(--blue); }
+.rp-chart { display: block; width: 100%; height: auto; break-inside: avoid; }
+.rp-bar { fill: var(--blue); }
+.rp-axis { stroke: var(--ink); stroke-width: 1; }
+.rp-grid { stroke: var(--line); stroke-width: 1; }
+.rp-tick { font: 400 9px var(--font-mono); fill: var(--muted); }
+.rp-table { width: 100%; border-collapse: collapse; font-size: 8pt; table-layout: fixed; }
+.rp-table thead { display: table-header-group; }
+.rp-table th { padding: 1.5mm 2mm; text-align: left; background: var(--blue); color: #fff; font: 500 7pt var(--font-mono); text-transform: uppercase; letter-spacing: 0.05em; }
+.rp-table td { padding: 1.2mm 2mm; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.rp-table tr { break-inside: avoid; page-break-inside: avoid; }
+.rp-table th:nth-child(1), .rp-table td:nth-child(1) { width: 22mm; white-space: nowrap; }
+.rp-table th:nth-child(2), .rp-table td:nth-child(2) { width: 17mm; }
+.rp-table th:nth-child(3), .rp-table td:nth-child(3) { width: 12mm; }
+.rp-table th.wide, .rp-table td.wide { width: auto; }
+.rp-table th:nth-child(5), .rp-table td:nth-child(5) { width: 15mm; }
+.rp-table th:nth-child(6), .rp-table td:nth-child(6) { width: 19mm; }
+.rp-table th:nth-child(7), .rp-table td:nth-child(7) { width: 19mm; }
+.rp-table th:nth-child(8), .rp-table td:nth-child(8) { width: 13mm; }
+.rp-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.rp-group td { background: var(--soft); font-weight: 600; border-bottom: 1px solid var(--blue); break-after: avoid; }
+.rp-total { margin-top: 3mm; text-align: right; font-weight: 600; }
+.rp-empty { color: var(--muted); padding: 6mm 0; }
