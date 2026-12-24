@@ -1,13 +1,14 @@
 'use strict';
 // Halftone avatar banner, same drawing as the site's "A role for every task" art (site/script.js).
-// Draws window.JADE_AVATAR (a data: URL) into every [data-art="avatar-wide"] box and, via jadeHalftone.face(),\n// into small square faces ([data-art="avatar-face"]). No dependencies.
+// Draws window.JADE_AVATAR (a data: URL) into every [data-art="avatar-wide"] box and, via jadeHalftone.face(),
+// into small square faces ([data-art="avatar-face"]). No dependencies.
 (function () {
   const DOT = '#b9b9d6';
   const RED = '#ff3a1e';
   const BG = '#1f1fff';
 
   // Pure helpers (unit-tested): the face is a square crop of the 600x800 art, on a grid of about 2 px cells.
-  const FACE_CROP = { x: 140, y: 170, size: 320 };
+  const FACE_CROP = { x: 10, y: 110, size: 580 }; // the gem is centred at 300,400 in the 600x800 art
   const faceGrid = (size, cell) => {
     const n = Math.max(4, Math.round(size / (cell || 2)));
     return { cols: n, rows: n, cell: size / n };
@@ -51,10 +52,14 @@
     avatar.src = window.JADE_AVATAR;
   });
 
-  // The wide banner keeps the face and hood, cropped from the top (600x800 source).
+  // The wide banner shows the gem as tall as the box, with a smaller, fainter one on each side.
   const drawAvatar = (c, w, h) => {
-    const iw = 600, ih = 800, sh = iw * (h / w), sy = 190;
-    c.drawImage(avatar, 0, sy, iw, Math.min(sh, ih - sy), 0, 0, w, h);
+    const { x, y, size } = FACE_CROP, side = h * 0.6;
+    c.globalAlpha = 0.45;
+    c.drawImage(avatar, x, y, size, size, w / 2 - h * 0.5 - side * 1.1, (h - side) / 2, side, side);
+    c.drawImage(avatar, x, y, size, size, w / 2 + h * 0.5 + side * 0.1, (h - side) / 2, side, side);
+    c.globalAlpha = 1;
+    c.drawImage(avatar, x, y, size, size, (w - h) / 2, 0, h, h);
   };
 
   const render = async (el) => {

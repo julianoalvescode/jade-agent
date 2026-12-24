@@ -51,8 +51,8 @@ async function draw() {
   // halftone avatar
   const img = new Image();
   await new Promise((res) => { img.onload = res; img.src = '../../site/jade-avatar.svg'; });
-  const aw = 330, ah = 440, cell = 5, cols = Math.round(aw / cell), rows = Math.round(ah / cell);
-  const data = sample(cols, rows, (c, w, h) => c.drawImage(img, 0, 0, 600, 800, 0, 0, w, h));
+  const aw = 400, ah = 400, cell = 5, cols = Math.round(aw / cell), rows = Math.round(ah / cell);
+  const data = sample(cols, rows, (c, w, h) => c.drawImage(img, 10, 110, 580, 580, 0, 0, w, h));
   halftone(data, cols, rows, cell, cx - aw / 2, 8, DOT);
   // fade the avatar bottom into the page
   const f = ctx.createLinearGradient(0, H - 90, 0, H);

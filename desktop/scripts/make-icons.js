@@ -1,5 +1,5 @@
 'use strict';
-// Run with Electron: draws Jade's halftone avatar icon (silver dots, red eyes, electric blue tile) in an offscreen page and
+// Run with Electron: draws Jade's halftone gem icon (soft dots on an electric blue tile) in an offscreen page and
 // writes build/icon.png (512) and build/icon.ico (16-256, PNG-compressed entries). Everything is drawn by code from the
 // project's own SVG.
 const { app, BrowserWindow } = require('electron');
@@ -23,12 +23,12 @@ window.draw = async (svgText, sizes) => {
     const r = size * 0.22;
     g.fillStyle = '#1f1fff';
     g.beginPath(); g.roundRect(0, 0, size, size, r); g.fill();
-    // sample the avatar (face and hood) into a grid, then draw it as halftone dots
+    // sample the gem into a grid, then draw it as halftone dots
     const cells = size >= 128 ? 40 : size >= 48 ? 22 : 12;
     const s = document.createElement('canvas'); s.width = s.height = cells;
     const sg = s.getContext('2d');
     sg.fillStyle = '#000'; sg.fillRect(0, 0, cells, cells);
-    sg.drawImage(img, 60, 40, 480, 480, 0, 0, cells, cells);
+    sg.drawImage(img, 40, 140, 520, 520, 0, 0, cells, cells);
     const d = sg.getImageData(0, 0, cells, cells).data;
     const cell = size / cells;
     for (let y = 0; y < cells; y++) for (let x = 0; x < cells; x++) {

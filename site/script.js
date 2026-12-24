@@ -201,11 +201,14 @@
   avatar.src = 'jade-avatar.svg';
 
   const drawAvatar = (c, w, h, wide) => {
-    // cover fit; the wide banner keeps the face and hood, cropped from the top
-    const iw = 600, ih = 800;
-    const sw = wide ? iw : iw, sh = wide ? iw * (h / w) : ih;
-    const sy = wide ? 190 : 0;
-    c.drawImage(avatar, 0, sy, sw, Math.min(sh, ih - sy), 0, 0, w, h);
+    // the hero shows the whole 600x800 art; the wide banner shows the gem (centred at 300,400) as tall as the box, with a smaller one on each side
+    if (!wide) { c.drawImage(avatar, 0, 0, 600, 800, 0, 0, w, h); return; }
+    const side = h * 0.6;
+    c.globalAlpha = 0.45;
+    c.drawImage(avatar, 10, 110, 580, 580, w / 2 - h * 0.5 - side * 1.1, (h - side) / 2, side, side);
+    c.drawImage(avatar, 10, 110, 580, 580, w / 2 + h * 0.5 + side * 0.1, (h - side) / 2, side, side);
+    c.globalAlpha = 1;
+    c.drawImage(avatar, 10, 110, 580, 580, (w - h) / 2, 0, h, h);
   };
 
   const render = async (el) => {
