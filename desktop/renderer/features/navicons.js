@@ -25,6 +25,7 @@
   gateway: { name: 'Gateway', shapes: [path('M2 7.5L14 2.5l-3 11-3.5-4z'), path('M7.5 9.5L14 2.5')] },
     remote: { name: 'Remote hosts and phone', short: 'Remote', shapes: [rect(2, 2.5, 12, 7, 1), path('M5.5 13.5h5M8 9.5v4')] },
     bots: { name: 'Bots', shapes: [rect(3, 5, 10, 8, 2), path('M8 5V2.5M6 8.5h.01M10 8.5h.01M6 11h4')] },
+    nano: { name: 'Nano bots', short: 'Nano', shapes: [rect(4, 5.5, 8, 7, 2), path('M8 5.5V3.5M6.25 8.75h.01M9.75 8.75h.01'), ['circle', { cx: 8, cy: 2.5, r: 1 }]] },
     studio: { name: 'Studio', shapes: [path('M2.5 4.5h11M2.5 8h11M2.5 11.5h11'), ['circle', { cx: 10, cy: 4.5, r: 1.5 }], ['circle', { cx: 5.5, cy: 8, r: 1.5 }], ['circle', { cx: 9, cy: 11.5, r: 1.5 }]] },
     devices: { name: 'Devices', shapes: [rect(4.5, 1.5, 7, 13, 1.5), path('M7 12.5h2')] },
     sessions: { name: 'Sessions', shapes: [path('M2.5 4h1.5M6.5 4h7M2.5 8h1.5M6.5 8h7M2.5 12h1.5M6.5 12h7')] },

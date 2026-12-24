@@ -87,6 +87,7 @@ Jade drives the official CLIs you are logged in to. It never reads their tokens 
 | Projects knowledge, artifacts, branches | per-project instructions and files, artifact panel for HTML / SVG / diagrams, branch a chat by editing a message | Projects rail, side panel, messages |
 | Quick entry and capture | Ctrl+Alt+Space prompt window, attach a screenshot of a screen or window | anywhere |
 | Remote, phone, bots | projects on SSH hosts, LAN phone companion paired by QR, bots that take tasks from Telegram, e-mail or a schedule | Remote and Bots pages |
+| Nano bots | tiny helper bots (name, element icon, short instruction, any AI and model you pick): hand one a small task from a quick prompt, the chat draft or a ticket, run several at once, see status, output, usage, cancel and retry; starter bots Fixer, Test writer, Docs, Reviewer, Translator | Nano bots page, command palette, jade nano |
 | Devices | Android emulator pane (iOS Simulator on macOS), opt-in computer use with approval per action | Devices page |
 | `jade app` | drive the running app from the terminal | `jade app ...` |
 | Memory, Skills, Settings | project memory, skill viewer, tabs General / Appearance / Engine / Security / Connections / About | pages |

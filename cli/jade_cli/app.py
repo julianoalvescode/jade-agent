@@ -133,6 +133,9 @@ def build_parser() -> argparse.ArgumentParser:
     from .pacing_cmd import add_parser as add_pace
 
     add_pace(sub, com)
+    from .nano_cmd import add_parser as add_nano
+
+    add_nano(sub, com)
     from .export_cmd import add_parser as add_export
     from .script_cmd import add_parser as add_script
 
@@ -878,6 +881,10 @@ def main(argv=None, provider=None, input_fn=None, out=None) -> int:
             return cmd_search(args, console)
         if cmd == "model":
             return modelsmod.cmd_model(args, console)
+        if cmd == "nano":
+            from .nano_cmd import cmd_nano
+
+            return cmd_nano(args, console)
         if cmd in ("pace", "usage"):
             from .pacing_cmd import cmd_pace
 
