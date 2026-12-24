@@ -1,7 +1,6 @@
 'use strict';
-// SQLite runs in a worker thread because node:sqlite is synchronous: a long query must never freeze the app, and the only way to
-// stop one is to end the thread. The driver (drivers/sqlite.js) owns this worker and talks to it with small request / reply messages.
-const { parentPort } = require('node:worker_threads');
+// SQLite runs in its own process because node:sqlite is synchronous and sits in native code: a long query must never freeze the app, and the only way to
+// stop one is to end the process (a worker thread cannot be interrupted inside sqlite). The driver (drivers/sqlite.js) owns it and talks to it with small request / reply messages.
 const { DatabaseSync } = require('node:sqlite');
 const { toCell } = require('./values');
 
@@ -47,6 +46,6 @@ const ops = {
   close() { if (db) { db.close(); db = null; } return {}; },
 };
 
-parentPort.on('message', (m) => {
-  try { parentPort.postMessage({ id: m.id, ok: true, result: ops[m.op](m) }); } catch (e) { parentPort.postMessage({ id: m.id, ok: false, error: String((e && e.message) || e) }); }
+process.on('message', (m) => {
+  try { process.send({ id: m.id, ok: true, result: ops[m.op](m) }); } catch (e) { process.send({ id: m.id, ok: false, error: String((e && e.message) || e) }); }
 });

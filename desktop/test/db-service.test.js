@@ -25,7 +25,7 @@ function setup(extra = {}) {
   const calls = [];
   const api = register({
     handle: (ch, fn) => handlers.set(ch, fn),
-    call: async (type, payload) => { calls.push({ type, payload }); return {}; },
+    call: async (type, payload) => { calls.push({ type, payload }); if (type === 'db_export_xlsx') fs.writeFileSync(payload.path, 'xlsx'); return {}; }, // the engine writes the workbook
     readSettings: () => settings,
     writeSettings: (patch) => { settings = { ...settings, ...patch }; },
     safeStorage: fakeSafe,

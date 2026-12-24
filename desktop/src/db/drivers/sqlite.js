@@ -1,7 +1,7 @@
 'use strict';
-// SQLite through node:sqlite (built into Electron's Node, so there is no native module to ship), in a worker thread.
+// SQLite through node:sqlite (built into Electron's Node, so there is no native module to ship), in a child process that can be killed.
 const path = require('node:path');
-const { Worker } = require('node:worker_threads');
+const { fork } = require('node:child_process');
 
 const WORKER = path.join(__dirname, '..', 'sqlite-worker.js');
 
@@ -14,26 +14,28 @@ async function connect(cfg) {
   const waiting = new Map();
   let opened = null;
 
-  const fail = (e) => { for (const w of waiting.values()) w.reject(e); waiting.clear(); };
+  const fail = (proc, e) => { for (const [id, x] of waiting) if (x.proc === proc) { waiting.delete(id); x.reject(e); } }; // only the requests of that process
   function start() {
-    worker = new Worker(WORKER);
-    worker.on('message', (m) => { const w = waiting.get(m.id); if (!w) return; waiting.delete(m.id); if (m.ok) w.resolve(m.result); else w.reject(new Error(m.error)); });
-    worker.on('error', (e) => fail(e));
-    worker.on('exit', () => { worker = null; fail(new Error('The query was stopped.')); });
+    // In Electron the same executable runs the script as plain Node. serialization 'advanced' keeps BigInt and binary values intact.
+    const proc = fork(WORKER, [], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, serialization: 'advanced', stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true });
+    worker = proc;
+    proc.on('message', (m) => { const x = waiting.get(m.id); if (!x) return; waiting.delete(m.id); if (m.ok) x.resolve(m.result); else x.reject(new Error(m.error)); });
+    proc.on('error', (e) => fail(proc, e));
+    proc.on('exit', () => { if (worker === proc) worker = null; fail(proc, new Error('The query was stopped.')); });
   }
   const send = (op, body, timeoutMs) => new Promise((resolve, reject) => {
     if (!worker) { start(); opened = null; }
     const id = ++seq;
     let timer = null;
     const done = (fn) => (v) => { if (timer) clearTimeout(timer); fn(v); };
-    waiting.set(id, { resolve: done(resolve), reject: done(reject) });
+    waiting.set(id, { resolve: done(resolve), reject: done(reject), proc: worker });
     if (timeoutMs > 0) timer = setTimeout(() => { // the only way to stop a synchronous query is to end its thread
       const w = worker; worker = null; opened = null;
-      if (w) w.terminate();
+      if (w) w.kill('SIGKILL');
       waiting.delete(id);
       reject(new Error(`The statement took longer than ${Math.round(timeoutMs / 1000)} s and was stopped.`));
     }, timeoutMs);
-    worker.postMessage({ id, op, ...body });
+    worker.send({ id, op, ...body });
   });
   const ensureOpen = () => { if (!opened) opened = send('open', { file: cfg.file, readOnly: !!cfg.readOnly }).catch((e) => { opened = null; throw e; }); return opened; };
 
@@ -47,8 +49,8 @@ async function connect(cfg) {
       return { ...r, ms: Date.now() - t0 };
     },
     async batch(items, opts = {}) { await ensureOpen(); return send('batch', { items }, opts.timeoutMs); },
-    async cancel() { const w = worker; worker = null; opened = null; if (w) await w.terminate(); },
-    async close() { try { if (worker) await send('close', {}, 2000).catch(() => {}); } finally { const w = worker; worker = null; if (w) await w.terminate(); } },
+    async cancel() { const w = worker; worker = null; opened = null; if (w) w.kill('SIGKILL'); },
+    async close() { try { if (worker) await send('close', {}, 2000).catch(() => {}); } finally { const w = worker; worker = null; if (w) w.kill('SIGKILL'); } },
     explainSql: (sql) => 'EXPLAIN QUERY PLAN ' + sql,
   };
 }

@@ -22,7 +22,6 @@ def add_parser(sub, com) -> None:
     p = sub.add_parser("db", parents=[com], help="look at a project's databases (hints, read-only SQLite queries)")
     p.add_argument("action", nargs="?", choices=ACTIONS, default="list")
     p.add_argument("rest", nargs="*", help="query: <sqlite-file> <sql>")
-    p.add_argument("--root", default="", help="list: the project folder (default: the current folder)")
     p.add_argument("--limit", type=int, default=200, help="query: rows to print (default 200)")
     p.add_argument("--json", action="store_true", help="print JSON")
 
