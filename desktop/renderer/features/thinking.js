@@ -17,7 +17,8 @@
     node = mk('div', 'thinking');
     node.setAttribute('role', 'status');
     node.setAttribute('aria-live', 'polite');
-    const img = mk('img', 'avatar'); img.src = 'assets/jade-avatar.svg'; img.alt = '';
+    const img = window.jadeHalftone && window.jadeHalftone.face ? window.jadeHalftone.face(40) : mk('img', 'avatar');
+    if (img.tagName === 'IMG') { img.src = 'assets/jade-avatar.svg'; img.alt = ''; }
     const box = mk('div', 'thinking-box');
     const dots = mk('span', 'thinking-dots'); dots.setAttribute('aria-hidden', 'true');
     for (let i = 0; i < 3; i += 1) dots.appendChild(mk('span', 'thinking-dot'));

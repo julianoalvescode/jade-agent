@@ -51,7 +51,7 @@ test('CSP is strict and nothing loads from the network', () => {
 });
 
 test('the renderer never uses innerHTML or eval', () => {
-  for (const [name, src] of [['app.js', APP], ['markdown.js', MD], ['features/chat.js', CHAT], ['features/shell.js', SHELL], ['features/panel.js', PANEL], ['features/pages.js', read('renderer/features/pages.js')], ['features/thinking.js', read('renderer/features/thinking.js')], ['features/agents.js', read('renderer/features/agents.js')], ['features/auto.js', read('renderer/features/auto.js')], ['features/review.js', read('renderer/features/review.js')], ['features/control.js', read('renderer/features/control.js')], ['features/verify.js', read('renderer/features/verify.js')], ['features/connect.js', read('renderer/features/connect.js')], ['features/mcp.js', read('renderer/features/mcp.js')]]) {
+  for (const [name, src] of [['app.js', APP], ['markdown.js', MD], ['features/chat.js', CHAT], ['features/shell.js', SHELL], ['features/panel.js', PANEL], ['features/pages.js', read('renderer/features/pages.js')], ['features/thinking.js', read('renderer/features/thinking.js')], ['features/agents.js', read('renderer/features/agents.js')], ['features/auto.js', read('renderer/features/auto.js')], ['features/review.js', read('renderer/features/review.js')], ['features/control.js', read('renderer/features/control.js')], ['features/verify.js', read('renderer/features/verify.js')], ['features/connect.js', read('renderer/features/connect.js')], ['features/mcp.js', read('renderer/features/mcp.js')], ['halftone.js', read('renderer/halftone.js')]]) {
     assert.ok(!/\.innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/.test(src), name);
   }
 });
