@@ -45,7 +45,7 @@ COMMANDS: list[tuple[str, str, str, str, list[str]]] = [
     ("history", "Sessions and reports", "local transcripts (secrets redacted)", "jade history [index]", ["jade history", "jade history 0"]),
     ("report", "Sessions and reports", "a report of the tasks done (csv, xlsx, json)", "jade report [--since DATE] [--format csv|xlsx] [--out FILE]", ["jade report --format xlsx --out week.xlsx"]),
     ("env", "Work", "the project's Docker or Podman environment", "jade env status|up|down|logs|exec|init|check|connect", ["jade env init --template node", "jade env up"]),
-    ("env", "Work", "the project's Docker or Podman environment", "jade env status|up|down|logs|exec|init|check|connect", ["jade env init --template node", "jade env up"]),
+    ("db", "Work", "look at the project's databases", "jade db list|query", ["jade db list", "jade db query app.db 'SELECT 1'"]),
     ("export", "Sessions and reports", "export sessions to a file", "jade export [options]", ["jade export --help"]),
     ("script", "Sessions and reports", "run a saved script of prompts", "jade script <file>", ["jade script nightly.jade"]),
     ("gateway", "Connect", "Telegram, Slack, Discord and Teams gateway", "jade gateway show|set|allow|unpair|test|run", ["jade gateway show", "jade gateway test slack"]),
