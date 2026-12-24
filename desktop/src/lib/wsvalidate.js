@@ -49,5 +49,10 @@ function drop(p) {
   return { root: folder(p.root, 'root'), paths: p.paths };
 }
 const dropCopy = (p) => ({ ...drop(p), confirm: p.confirm === true });
+function scan(p) { // which repositories a folder holds: a folder path and a depth of 1 or 2
+  obj(p);
+  if (p.depth !== undefined && p.depth !== 1 && p.depth !== 2) bad('depth must be 1 or 2');
+  return { root: folder(p.root, 'root'), depth: p.depth === 2 ? 2 : 1 };
+}
 
-module.exports = { rootOnly, create, idOnly, merge, force, pr, drop, dropCopy };
+module.exports = { scan, rootOnly, create, idOnly, merge, force, pr, drop, dropCopy };

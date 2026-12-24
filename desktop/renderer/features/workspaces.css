@@ -18,6 +18,13 @@
 .ws-empty { padding: 24px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); }
 .ws-chip { margin: 0; }
 .ws-dialog .ws-field { display: flex; flex-direction: column; gap: 4px; margin: 16px 0; }
+/* Add workspace folder: one checkbox per repository found, in a list that scrolls */
+.ws-dialog .modal-body { max-height: 86vh; overflow-y: auto; }
+.ws-dialog .ws-field.ws-repo { margin: 2px 0; }
+.ws-dialog .ws-field.ws-repo .check { overflow-wrap: anywhere; }
+.pr-row .pr-wsico { color: var(--muted); }
+.pr-item.k-project.missing > .pr-row { opacity: 0.5; }
+.pr-missing { font: 11px var(--font-mono); color: var(--muted); }
 .ws-label { font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--link); }
 .ws-input { min-height: 40px; padding: 8px 16px; background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 4px; color-scheme: dark; }
 .ws-input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

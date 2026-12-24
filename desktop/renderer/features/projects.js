@@ -25,6 +25,7 @@
   const ICONS = {
     branch: [['circle', { cx: 4.5, cy: 3.5, r: 1.6 }], ['circle', { cx: 4.5, cy: 12.5, r: 1.6 }], ['circle', { cx: 11.5, cy: 5.5, r: 1.6 }], ['path', { d: 'M4.5 5.1v5.8M11.5 7.1c0 3-7 1.6-7 3.8' }]],
     home: [['path', { d: 'M2.5 7.5 8 2.8l5.5 4.7M4 6.8v6.2h8V6.8M6.8 13V9.5h2.4V13' }]],
+    folder: [['path', { d: 'M1.8 4.6c0-.6.4-1 1-1h3l1.5 1.6h5c.6 0 1 .4 1 1v5.6c0 .6-.4 1-1 1H2.8c-.6 0-1-.4-1-1z' }]],
     chevron: [['path', { d: 'm6 3.5 4.5 4.5L6 12.5' }]],
     dots: [['circle', { cx: 3.5, cy: 8, r: 0.9 }], ['circle', { cx: 8, cy: 8, r: 0.9 }], ['circle', { cx: 12.5, cy: 8, r: 0.9 }]],
     plus: [['path', { d: 'M8 3v10M3 8h10' }]],
@@ -66,7 +67,7 @@
       if (!r || !r.ok) throw new Error((r && r.error) || 'request failed');
       return r.value;
     }
-    const P = { state: C.initial(), trees: {}, filter: '', focus: '', expanded: new Set(), demo: null, rows: [], loaded: false, err: '' };
+    const P = { state: C.initial(), trees: {}, filter: '', focus: '', expanded: new Set(), asked: new Set(), asking: false, demo: null, rows: [], loaded: false, err: '' };
     const cur = () => (P.demo ? P.demo.state : P.state);
     const treesNow = () => (P.demo ? P.demo.trees : P.trees);
     const historyNow = () => (P.demo ? P.demo.history : ((hub.state && hub.state.history) || []));
@@ -102,7 +103,7 @@
     function loadTrees() {
       if (P.demo || loading) return loading || Promise.resolve();
       loading = call('projectsTree').then((r) => { P.trees = {}; (r.trees || []).forEach((t) => { P.trees[t.root] = t; }); P.err = ''; })
-        .catch((e) => { P.err = e.message; }).then(() => { loading = null; P.loaded = true; paint(); });
+        .catch((e) => { P.err = e.message; }).then(() => { loading = null; P.loaded = true; paint(); offerConversion(); });
       return loading;
     }
     const liveInfo = () => {
@@ -132,10 +133,84 @@
       toast('There is no editor pane in this build yet.');
     }
     const flow = (kind, w) => { if (!w.workspaceId) { toast('Only Jade workspaces can do this. The main checkout and other worktrees are managed with git.'); return; } if (hub.workspaces) hub.workspaces.flow(kind, w.workspaceId); };
-    async function addFolder(p) { const s = await dispatch({ type: 'addProject', path: p }); if (s) loadTrees(); return s; }
-    async function addProject() {
+    // A workspace folder is a folder that is not a repository but holds some: it becomes a group (named after the folder) with one
+    // project per repository. A repository, or a folder with none, is added as one project as before.
+    const scanFolder = (p, depth) => call('projectsScan', { root: p, depth });
+    const repoWord = (n) => n + ' repositor' + (n === 1 ? 'y' : 'ies');
+    /** Confirm which repositories to add. Resolves { repos, depth } or null when cancelled. */
+    async function pickRepos(root, found, depth, o) {
+      const ask = hub.workspaces && hub.workspaces.ask;
+      if (o.yes || !ask) return { repos: found.repos, depth };
+      const fields = found.repos.map((r, i) => ({ id: 'r' + i, type: 'check', cls: 'ws-repo', value: true,
+        label: r.name + (r.branch ? ' (' + r.branch + ')' : '') + (r.isWorktree ? ' - worktree' : '') }));
+      if (depth === 1) fields.push({ id: 'deeper', type: 'check', value: false, label: 'Also look inside sub-folders (depth 2)' });
+      const r = await ask({ title: 'Add workspace folder', lead: root, ok: 'Add workspace', fields,
+        notes: [{ text: repoWord(found.repos.length) + ' found. Each one becomes a project under this folder. Your files are not touched.' }].concat(found.truncated ? [{ text: 'The list stops at ' + found.repos.length + ' repositories.' }] : []) });
+      if (!r) return null;
+      if (r.deeper) { const deep = await scanFolder(root, 2); return pickRepos(root, deep, 2, o); }
+      const repos = found.repos.filter((x, i) => r['r' + i]);
+      return repos.length ? { repos, depth } : null;
+    }
+    async function addWorkspaceFolder(p, found, o) {
+      const pick = await pickRepos(p, found, 1, o);
+      if (!pick) return null;
+      const s = await dispatch({ type: 'addWorkspace', root: p, depth: pick.depth, repos: pick.repos });
+      if (s) loadTrees();
+      return s;
+    }
+    async function addFolder(p, o) {
+      o = o || {};
+      if (!o.plain) {
+        const found = await scanFolder(p, 1).catch(() => null); // no engine, or an unreadable folder: add it as one project, as before
+        if (found && !found.isRepo && found.repos.length) return addWorkspaceFolder(p, found, o);
+      }
+      const s = await dispatch({ type: 'addProject', path: p }); if (s) loadTrees(); return s;
+    }
+    async function pickAndAdd(o) {
       const f = await call('pickFolder').catch((e) => { toast(e.message); return null; });
-      if (f) addFolder(f);
+      if (f) addFolder(f, o);
+    }
+    const addProject = () => pickAndAdd({ plain: true });
+    const addWorkspaceFlow = () => pickAndAdd({});
+    async function rescanWorkspace(g) {
+      if (P.demo) return;
+      try {
+        const found = await scanFolder(g.root, g.depth === 2 ? 2 : 1);
+        if (found.isRepo) { toast('That folder is now a repository.'); return; }
+        const before = cur().projects.filter((x) => x.group === g.id);
+        const s = await dispatch({ type: 'rescanWorkspace', id: g.id, repos: found.repos });
+        if (!s) return;
+        const after = s.projects.filter((x) => x.group === g.id);
+        const added = after.filter((x) => !before.some((b) => b.id === x.id)).length;
+        const gone = after.filter((x) => x.missing).length;
+        toast(added || gone ? (added ? 'Added ' + repoWord(added) + '. ' : '') + (gone ? gone + ' no longer in the folder.' : '') : 'Nothing changed in ' + g.name + '.');
+        loadTrees();
+      } catch (e) { toast(e.message); }
+    }
+    async function removeWorkspace(g) {
+      const ask = hub.workspaces && hub.workspaces.ask;
+      const ok = ask ? await ask({ title: 'Remove ' + g.name + ' from the list?', lead: 'The workspace and its repositories leave the list. Your files, branches and worktrees are not touched.', ok: 'Remove from list', fields: [] }) : null;
+      if (ok) dispatch({ type: 'removeWorkspace', id: g.id });
+    }
+    async function chatAtRoot(g) {
+      if (P.demo) { toast('Demo data: nothing to open.'); return; }
+      if (hub.closePage && hub.currentPage && hub.currentPage() !== 'chat') hub.closePage();
+      if (hub.actions && hub.actions.newChatIn) await hub.actions.newChatIn(g.root); // the session root is the workspace folder, so the agent sees every repository
+    }
+    async function worktreeEverywhere(g) { if (hub.workspaces) { await hub.workspaces.create(g.root); loadTrees(); if (hub.workspaces.refresh) hub.workspaces.refresh(); } }
+    /** Saved projects that are a parent folder of repositories: offer to turn each into a workspace folder, once per start. */
+    async function offerConversion() {
+      const ask = hub.workspaces && hub.workspaces.ask;
+      if (P.demo || P.asking || !ask) return;
+      const p = C.convertible(P.state, P.trees).find((x) => !P.asked.has(x.id));
+      if (!p) return;
+      P.asking = true; P.asked.add(p.id);
+      try {
+        const r = await ask({ title: 'Turn ' + p.name + ' into a workspace folder?', lead: p.path, ok: 'Scan and convert',
+          notes: [{ text: 'This folder is not a repository but holds some. As a workspace folder it shows each repository on its own, with its worktrees and chats. Cancel keeps it as one project.' }], fields: [] });
+        if (r) await addFolder(p.path, {}); else await dispatch({ type: 'setProject', id: p.id, plain: true });
+      } finally { P.asking = false; }
+      offerConversion();
     }
     async function askGroup(title, value) {
       const ask = hub.workspaces && hub.workspaces.ask;
@@ -203,11 +278,17 @@
     ];
     const projMenu = (p) => [
       { label: 'New workspace', run: () => newWorkspace(p) }, { label: 'Edit (name, group, color)', run: () => editProject(p) },
+      ...((treesNow()[p.path] || {}).multi ? [{ label: 'Scan as a workspace folder', run: () => addFolder(p.path, {}) }] : []),
       ...((n) => (n ? [{ label: (p.showHidden ? 'Hide' : 'Show') + ' discovered worktrees (' + n + ')', run: () => dispatch({ type: 'hidden', id: p.id, open: !p.showHidden }) }] : []))(C.hiddenOf(treesNow()[p.path]).length),
       ...(hub.projectMenu || []).map((f) => f(p)).filter(Boolean), // features/knowledge.js adds "Project settings"
       { label: 'Reveal in folder', run: () => call('projectReveal', { path: p.path }).catch((e) => toast(e.message)) }, '-', { label: 'Remove from list', danger: true, run: () => removeProject(p) },
     ];
-    const groupMenu = (g) => [{ label: 'Rename group (F2)', run: () => renameGroup(g) }, { label: 'Delete group', danger: true, run: () => removeGroup(g) }];
+    const groupMenu = (g) => (g.root ? [
+      { label: 'Rescan folder', run: () => rescanWorkspace(g) }, { label: 'Rename (F2)', run: () => renameGroup(g) },
+      { label: 'Reveal in folder', run: () => call('projectReveal', { path: g.root }).catch((e) => toast(e.message)) }, '-',
+      { label: 'Remove workspace from list', danger: true, run: () => removeWorkspace(g) }]
+      : [{ label: 'Rename group (F2)', run: () => renameGroup(g) }, { label: 'Delete group', danger: true, run: () => removeGroup(g) }]);
+    const groupPlus = (g) => [{ label: 'New chat at the workspace root', run: () => chatAtRoot(g) }, { label: 'New worktree in every repository', run: () => worktreeEverywhere(g) }];
 
     // -- drawing -----------------------------------------------------------------------------------------------------------------
     // `glyph` is a text glyph or the name of an icon in ICONS
@@ -231,7 +312,8 @@
       head.textContent = '';
       head.appendChild(el('span', 'pr-title', 'Projects'));
       const acts = el('span', 'pr-acts');
-      acts.appendChild(iconBtn('+', 'Add project (choose a folder, or drop one here)', addProject, 'pr-add'));
+      acts.appendChild(iconBtn('+', 'Add a project or a workspace folder (or drop a folder here)', (e) => showMenu(e.currentTarget, [
+        { label: 'Add workspace folder\u2026', run: addWorkspaceFlow }, { label: 'Add project folder\u2026', run: addProject }]), 'pr-add'));
       acts.appendChild(iconBtn('\u25a4', 'New group', newGroup));
       const act = iconBtn('\u25cf', 'Only active worktrees (running, waiting, to review)', () => dispatch({ type: 'rail', onlyActive: !r.onlyActive }), r.onlyActive ? 'on' : '');
       act.setAttribute('aria-pressed', String(r.onlyActive)); acts.appendChild(act);
@@ -254,12 +336,13 @@
         const open = !r.g.collapsed;
         b.setAttribute('aria-expanded', String(open));
         b.classList.toggle('closed', !open);
-        b.appendChild(ico('branch', 'pr-gico'));
-        b.appendChild(el('span', 'pr-gname', r.label));
-        b.appendChild(el('span', 'pr-count', r.count));
+        b.appendChild(ico(r.ws ? 'folder' : 'branch', 'pr-gico' + (r.ws ? ' pr-wsico' : '')));
+        const gn = el('span', 'pr-gname', r.label); if (r.ws) gn.title = r.g.root; b.appendChild(gn);
+        const cnt = el('span', 'pr-count', r.count); if (r.ws) cnt.title = repoWord(r.count); b.appendChild(cnt);
         if (r.waiting) { const w = el('span', 'pr-badge', r.waiting); w.title = r.waiting + ' waiting on you'; b.appendChild(w); }
         const hov = el('span', 'pr-hov');
-        hov.appendChild(iconBtn('dots', 'Group menu', (e) => showMenu(e.currentTarget, groupMenu(r.g))));
+        hov.appendChild(iconBtn('dots', r.ws ? 'Workspace menu' : 'Group menu', (e) => showMenu(e.currentTarget, groupMenu(r.g))));
+        if (r.ws) hov.appendChild(iconBtn('plus', 'New chat or worktree in ' + r.label, (e) => showMenu(e.currentTarget, groupPlus(r.g)), 'pr-plus'));
         hov.appendChild(iconBtn('chevron', open ? 'Collapse the group ' + r.label : 'Expand the group ' + r.label, () => r.act(), 'pr-chev'));
         b.appendChild(hov);
         r.act = () => dispatch({ type: 'collapse', id: r.g.id, collapsed: open });
@@ -274,6 +357,7 @@
         if (icon) { chip.classList.add('img'); const im = doc.createElement('img'); im.alt = ''; im.src = icon; im.draggable = false; chip.appendChild(im); } else chip.textContent = C.badgeLetter(r.p.name);
         b.appendChild(chip);
         const nm = el('span', 'pr-pname', r.label); nm.title = r.p.path; b.appendChild(nm);
+        if (r.missing) { li.classList.add('missing'); const ms = el('span', 'pr-missing', 'missing'); ms.title = 'This folder is no longer in the workspace folder. Rescan, or remove it from the list.'; b.appendChild(ms); }
         if (r.waiting) { const w = el('span', 'pr-badge', r.waiting); w.title = r.waiting + ' waiting on you'; b.appendChild(w); }
         if (r.many) {
           const pill = el('button', 'pr-pill' + (r.p.showHidden ? ' on' : ''), pillText(r.hidden, lang())); pill.type = 'button';
@@ -353,7 +437,7 @@
         const e = el('li', 'pr-empty');
         e.appendChild(el('p', '', 'Add the folders you work in. Each project shows its worktrees, their status and their chats.'));
         e.appendChild(el('p', 'pr-hint', 'Choose a folder, or drag one here.'));
-        const b = el('button', 'btn btn-primary btn-sm', 'Add project'); b.type = 'button'; b.addEventListener('click', addProject); e.appendChild(b);
+        const b = el('button', 'btn btn-primary btn-sm', 'Add project'); b.type = 'button'; b.addEventListener('click', addWorkspaceFlow); e.appendChild(b);
         const st = hub.getState ? hub.getState() : {};
         if (st.root && !P.demo) { const c = el('button', 'btn btn-ghost btn-sm', 'Add the current folder'); c.type = 'button'; c.addEventListener('click', () => addFolder(st.root)); e.appendChild(c); }
         list.appendChild(e);
@@ -439,10 +523,11 @@
     }
 
     hub.projects = {
-      settingRows, state: () => cur(), rows: () => P.rows, refresh: loadTrees, add: addFolder, toggle: () => dispatch({ type: 'rail', collapsed: !cur().rail.collapsed }),
+      settingRows, state: () => cur(), rows: () => P.rows, refresh: loadTrees, add: addFolder, rescan: rescanWorkspace, toggle: () => dispatch({ type: 'rail', collapsed: !cur().rail.collapsed }),
       demo: (d) => { P.demo = d || null; P.focus = ''; paint(); }, repaint: paint,
     };
     (hub.paletteSources = hub.paletteSources || []).push(() => [
+      { label: 'Add workspace folder\u2026', group: 'Projects', hint: '', run: addWorkspaceFlow },
       { label: 'Add project\u2026', group: 'Projects', hint: '', run: addProject },
       { label: (cur().rail.collapsed ? 'Show' : 'Hide') + ' the Projects rail', group: 'View', hint: '', run: () => dispatch({ type: 'rail', collapsed: !cur().rail.collapsed }) },
       { label: 'Dock the Projects rail on the ' + (cur().rail.side === 'right' ? 'left' : 'right'), group: 'View', hint: '', run: () => dispatch({ type: 'rail', side: cur().rail.side === 'right' ? 'left' : 'right' }) },

@@ -10,8 +10,8 @@
 }(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
 
-  const MAX_PROJECTS = 100;
-  const MAX_GROUPS = 20;
+  const MAX_PROJECTS = 300; // a workspace folder can hold up to 200 repositories
+  const MAX_GROUPS = 40;
   const COLORS = ['#9d9dff', '#6fb7e9', '#7fd1ae', '#f2c14e', '#ef8354', '#d77fa1', '#c3c3d9', '#ffffff'];
   const SIDES = ['left', 'right'];
   const DENSITY = ['compact', 'comfortable'];
@@ -44,6 +44,30 @@
   };
   const groupOf = (s, g) => { if (g === '' || g === undefined || g === null) return ''; idOf(s, g, 'g'); return g; };
 
+  const lastPart = (p) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p;
+  function repoList(v) {
+    if (!Array.isArray(v) || v.length > 200) fail('repos must be a list of up to 200 repositories');
+    return v.map((r) => {
+      if (!r || typeof r !== 'object') fail('bad repository');
+      const p = folderPath(r.path);
+      return { path: p, name: (typeof r.name === 'string' && r.name.trim() ? r.name.trim() : lastPart(p)).slice(0, 40) };
+    });
+  }
+  /** Put `repos` in group `gid`: a repository already in the list (same folder) is moved into the group, never duplicated. */
+  function mergeRepos(s, gid, repos) {
+    let seq = s.seq;
+    let projects = s.projects;
+    const fresh = repos.filter((r, i) => !projects.some((p) => norm(p.path) === norm(r.path)) && repos.findIndex((x) => norm(x.path) === norm(r.path)) === i);
+    if (projects.length + fresh.length > MAX_PROJECTS) fail('You can keep up to ' + MAX_PROJECTS + ' projects.');
+    repos.forEach((r) => {
+      const at = projects.findIndex((p) => norm(p.path) === norm(r.path));
+      if (at >= 0) { projects = projects.map((p, i) => (i === at ? { ...p, group: gid, missing: false } : p)); return; }
+      seq += 1;
+      projects = [...projects, { id: 'p' + seq, path: r.path, name: r.name, group: gid, color: COLORS[projects.length % COLORS.length], collapsed: true }];
+    });
+    return { ...s, seq, projects };
+  }
+
   /** The one reducer. Returns a new state, or throws an Error with a message fit for the user. */
   function reduce(state, a) {
     if (!a || typeof a !== 'object' || typeof a.type !== 'string') fail('bad action');
@@ -61,7 +85,8 @@
       case 'setProject': {
         const id = idOf(s, a.id, 'p');
         return { ...s, projects: s.projects.map((p) => (p.id !== id ? p : {
-          ...p, ...(a.name !== undefined ? { name: name(a.name, 'name') } : {}), ...(a.color !== undefined ? { color: pick(a.color, COLORS, 'color') } : {}), ...(a.group !== undefined ? { group: groupOf(s, a.group) } : {}) })) };
+          ...p, ...(a.name !== undefined ? { name: name(a.name, 'name') } : {}), ...(a.color !== undefined ? { color: pick(a.color, COLORS, 'color') } : {}), ...(a.group !== undefined ? { group: groupOf(s, a.group) } : {}),
+          ...(a.missing !== undefined ? { missing: bool(a.missing, 'missing') } : {}), ...(a.plain !== undefined ? { plain: bool(a.plain, 'plain') } : {}) })) }; // plain: keep a parent folder as one project
       }
       case 'moveProject': { // before: '' = to the end of the group; otherwise just before that project (and into its group)
         const id = idOf(s, a.id, 'p');
@@ -85,7 +110,36 @@
         const n = name(a.name, 'name');
         if (s.groups.length >= MAX_GROUPS) fail(`You can keep up to ${MAX_GROUPS} groups.`);
         if (s.groups.some((g) => g.name.toLowerCase() === n.toLowerCase())) fail('A group with that name exists.');
-        return { ...s, seq: s.seq + 1, groups: [...s.groups, { id: 'g' + (s.seq + 1), name: n, collapsed: false }] };
+        const g = { id: 'g' + (s.seq + 1), name: n, collapsed: false };
+        if (a.root !== undefined) { g.root = folderPath(a.root); g.depth = a.depth === 2 ? 2 : 1; } // a workspace folder: a group that remembers its folder
+        return { ...s, seq: s.seq + 1, groups: [...s.groups, g] };
+      }
+      case 'addWorkspace': { // a folder of repositories: one group (named after the folder) and one project per repository found
+        const root = folderPath(a.root);
+        if (s.groups.some((g) => g.root && norm(g.root) === norm(root))) fail('That folder is already a workspace.');
+        const repos = repoList(a.repos);
+        let n = a.name !== undefined ? name(a.name, 'name') : lastPart(root).slice(0, 40);
+        const taken = (x) => s.groups.some((g) => g.name.toLowerCase() === x.toLowerCase());
+        for (let i = 2; taken(n) && i < 100; i += 1) n = n.slice(0, 36) + ' ' + i;
+        if (s.groups.length >= MAX_GROUPS) fail('You can keep up to ' + MAX_GROUPS + ' groups.');
+        const gid = 'g' + (s.seq + 1);
+        // the folder itself, added earlier as one project (a parent of repositories), is replaced by the workspace
+        const kept = s.projects.filter((p) => norm(p.path) !== norm(root));
+        return mergeRepos({ ...s, seq: s.seq + 1, projects: kept, groups: [...s.groups, { id: gid, name: n, collapsed: false, root, depth: a.depth === 2 ? 2 : 1 }] }, gid, repos);
+      }
+      case 'rescanWorkspace': { // add the repositories that appeared, flag the ones that are gone (inside the folder), un-flag the ones back
+        const id = idOf(s, a.id, 'g');
+        const g = s.groups.find((x) => x.id === id);
+        if (!g.root) fail('That group is not a workspace folder.');
+        const repos = repoList(a.repos);
+        const inside = (p) => norm(p.path).startsWith(norm(g.root) + '/');
+        const here = new Set(repos.map((r) => norm(r.path)));
+        const flagged = { ...s, projects: s.projects.map((p) => (p.group === id && inside(p) ? { ...p, missing: !here.has(norm(p.path)) } : p)) };
+        return mergeRepos(flagged, id, repos);
+      }
+      case 'removeWorkspace': { // the group and its projects leave the list; files are never touched
+        const id = idOf(s, a.id, 'g');
+        return { ...s, groups: s.groups.filter((g) => g.id !== id), projects: s.projects.filter((p) => p.group !== id) };
       }
       case 'renameGroup': {
         const id = idOf(s, a.id, 'g'); const n = name(a.name, 'name');
@@ -136,7 +190,7 @@
     }
     const gmap = {};
     (Array.isArray(raw.groups) ? raw.groups : []).forEach((g) => {
-      if (g && typeof g === 'object' && keep({ type: 'addGroup', name: g.name })) { gmap[g.id] = s.groups[s.groups.length - 1].id; if (g.collapsed === true) keep({ type: 'collapse', id: gmap[g.id], collapsed: true }); }
+      if (g && typeof g === 'object' && keep({ type: 'addGroup', name: g.name, ...(typeof g.root === 'string' && g.root.trim() && g.root.length <= 1024 && !/[\u0000-\u001f]/.test(g.root) ? { root: g.root, depth: g.depth } : {}) })) { gmap[g.id] = s.groups[s.groups.length - 1].id; if (g.collapsed === true) keep({ type: 'collapse', id: gmap[g.id], collapsed: true }); }
     });
     (Array.isArray(raw.projects) ? raw.projects : []).forEach((p) => {
       if (!p || typeof p !== 'object') return;
@@ -146,6 +200,8 @@
         if (p.collapsed === true) keep({ type: 'collapse', id, collapsed: true });
         if (p.showHidden === true) keep({ type: 'hidden', id, open: true });
         if (p.hintOff === true) keep({ type: 'hidden', id, dismissed: true });
+        if (p.missing === true) keep({ type: 'setProject', id, missing: true });
+        if (p.plain === true) keep({ type: 'setProject', id, plain: true });
       }
     });
     return s;
@@ -234,7 +290,7 @@
         const pHit = hit(p.name);
         if (f && !pHit && !wrows.length) return;
         if (only && !wrows.length) return;
-        body.push({ kind: 'project', id: p.id, depth: 1, project: p.id, p, waiting, tree, label: p.name, hidden: nHidden, many: nHidden >= MANY_HIDDEN });
+        body.push({ kind: 'project', id: p.id, depth: 1, project: p.id, p, waiting, tree, missing: !!p.missing, label: p.name, hidden: nHidden, many: nHidden >= MANY_HIDDEN });
         if (!p.collapsed && nHidden && !f && !only && (!p.hintOff || p.showHidden)) body.push({ kind: 'hint', id: 'h:' + p.id, depth: 2, project: p.id, p, hidden: nHidden, open: !!p.showHidden, label: String(nHidden) });
         if (!p.collapsed) wrows.forEach((r) => body.push(r));
         else if (waiting) body[body.length - 1].collapsedWaiting = true;
@@ -242,12 +298,18 @@
       if (sec.group) {
         if (f && !body.length && !hit(sec.group.name)) return;
         if (only && !body.length) return;
-        out.push({ kind: 'group', id: sec.group.id, depth: 0, g: sec.group, label: sec.group.name, count: sec.projects.length, waiting: body.reduce((n, r) => n + (r.kind === 'project' ? r.waiting : 0), 0) });
+        out.push({ kind: 'group', id: sec.group.id, depth: 0, g: sec.group, label: sec.group.name, ws: !!sec.group.root, count: sec.projects.length, waiting: body.reduce((n, r) => n + (r.kind === 'project' ? r.waiting : 0), 0) });
         if (!sec.group.collapsed) body.forEach((r) => out.push(r));
       } else body.forEach((r) => out.push(r));
     });
     return out;
   }
 
-  return { initial, reduce, sanitize, rows, wtStatus, norm, relTime, toSec, badgeLetter, badgeColor, wtLabel, hiddenOf, isStale, COLORS, MAX_PROJECTS, MAX_GROUPS, MANY_HIDDEN, ACTIVE };
+  /** Saved projects that are a parent folder of repositories (the engine says `multi`), not yet a workspace and not kept plain by the user. */
+  function convertible(state, trees) {
+    return state.projects.filter((p) => !p.plain && trees && trees[p.path] && trees[p.path].multi === true
+      && !state.groups.some((g) => g.root && norm(g.root) === norm(p.path)));
+  }
+
+  return { initial, reduce, sanitize, convertible, rows, wtStatus, norm, relTime, toSec, badgeLetter, badgeColor, wtLabel, hiddenOf, isStale, COLORS, MAX_PROJECTS, MAX_GROUPS, MANY_HIDDEN, ACTIVE };
 }));

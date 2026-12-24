@@ -102,7 +102,7 @@
         (notes || []).forEach((n) => form.appendChild(el('p', 'ws-note' + (n.err ? ' err' : ''), n.text || n)));
         const inputs = {};
         (fields || []).forEach((f) => {
-          const row = el('div', 'ws-field');
+          const row = el('div', 'ws-field' + (f.cls ? ' ' + f.cls : ''));
           const id = 'ws-f-' + f.id;
           if (f.type === 'check') {
             const l = el('label', 'check'); const c = el('input'); c.type = 'checkbox'; c.id = id; c.checked = !!f.value;
