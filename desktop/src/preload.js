@@ -36,6 +36,9 @@ INVOKE.push(...CLAUDE);
 const ENVS = ['envDetect', 'envTemplates', 'envOverview', 'envGet', 'envValidate', 'envSave', 'envInit', 'envImport', 'envStatus', 'envStats', 'envLogs', 'envLogsStart', 'envLogsStop', 'envAction', 'envExec', 'envConnections', 'envCopyConnection',
   'envImages', 'envImagesPrune', 'envVolumes', 'envVolumeRm', 'envSecretsState', 'envSecretSet', 'envSecretGenerate', 'envSecretClear', 'envSettings', 'envPrefs'];
 INVOKE.push(...ENVS);
+const DB = ['dbList', 'dbSave', 'dbDelete', 'dbSecretSet', 'dbSecretClear', 'dbTest', 'dbOpen', 'dbClose', 'dbSchema', 'dbTable', 'dbRun', 'dbCancel', 'dbEditPreview', 'dbEditApply', 'dbExplain',
+  'dbHistory', 'dbHistoryClear', 'dbSaved', 'dbSavedSave', 'dbSavedDelete', 'dbHints', 'dbExport', 'dbAsk'];
+INVOKE.push(...DB);
 
 const CLITAB = ['cliStart', 'cliSend', 'cliStop', 'cliCommands', 'cliInstallState', 'cliInstall', 'cliUninstall'];
 INVOKE.push(...CLITAB);
