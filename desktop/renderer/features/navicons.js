@@ -29,6 +29,7 @@
     api: { name: 'API client', short: 'API', shapes: [path('M6 2.5c-1.5 0-1.5 1-1.5 2.5v1.2c0 .9-.6 1.8-1.5 1.8.9 0 1.5.9 1.5 1.8V11c0 1.5 0 2.5 1.5 2.5M10 2.5c1.5 0 1.5 1 1.5 2.5v1.2c0 .9.6 1.8 1.5 1.8-.9 0-1.5.9-1.5 1.8V11c0 1.5 0 2.5-1.5 2.5M8 6.5v3')] },
     studio: { name: 'Studio', shapes: [path('M2.5 4.5h11M2.5 8h11M2.5 11.5h11'), ['circle', { cx: 10, cy: 4.5, r: 1.5 }], ['circle', { cx: 5.5, cy: 8, r: 1.5 }], ['circle', { cx: 9, cy: 11.5, r: 1.5 }]] },
     envs: { name: 'Environments', short: 'Env', shapes: [path('M8 1.5l5.5 3v6L8 13.5l-5.5-3v-6z'), path('M2.5 4.5L8 7.5l5.5-3M8 7.5v6')] },
+    db: { name: 'Database', short: 'Database', shapes: [['ellipse', { cx: 8, cy: 3.75, rx: 5, ry: 2 }], path('M3 3.75v8.5c0 1.1 2.24 2 5 2s5-.9 5-2v-8.5M3 8c0 1.1 2.24 2 5 2s5-.9 5-2')] },
     devices: { name: 'Devices', shapes: [rect(4.5, 1.5, 7, 13, 1.5), path('M7 12.5h2')] },
     sessions: { name: 'Sessions', shapes: [path('M2.5 4h1.5M6.5 4h7M2.5 8h1.5M6.5 8h7M2.5 12h1.5M6.5 12h7')] },
     shortcuts: { name: 'Shortcuts', shapes: [rect(1.5, 3.5, 13, 9, 1.5), path('M4.5 6.75h.01M7 6.75h.01M9.5 6.75h.01M12 6.75h.01M5 9.75h6')] },

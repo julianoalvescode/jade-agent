@@ -68,7 +68,9 @@ test('sources are clean UTF-8 without BOM or mojibake', () => {
 test('auto-update and publishing are off', () => {
   assert.equal(PKG.build.publish, null);
   assert.ok(!/autoUpdater|electron-updater/.test(MAIN));
-  assert.ok(!PKG.dependencies, 'no runtime npm dependencies');
+  // the Database page ships three pure JavaScript drivers (SQLite uses node:sqlite); nothing else may be a runtime dependency
+  assert.deepEqual(Object.keys(PKG.dependencies || {}).sort(), ['mysql2', 'pg', 'tedious']);
+  for (const v of Object.values(PKG.dependencies)) assert.match(v, /^\d+\.\d+\.\d+$/, 'driver versions are pinned');
   for (const v of Object.values(PKG.devDependencies)) assert.match(v, /^\d+\.\d+\.\d+$/, 'versions are pinned');
 });
 

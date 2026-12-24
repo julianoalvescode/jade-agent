@@ -433,7 +433,7 @@
       list.push({ label: 'Agents: ' + mode, group: 'Agents', hint: hooks.agents && hooks.agents.mode() === mode ? 'current' : '', run: () => a.setAgents(mode) });
     });
     list.push({ label: 'Open Settings', group: 'App', hint: '', icon: 'settings', run: () => a.openSettings() });
-    [['memory', 'Memory'], ['skills', 'Skills'], ['board', 'Board'], ['connections', 'Connections'], ['mcp', 'MCP servers'], ['schedules', 'Schedules'], ['gateway', 'Gateway'], ['cli', 'Jade CLI'], ['reports', 'Reports'], ['recall', 'Search sessions'], ['usage', 'Usage and accounts'], ['devices', 'Devices'], ['envs', 'Environments'], ['remote', 'Remote hosts and phone'], ['bots', 'Bots'], ['chat', 'Chat']].forEach(([page, nice]) => {
+    [['memory', 'Memory'], ['skills', 'Skills'], ['board', 'Board'], ['connections', 'Connections'], ['mcp', 'MCP servers'], ['schedules', 'Schedules'], ['gateway', 'Gateway'], ['cli', 'Jade CLI'], ['reports', 'Reports'], ['recall', 'Search sessions'], ['usage', 'Usage and accounts'], ['devices', 'Devices'], ['envs', 'Environments'], ['db', 'Database'], ['remote', 'Remote hosts and phone'], ['bots', 'Bots'], ['chat', 'Chat']].forEach(([page, nice]) => {
       list.push({ label: 'Open ' + nice, group: 'App', hint: '', icon: page, run: () => { if (hooks.openPage) hooks.openPage(page); } });
     });
     if (hooks.cli && hooks.cli.paletteActions) hooks.cli.paletteActions().slice(1).forEach((a) => list.push(a)); // 'Open Jade CLI' comes from the page list above
