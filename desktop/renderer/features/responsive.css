@@ -1,4 +1,4 @@
-/* Jade Desktop: responsive layout (loaded last). The rules and breakpoints are documented in resp-core.js; responsive.js sets
+﻿/* Jade Desktop: responsive layout (loaded last). The rules and breakpoints are documented in resp-core.js; responsive.js sets
    data-bp (xl >= 1600, lg 1280-1599, md 1024-1279, sm < 1024), data-side (full|rail), data-panel (closed|docked|drawer) and
    data-rail (none|strip|docked) on #app and this file turns them into columns. #app wins over the older class-based grid rules.
    Minimum window 880x600. The chat column keeps 520 px or more; message and composer lines stop at 760 px, centred. */
@@ -30,13 +30,13 @@
 #app[data-side="full"]:not(.side-drawer).side-collapsed .side > :not(.side-nav) { display: flex; }
 
 /* ---- overlay drawers ----------------------------------------------------------------------------------------------------- */
-.resp-scrim { position: fixed; inset: 0; z-index: 38; background: rgba(4, 4, 18, 0.62); }
-#app[data-panel="drawer"] > .panel:not([hidden]) { position: fixed; top: 0; bottom: 0; right: var(--dock-rail); z-index: 40; width: min(var(--panel-w, 360px), calc(100vw - 56px - var(--dock-rail))); min-width: 320px; box-shadow: -16px 0 32px rgba(0, 0, 0, 0.45); }
+.resp-scrim { position: fixed; inset: 0; z-index: 38; background: color-mix(in srgb, var(--win) 62%, transparent); }
+#app[data-panel="drawer"] > .panel:not([hidden]) { position: fixed; top: 0; bottom: 0; right: var(--dock-rail); z-index: 40; width: min(var(--panel-w, 360px), calc(100vw - 56px - var(--dock-rail))); min-width: 320px; box-shadow: -16px 0 32px color-mix(in srgb, var(--win) 70%, transparent); }
 #app[data-panel="drawer"].rail-left > .panel:not([hidden]) { right: 0; }
-#app.side-drawer > .side { position: fixed; top: 0; bottom: 0; left: 0; z-index: 41; width: 256px; box-shadow: 16px 0 32px rgba(0, 0, 0, 0.45); }
+#app.side-drawer > .side { position: fixed; top: 0; bottom: 0; left: 0; z-index: 41; width: 256px; box-shadow: 16px 0 32px color-mix(in srgb, var(--win) 70%, transparent); }
 #app.side-drawer > .side > :not(.side-nav) { display: revert-layer; }
 #app.side-drawer .nav-label { display: inline; }
-#app.rail-drawer > .pr-rail { position: fixed; top: 0; bottom: 0; right: 0; z-index: 41; width: min(var(--rail-w, 320px), calc(100vw - 56px)); min-width: 280px; box-shadow: -16px 0 32px rgba(0, 0, 0, 0.45); }
+#app.rail-drawer > .pr-rail { position: fixed; top: 0; bottom: 0; right: 0; z-index: 41; width: min(var(--rail-w, 320px), calc(100vw - 56px)); min-width: 280px; box-shadow: -16px 0 32px color-mix(in srgb, var(--win) 70%, transparent); }
 #app.rail-drawer.rail-left > .pr-rail { right: auto; left: 0; }
 #app[data-rail="strip"] > .pr-rail { width: 40px; }
 #app[data-rail="strip"] > .pr-rail > :not(.pr-strip) { display: none; }
@@ -55,11 +55,11 @@
 .top .chip { max-width: 220px; min-width: 0; }
 .top .chip > span:not(.dot) { overflow: hidden; text-overflow: ellipsis; }
 .resp-more { min-width: 32px; min-height: 32px; padding: 0 8px; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); font: 600 16px/1 var(--font-mono); }
-.resp-more:hover { color: #fff; border-color: var(--link); }
-.resp-more[aria-expanded="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+.resp-more:hover { color: var(--strong); border-color: var(--link); }
+.resp-more[aria-expanded="true"] { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
 .resp-more-top { margin-left: auto; }
 .resp-more-top + .panel-toggle { margin-left: 0; }
-.resp-pop { position: fixed; z-index: 70; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 200px; max-width: calc(100vw - 16px); max-height: calc(100vh - 80px); overflow: auto; padding: 8px; background: var(--win); border: 1px solid var(--link); border-radius: var(--radius); box-shadow: 0 16px 32px rgba(0, 0, 0, 0.5); white-space: normal; }
+.resp-pop { position: fixed; z-index: 70; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 200px; max-width: calc(100vw - 16px); max-height: calc(100vh - 80px); overflow: auto; padding: 8px; background: var(--win); border: 1px solid var(--link); border-radius: var(--radius); box-shadow: 0 16px 32px color-mix(in srgb, var(--win) 70%, transparent); white-space: normal; }
 .resp-pop[hidden] { display: none; }
 .resp-pop > * { flex-shrink: 0; }
 .resp-pop .meta, .resp-pop .team-toggle { display: flex; align-items: center; min-height: 32px; }
@@ -71,12 +71,12 @@
 .stepper .resp-phase { display: none; }
 .stepper[data-mode="pill"] > li:not(.resp-phase) { display: none; }
 .stepper[data-mode="pill"] > .resp-phase { display: block; padding: 0; background: transparent; }
-.resp-phase-btn { min-height: 32px; padding: 0 16px; background: var(--blue); color: #fff; border: 0; border-radius: 16px; font: 500 12px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.resp-phase-btn { min-height: 32px; padding: 0 16px; background: var(--blue); color: var(--on-blue); border: 0; border-radius: 16px; font: 500 12px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
 .resp-phase-btn[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--link); }
 .resp-phase-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .resp-phase-list li { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border-radius: 4px; color: var(--muted); font: 12px var(--font-mono); text-transform: uppercase; }
 .resp-phase-list li.done { color: var(--text); }
-.resp-phase-list li.now { background: var(--blue); color: #fff; }
+.resp-phase-list li.now { background: var(--blue); color: var(--on-blue); }
 
 /* ---- chat and composer --------------------------------------------------------------------------------------------------- */
 .main { min-width: 0; }
@@ -105,7 +105,7 @@ dialog, .modal { max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); 
 .top .mdl-chip { display: inline-flex; align-items: center; }
 #app .side nav.side-nav .side-link { min-height: 32px; }
 button, select, summary, [role=tab] { min-height: 32px; }
-button:focus-visible, a[href]:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+button:focus-visible, a[href]:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
 /* the S font size zooms the chat, composer and pages to 0.92: keep the controls at 32 px after the zoom */
 html[data-font="s"] :is(.chat, .composer, .page, .page-host) :is(button, .btn, .icon-btn, .seg-btn, select) { min-height: 40px; }
 html[data-font="s"] :is(.chat, .composer, .page, .page-host) :is(.icon-btn) { min-width: 40px; }
