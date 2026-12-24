@@ -833,8 +833,11 @@ async function tour() {
     await shot('shell-sessions');
     await js("document.querySelector('.sx-menu .sx-item').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
     const key = (k) => js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, ctrlKey: true, bubbles: true }))`);
+    await shot('navicons-sidebar');
     await key('b');
     if (!(await js("document.getElementById('app').classList.contains('side-collapsed')"))) console.error('[tour] failed: Ctrl+B did not collapse');
+    await sleep(1200);
+    await shot('navicons-collapsed');
     await key('b');
     await key('k');
     await js("(() => { const i = document.querySelector('.sx-pal-input'); i.value = 'se'; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
