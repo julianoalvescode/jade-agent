@@ -565,7 +565,8 @@ function harden() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 880, minHeight: 600, show: false, backgroundColor: '#07071a', title: 'Jade',
-    icon: path.join(__dirname, '..', 'build', 'icon.png'), autoHideMenuBar: true,
+    // packaged builds have no build/ folder: the icon ships in renderer/assets (copied by prepare-assets.js)
+    icon: path.join(__dirname, '..', 'renderer', 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true,
       webSecurity: true, allowRunningInsecureContent: false, webviewTag: false, spellcheck: false, devTools: DEV,
