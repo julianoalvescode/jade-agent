@@ -128,6 +128,7 @@ async function runPolish({ js, until, shot, sleep, win, shotDir, record, backend
   win.setContentSize(1264, 781);
   await sleep(2500);
   await js(CLOSE);
+  if (process.argv.includes('--tour-resp')) { await require('./resp-tour').runResp({ js, shot, sleep, win, shotDir, record }); return {}; }
   await shot('polish-empty');
   const reply = 'The redirect ignored the **next** parameter. I now read it, check that it is a local path, and fall back to the dashboard.\n\n- `auth/redirect.ts`: reads `next`\n- one test added\n\nWhat next?\n[OPTIONS: Open a PR | Run the E2E tests]';
   await js(`(() => { const a = window.jadeApp; a.addUser('Fix the login redirect and add a test for external URLs.', []); a.handleEvent({ event: 'text_delta', text: ${JSON.stringify(reply)} }); a.handleEvent({ event: 'done', status: 'done', text: '', detail: '' }); })()`);
@@ -147,7 +148,7 @@ async function runPolish({ js, until, shot, sleep, win, shotDir, record, backend
 }
 
 // Two shots for the full tour: the chat at 1264x781 and the widest layout (1920x1080, side panel and Projects rail open).
-async function tourShots({ js, shot, sleep, win }) {
+async function tourShots({ js, shot, sleep, win, shotDir }) {
   const open = () => js("document.getElementById('panel').hidden === false");
   win.setContentSize(1264, 781); await sleep(900);
   await js("document.querySelectorAll('dialog[open]').forEach((d) => d.close())");
@@ -156,6 +157,9 @@ async function tourShots({ js, shot, sleep, win }) {
   if (!(await open())) await js("document.getElementById('panel-toggle').click()");
   await sleep(700); await shot('polish-wide');
   await js("document.getElementById('panel-toggle').click()");
+  win.setContentSize(1280, 820);
+  await require('./resp-tour').runResp({ js, shot, sleep, win, shotDir, record: (m) => console.error('[tour] failed', m) });
+  await js('window.jadeApp.projects.demo(null)');
   win.setContentSize(1280, 820);
 }
 

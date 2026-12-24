@@ -1,0 +1,130 @@
+/* Jade Desktop: responsive layout (loaded last). The rules and breakpoints are documented in resp-core.js; responsive.js sets
+   data-bp (xl >= 1600, lg 1280-1599, md 1024-1279, sm < 1024), data-side (full|rail), data-panel (closed|docked|drawer) and
+   data-rail (none|strip|docked) on #app and this file turns them into columns. #app wins over the older class-based grid rules.
+   Minimum window 880x600. The chat column keeps 520 px or more; message and composer lines stop at 760 px, centred. */
+
+/* ---- columns ------------------------------------------------------------------------------------------------------------- */
+#app[data-bp] { --side-w: 256px; --dock-panel: 0px; --dock-rail: 0px; grid-auto-flow: row; grid-auto-columns: 0; grid-template-columns: var(--side-w) minmax(0, 1fr) var(--dock-panel) var(--dock-rail); }
+#app[data-bp][data-side="rail"], #app[data-bp].side-drawer { --side-w: 56px; }
+#app[data-bp][data-panel="docked"] { --dock-panel: var(--panel-w, 360px); }
+#app[data-bp][data-rail="docked"] { --dock-rail: var(--rail-w, 320px); }
+#app[data-bp][data-rail="strip"] { --dock-rail: 40px; }
+#app[data-bp].rail-left { grid-template-columns: var(--dock-rail) var(--side-w) minmax(0, 1fr) var(--dock-panel); }
+#app[data-bp] > .side { grid-column: 1; grid-row: 1; }
+#app[data-bp] > .main, #app[data-bp] > .page-host { grid-column: 2; grid-row: 1; }
+#app[data-bp] > .panel { grid-column: 3; grid-row: 1; }
+#app[data-bp] > .pr-rail { grid-column: 4; grid-row: 1; }
+#app[data-bp].rail-left > .pr-rail { grid-column: 1; }
+#app[data-bp].rail-left > .side { grid-column: 2; }
+#app[data-bp].rail-left > .main, #app[data-bp].rail-left > .page-host { grid-column: 3; }
+#app[data-bp].rail-left > .panel { grid-column: 4; }
+#app[data-bp] > .scrim, #app > .resp-scrim { grid-column: 1 / -1; grid-row: 1; }
+@media (prefers-reduced-motion: reduce) { #app[data-bp] { transition: none; } }
+
+/* sidebar as an icon rail (the same look as the collapsed sidebar, but chosen by the window width) */
+#app[data-side="rail"]:not(.side-drawer) .side { padding-left: 8px; padding-right: 8px; overflow: hidden; justify-content: flex-end; }
+#app[data-side="rail"]:not(.side-drawer) .side > :not(.side-nav) { display: none; }
+#app[data-side="rail"]:not(.side-drawer) nav.side-nav { grid-template-columns: 1fr; border-top: 0; padding-top: 0; }
+#app[data-side="rail"]:not(.side-drawer) nav.side-nav .side-link { justify-content: center; padding: 4px 0; min-height: 40px; }
+#app[data-side="rail"]:not(.side-drawer) .nav-label { display: none; }
+#app[data-side="full"]:not(.side-drawer).side-collapsed .side > :not(.side-nav) { display: flex; }
+
+/* ---- overlay drawers ----------------------------------------------------------------------------------------------------- */
+.resp-scrim { position: fixed; inset: 0; z-index: 38; background: color-mix(in srgb, var(--win) 62%, transparent); }
+#app[data-panel="drawer"] > .panel:not([hidden]) { position: fixed; top: 0; bottom: 0; right: var(--dock-rail); z-index: 40; width: min(var(--panel-w, 360px), calc(100vw - 56px - var(--dock-rail))); min-width: 320px; box-shadow: -16px 0 32px color-mix(in srgb, var(--win) 70%, transparent); }
+#app[data-panel="drawer"].rail-left > .panel:not([hidden]) { right: 0; }
+#app.side-drawer > .side { position: fixed; top: 0; bottom: 0; left: 0; z-index: 41; width: 256px; box-shadow: 16px 0 32px color-mix(in srgb, var(--win) 70%, transparent); }
+#app.side-drawer > .side > :not(.side-nav) { display: revert-layer; }
+#app.side-drawer .nav-label { display: inline; }
+#app.rail-drawer > .pr-rail { position: fixed; top: 0; bottom: 0; right: 0; z-index: 41; width: min(var(--rail-w, 320px), calc(100vw - 56px)); min-width: 280px; box-shadow: -16px 0 32px color-mix(in srgb, var(--win) 70%, transparent); }
+#app.rail-drawer.rail-left > .pr-rail { right: auto; left: 0; }
+#app[data-rail="strip"] > .pr-rail { width: 40px; }
+#app[data-rail="strip"] > .pr-rail > :not(.pr-strip) { display: none; }
+#app[data-rail="strip"] > .pr-rail > .pr-strip { display: flex; }
+#app.rail-drawer > .pr-rail > .pr-strip { display: none; }
+#app.rail-drawer > .pr-rail > .pr-head { display: flex; }
+#app.rail-drawer > .pr-rail > .pr-filter { display: block; }
+#app.rail-drawer > .pr-rail > .pr-tree { display: block; }
+#app.rail-drawer > .pr-rail > .pr-foot { display: flex; }
+.panel-resize { display: block; }
+#app[data-panel="drawer"] .panel-resize { display: none; }
+
+/* ---- top bar: nothing wraps, chips overflow into a popover ------------------------------------------------------------------ */
+.top { flex-wrap: nowrap; white-space: nowrap; }
+.top > * { flex-shrink: 0; }
+.top .chip { max-width: 220px; min-width: 0; }
+.top .chip > span:not(.dot) { overflow: hidden; text-overflow: ellipsis; }
+.resp-more { min-width: 32px; min-height: 32px; padding: 0 8px; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); font: 600 16px/1 var(--font-mono); }
+.resp-more:hover { color: var(--strong); border-color: var(--link); }
+.resp-more[aria-expanded="true"] { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
+.resp-more-top { margin-left: auto; }
+.resp-more-top + .panel-toggle { margin-left: 0; }
+.resp-pop { position: fixed; z-index: 70; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 200px; max-width: calc(100vw - 16px); max-height: calc(100vh - 80px); overflow: auto; padding: 8px; background: var(--win); border: 1px solid var(--link); border-radius: var(--radius); box-shadow: 0 16px 32px color-mix(in srgb, var(--win) 70%, transparent); white-space: normal; }
+.resp-pop[hidden] { display: none; }
+.resp-pop > * { flex-shrink: 0; }
+.resp-pop .meta, .resp-pop .team-toggle { display: flex; align-items: center; min-height: 32px; }
+.resp-pop .agents-switch { display: flex; flex-wrap: wrap; gap: 8px; }
+.resp-more-tools-pop { flex-direction: row; flex-wrap: wrap; align-items: center; }
+
+/* ---- stepper: a "Phase 5/7 BUILD" pill when the window is under 1280 px or the chat column is narrow -------------------------------- */
+.stepper { white-space: nowrap; }
+.stepper .resp-phase { display: none; }
+.stepper[data-mode="pill"] > li:not(.resp-phase) { display: none; }
+.stepper[data-mode="pill"] > .resp-phase { display: block; padding: 0; background: transparent; }
+.resp-phase-btn { min-height: 32px; padding: 0 16px; background: var(--blue); color: var(--on-blue); border: 0; border-radius: 16px; font: 500 12px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.resp-phase-btn[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--link); }
+.resp-phase-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.resp-phase-list li { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border-radius: 4px; color: var(--muted); font: 12px var(--font-mono); text-transform: uppercase; }
+.resp-phase-list li.done { color: var(--text); }
+.resp-phase-list li.now { background: var(--blue); color: var(--on-blue); }
+
+/* ---- chat and composer --------------------------------------------------------------------------------------------------- */
+.main { min-width: 0; }
+.composer { max-height: 62vh; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+.composer textarea { max-width: 760px; max-height: 40vh; }
+.composer-row, .attachments { max-width: 760px; width: 100%; }
+.attachments { max-height: 72px; overflow-y: auto; }
+.composer-row { flex-wrap: nowrap; }
+.composer-row > #send, .composer-row > #stop { flex: none; }
+.resp-more-tools { min-width: 32px; }
+#app[data-bp="md"] .composer, #app[data-bp="sm"] .composer { padding-left: 16px; padding-right: 16px; }
+.main > :not(.top):not(.stepper):not(.chat):not(.past):not(.composer):not([hidden]) { max-height: 20vh; overflow-y: auto; }
+
+/* ---- pages: fluid grids, tables that scroll inside themselves, dialogs that fit 880x600, no sideways page scroll ----------------------- */
+.page-host { overflow-x: hidden; }
+.page-host table, .doctor table, .md-table, .chat table { display: block; max-width: 100%; overflow-x: auto; }
+.page-host table :is(th, td):first-child, .doctor table :is(th, td):first-child { position: sticky; left: 0; background: var(--win); z-index: 1; }
+dialog, .modal { max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow-y: auto; }
+.page-host :is(h1, h2, h3) { overflow-wrap: anywhere; }
+.page-host :where(input, select, textarea) { max-width: 100%; }
+
+/* ---- touch targets 32 px, visible focus ------------------------------------------------------------------------------------------ */
+.icon-btn, .pr-btn, .panel-close, .ed-ib { min-width: 32px; min-height: 32px; }
+.ed-ib { width: 32px; height: 32px; }
+.access-btn, .ag-btn, .seg-btn, .chip, .mdl-chip, .btn { min-height: 32px; }
+.top .mdl-chip { display: inline-flex; align-items: center; }
+#app .side nav.side-nav .side-link { min-height: 32px; }
+button, select, summary, [role=tab] { min-height: 32px; }
+button:focus-visible, a[href]:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+/* the S font size zooms the chat, composer and pages to 0.92: keep the controls at 32 px after the zoom */
+html[data-font="s"] :is(.chat, .composer, .page, .page-host) :is(button, .btn, .icon-btn, .seg-btn, select) { min-height: 40px; }
+html[data-font="s"] :is(.chat, .composer, .page, .page-host) :is(.icon-btn) { min-width: 40px; }
+html[data-font="s"] .composer-row > :is(.btn, .icon-btn, .team-toggle) { height: 40px; min-height: 40px; }
+
+/* ---- session rows: the star and the "..." sit next to the title (never on top of it) and open up on hover or focus ---------------- */
+.history .sx-row .sx-star, .history .sx-row .sx-more { position: static; flex: none; align-self: center; width: 0; min-width: 0; height: 32px; min-height: 32px; overflow: hidden; opacity: 0; right: auto; top: auto; }
+.history .sx-row .sx-more { order: 1; }
+.history .sx-row .sx-star { order: 2; }
+.history .sx-row .sx-star.on, .history .sx-row:hover :is(.sx-star, .sx-more), .history .sx-row:focus-within :is(.sx-star, .sx-more) { width: 32px; opacity: 1; }
+.history .sx-row.pinned .sx-main { padding-right: 8px; }
+/* ---- code editor page: controls reach 32 px, the status bar cuts with "..." ------------------------------------------------------- */
+.ed-tb, .ed-input, .ed-shit, .ed-st-toggle { min-height: 32px; }
+.ed-st-toggle { min-width: 32px; height: 32px; }
+.ed-tab-x { width: 32px; height: 32px; min-width: 32px; }
+.ed-st { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* usage bar (main): 32px target, long text ellipsizes, secondary text drops at narrow widths */
+button.ubar-ib { width: 32px; height: 32px; }
+span.ubar-seg { min-width: 0; }
+span.ubar-txt { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1279px) { .ubar-txt.ubar-dim { display: none; } }

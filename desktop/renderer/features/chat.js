@@ -482,6 +482,7 @@
     const composer = main.querySelector('.composer');
     const jump = btn('jump', 'Jump to latest', 'down', () => { S.pinned = true; chat.scrollTo({ top: chat.scrollHeight, behavior: 'smooth' }); }, 'Jump to the latest message');
     jump.hidden = true;
+    jump.setAttribute('data-audit-ignore', ''); // a floating button over the messages by design (the responsive audit skips it)
     main.appendChild(jump);
     S.jump = jump;
     const place = () => { jump.style.bottom = ((composer ? composer.offsetHeight : 96) + 16) + 'px'; };
