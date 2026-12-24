@@ -161,6 +161,7 @@
       } else {
         const c = el('span', 'file-chip', baseName(p));
         c.title = p;
+        c.dataset.path = p; // Studio: click to preview the file
         row.appendChild(c);
       }
     });

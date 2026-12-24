@@ -537,6 +537,7 @@
           s.appendChild(el('span', 'tree-caret', ''));
           s.appendChild(el('span', 'tree-name', e.name));
           s.dataset.path = e.path; s.draggable = true; // dragged into the message box (features/workspaces-drop.js)
+          if (hub.studio && hub.studio.canPreview(e.path)) { s.dataset.stFile = e.path; s.classList.add('can-open'); s.tabIndex = 0; s.title = 'Preview ' + e.name; } // Studio: Preview file tab
           li.appendChild(s);
         }
         ul.appendChild(li);
