@@ -32,6 +32,9 @@ async function tourNano({ js, until, shot }) {
     await js(`window.jadeApp.nano.demo(${JSON.stringify(sample())}); window.jadeApp.openPage('nano')`);
     if (!(await until("document.querySelectorAll('.nano-card').length === 5 && document.querySelectorAll('.nano-task').length === 6", 8000))) fail('the page did not draw');
     await shot('nano-bots');
+    await js("document.querySelector('.nano-thd').scrollIntoView()");
+    await shot('nano-tasks');
+    await js("document.querySelector('.nano-thd').parentNode.scrollTop = 0");
     await js("window.jadeApp.nano.runDialog(window.jadeApp.nano.state.bots[0])");
     if (!(await until("!!document.querySelector('dialog.nano-dialog[open]')", 4000))) fail('the run dialog did not open');
     await js("(() => { const t = document.querySelector('.nano-dialog textarea'); t.value = 'The order total drops the cents when the cart has a coupon.'; })()");

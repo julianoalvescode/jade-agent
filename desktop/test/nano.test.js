@@ -126,7 +126,7 @@ test('every call the page makes is exposed by the preload, the page is linked, a
 
 test('the smoke tour covers the page and both dialogs', () => {
   const smoke = read(path.resolve(__dirname, '..', 'scripts', 'smoke.js'));
-  for (const s of ['nano-bots', 'nano-run', 'nano-edit']) assert.ok(smoke.includes(`'${s}'`), s);
+  for (const s of ['nano-bots', 'nano-tasks', 'nano-run', 'nano-edit']) assert.ok(smoke.includes(`'${s}'`), s);
   const tour = read(path.join(S, 'nano-tour.js'));
   for (const s of ['nano-bots', 'nano-run', 'nano-edit']) assert.ok(tour.includes(`shot('${s}')`), s);
   assert.ok(read(path.join(S, 'main.js')).includes("require('./nano-tour').tourNano"));
