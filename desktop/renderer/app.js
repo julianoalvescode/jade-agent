@@ -138,9 +138,8 @@
         const text = typeof content === 'string' ? content : (Array.isArray(content) ? content.filter((b) => b.type === 'text').map((b) => b.text).join('') : '');
         if (!text) return;
         const wrap = el('div', 'msg msg-jade');
-        const img = el('img', 'avatar');
-        img.src = 'assets/jade-avatar.svg';
-        img.alt = '';
+        const img = window.jadeHalftone && window.jadeHalftone.face ? window.jadeHalftone.face(40) : el('img', 'avatar');
+        if (img.tagName === 'IMG') { img.src = 'assets/jade-avatar.svg'; img.alt = ''; }
         const body = el('div', 'answer');
         md.render(document, md.parse(JadeChat.parseOptions(text).text), body, { copy: copyText });
         wireLinks(body);

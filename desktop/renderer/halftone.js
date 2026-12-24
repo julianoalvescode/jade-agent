@@ -1,13 +1,14 @@
 'use strict';
 // Halftone avatar banner, same drawing as the site's "A role for every task" art (site/script.js).
-// Draws window.JADE_AVATAR (a data: URL) into every [data-art="avatar-wide"] box and, via jadeHalftone.face(),\n// into small square faces ([data-art="avatar-face"]). No dependencies.
+// Draws window.JADE_AVATAR (a data: URL) into every [data-art="avatar-wide"] box and, via jadeHalftone.face(),
+// into small square faces ([data-art="avatar-face"]). No dependencies.
 (function () {
   const DOT = '#b9b9d6';
   const RED = '#ff3a1e';
   const BG = '#1f1fff';
 
   // Pure helpers (unit-tested): the face is a square crop of the 600x800 art, on a grid of about 2 px cells.
-  const FACE_CROP = { x: 140, y: 170, size: 320 };
+  const FACE_CROP = { x: 10, y: 110, size: 580 }; // the gem is centred at 300,400 in the 600x800 art
   const faceGrid = (size, cell) => {
     const n = Math.max(4, Math.round(size / (cell || 2)));
     return { cols: n, rows: n, cell: size / n };
@@ -51,10 +52,16 @@
     avatar.src = window.JADE_AVATAR;
   });
 
-  // The wide banner keeps the face and hood, cropped from the top (600x800 source).
+  // The wide banner keeps the classic hooded art (window.JADE_BANNER), cropped on the face and hood like the site.
+  const banner = new Image();
+  const bannerReady = new Promise((resolve) => {
+    if (!window.JADE_BANNER) { resolve(false); return; }
+    banner.onload = () => resolve(true); banner.onerror = () => resolve(false);
+    banner.src = window.JADE_BANNER;
+  });
   const drawAvatar = (c, w, h) => {
     const iw = 600, ih = 800, sh = iw * (h / w), sy = 190;
-    c.drawImage(avatar, 0, sy, iw, Math.min(sh, ih - sy), 0, 0, w, h);
+    c.drawImage(banner, 0, sy, iw, Math.min(sh, ih - sy), 0, 0, w, h);
   };
 
   const render = async (el) => {
@@ -64,7 +71,7 @@
     const cell = Number(el.dataset.cell) || (box.width > 400 ? 6 : 4);
     const cols = Math.round(box.width / cell), rows = Math.round(box.height / cell);
     try {
-      if (!(await ready)) throw new Error('avatar');
+      if (!(await bannerReady)) throw new Error('banner');
       halftone(canvas, sample(cols, rows, drawAvatar), cols, rows, box.width / cols);
       el.classList.remove('no-canvas');
     } catch {

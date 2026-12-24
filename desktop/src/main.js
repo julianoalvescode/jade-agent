@@ -626,6 +626,11 @@ async function tourSessions(js, until, shot) {
   if (!(await js("document.getElementById('chat').hidden")) || (await js(live)) !== before) fail('the live chat changed when a saved session opened');
   await settle();
   await shot('sessions-switch');
+  // regression: avatars in a saved transcript must keep an explicit size (they once filled the whole chat)
+  const big = await js("Array.from(document.querySelectorAll('#past-body .msg-jade > .art, #past-body .msg-jade > .avatar')).filter((n) => { const r = n.getBoundingClientRect(); return r.width > 64 || r.height > 64; }).length");
+  if (big) fail('an avatar in the saved session is larger than 64px');
+  if (!(await js("document.querySelectorAll('#past-body .msg-jade > .art, #past-body .msg-jade > .avatar').length > 0"))) fail('the saved session shows no avatar');
+  await shot('avatar-old-session');
   await js("document.getElementById('past-back').click()");
   if ((await js("document.getElementById('chat').hidden")) || (await js(live)) !== before) fail('Back did not restore the live chat as it was');
   if (!(await js("document.querySelectorAll('#history .sx-row').length >= 5"))) fail('the session list emptied after a click');
@@ -974,6 +979,7 @@ async function tour() {
     await js(`(() => { const b = document.querySelector('#uplinks .uplink[data-name="${TOUR_BACKEND}"]'); b && b.click(); document.getElementById('uplinks-ok').click(); })()`);
     await until("document.getElementById('backend-dot').classList.contains('on')", 60000);
     await shot('0-empty');
+    await shot('avatar-empty');
     let done = 0;
     for (const p of TOUR_PROMPTS) {
       await js(`(() => { const i = document.getElementById('composer-input'); i.value = ${JSON.stringify(p)}; document.getElementById('composer').requestSubmit(); })()`);
@@ -1039,6 +1045,7 @@ async function tour() {
     await sleep(1200);
     await shot('chat-0-thinking');
     await shot('thinkart-thinking');
+    await shot('avatar-thinking');
     for (const [name, detail] of [['read_file', 'VERSION'], ['grep', 'version in desktop/package.json'], ['edit_file', 'desktop/package.json'], ['run_tests', 'npm test']]) {
       await js(`window.jadeApp.handleEvent({ event: 'tool_call', name: ${JSON.stringify(name)}, detail: ${JSON.stringify(detail)} })`);
       await sleep(350);
