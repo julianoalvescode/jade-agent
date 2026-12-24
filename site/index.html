@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Jade — The agent that thinks like a team, now with a CLI</title>
-  <meta name="description" content="Jade 2.2 is a whole critical team in one agent, and now a terminal CLI that uses the Claude Code, Codex or Kiro login you already have. Plans in OpenSpec, proves every criterion.">
+  <meta name="description" content="Jade 2.6.1 is a whole critical team in one agent, and now a terminal CLI that uses the Claude Code, Codex or Kiro login you already have. Plans in OpenSpec, proves every criterion.">
   <meta property="og:title" content="Jade — The agent that thinks like a team">
   <meta property="og:description" content="Senior engineer, product, UX, security, SRE and QA review on every task. Plans in OpenSpec and proves every criterion.">
   <meta property="og:type" content="website">
@@ -20,7 +20,7 @@
   <a class="skip-link" href="#main">Skip to content</a>
 
   <div class="announce">
-    <p>Jade 2.3: Jade Desktop for Windows</p>
+    <p>Jade 2.6.1: Jade Desktop for Windows, macOS and Linux</p>
     <a class="announce-btn" href="#desktop">Get the app</a>
   </div>
 
@@ -294,7 +294,7 @@
           <li class="card card-wide">
             <p class="eyebrow">New in 2.3</p>
             <h3>Jade Desktop</h3>
-            <p>A Windows app with a chat window, like the Claude desktop app: pick your AI, watch the team lifecycle, approve diffs and read the team verdict.</p>
+            <p>A desktop app with a chat window, like the Claude desktop app: pick your AI, watch the team lifecycle, approve diffs and read the team verdict. Projects with their worktrees and chats sit in a rail next to the chat.</p>
             <a class="link-arrow" href="#desktop">See the app <span aria-hidden="true">↓</span></a>
           </li>
         </ul>
@@ -417,13 +417,25 @@ bash /path/to/jade-agent/scripts/jade</code></pre></div></li>
 
     <section class="section" id="desktop" aria-labelledby="desktop-title">
       <div class="container">
-        <p class="eyebrow">New in 2.3</p>
+        <p class="eyebrow">Desktop app</p>
         <h2 class="display" id="desktop-title">Jade Desktop</h2>
-        <p class="lead">The same engine as the CLI in a chat window for Windows. It uses the Claude Code, Codex or Kiro you already logged in to, or an API key. The look of this page, the AI picker, the lifecycle stepper and the team verdict, in an app that installs per user without admin.</p>
+        <p class="lead">The same engine as the CLI in a chat window for Windows, macOS and Linux. It uses the Claude Code, Codex or Kiro you already logged in to, or an API key. The look of this page, the AI picker, the lifecycle stepper and the team verdict, in an app that installs per user without admin.</p>
         <figure class="shot">
-          <img src="assets/desktop-verdict.png" alt="Jade Desktop window: Codex online in plan mode, the lifecycle stepper at 7 Close, a tool call, the team critique and a team verdict table with PASS and N/A." width="1264" height="781" loading="lazy">
-          <figcaption>A real run on Codex in plan mode.</figcaption>
+          <img src="assets/desktop-hero.png" alt="Jade Desktop 2.6: a chat with an answer in the middle, the side panel showing a file diff with Accept and Reject, and the Projects rail on the right with the acme-web and payments-api projects, their worktrees and chats." width="1440" height="900" loading="lazy">
+          <figcaption>Chat, side panel and the Projects rail. Sample data.</figcaption>
         </figure>
+        <div class="shot-grid">
+          <figure><img src="assets/desktop-newchat.png" alt="The new chat screen: a halftone Jade banner, the headline "Your AI, Jade's team" and the sessions list on the left." width="1440" height="900" loading="lazy"><figcaption>New chat, with the halftone banner.</figcaption></figure>
+          <figure><img src="assets/desktop-rail.png" alt="The Projects rail: the acme group with acme-web, payments-api and design-system, each with its worktrees, status chips, model chips and chats." width="1440" height="900" loading="lazy"><figcaption>Projects rail: workspaces, repos, worktrees and chats.</figcaption></figure>
+          <figure><img src="assets/desktop-code.png" alt="The Code page: a Monaco editor with the file explorer and a diff against HEAD for src/app.js, with Undo, Accept and Reject." width="1440" height="900" loading="lazy"><figcaption>Code editor with a diff against HEAD.</figcaption></figure>
+          <figure><img src="assets/desktop-agents.png" alt="Three agents running in parallel as cards in the chat, each with a Stop button, and an approval request for an edit." width="1440" height="900" loading="lazy"><figcaption>Agents running, one card each.</figcaption></figure>
+          <figure><img src="assets/desktop-board.png" alt="The Board page with columns Running, Waiting on you, To review and Done." width="1440" height="900" loading="lazy"><figcaption>Board: Running, Waiting on you, To review, Done.</figcaption></figure>
+          <figure><img src="assets/desktop-mcp.png" alt="The MCP servers page: a catalog of servers grouped by AI, Browser and Cloud, each with a Set up button." width="1440" height="900" loading="lazy"><figcaption>MCP servers catalog.</figcaption></figure>
+          <figure><img src="assets/desktop-gateway.png" alt="The Gateway page with the Slack settings dialog: bot token and app-level token fields, Remove tokens, Cancel and Save." width="1440" height="900" loading="lazy"><figcaption>Gateway: control Jade from Slack, Teams or Telegram.</figcaption></figure>
+          <figure><img src="assets/desktop-reports.png" alt="The Reports page: tasks done from Jade, Azure DevOps and GitHub in a period, with totals and a table." width="1120" height="900" loading="lazy"><figcaption>Reports by period.</figcaption></figure>
+          <figure><img src="assets/desktop-usage.png" alt="The Usage and accounts page: tokens, cost and a 14-day chart for each AI." width="1440" height="900" loading="lazy"><figcaption>Usage and accounts.</figcaption></figure>
+          <figure><img src="assets/desktop-settings.png" alt="The Settings page on the Appearance tab: font size, density and reduce motion." width="1440" height="900" loading="lazy"><figcaption>Settings.</figcaption></figure>
+        </div>
         <ul class="cards">
           <li class="card"><p class="eyebrow">Get it</p><h3>Two files</h3><p><code>Jade.Setup.&lt;version&gt;.exe</code> installs for your user only. <code>Jade.&lt;version&gt;.exe</code> is portable. Both on <a href="https://github.com/julianoalvescode/jade-agent/releases">GitHub Releases</a>.</p></li>
           <li class="card"><p class="eyebrow">Needs</p><h3>Python 3.10+</h3><p>The engine runs on Python. Log in to one AI (<code>claude auth login</code>, <code>codex login</code> or <code>kiro-cli login</code>) and start the app.</p></li>
