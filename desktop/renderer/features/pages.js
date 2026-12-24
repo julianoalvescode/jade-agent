@@ -471,6 +471,7 @@
       seg('Maximum parallel agents', [['2', '2'], ['3', '3'], ['4', '4']], String(prefs.agentsMax), (v) => savePrefs({ agentsMax: Number(v) }))));
     p.appendChild(row('Language', 'The interface is in English.', el('p', 'set-static', 'English')));
     if (J.learn) J.learn.settingsRows().forEach((r) => p.appendChild(r)); // learning loop settings (features/learn.js)
+    if (J.projects && J.projects.settingRows) J.projects.settingRows().forEach((r) => p.appendChild(r)); // Projects rail: side, density (features/projects.js)
   }
 
   function tabAppearance(p) {

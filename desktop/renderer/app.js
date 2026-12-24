@@ -533,6 +533,13 @@
   hooks.actions = Object.assign(hooks.actions || {}, {
     newChat: () => { state.pendingNewChat = true; openUplinks(); },
     chooseAI: () => openUplinks(),
+    // a new chat whose project folder is `root` (a workspace worktree): same AI as now, no picker when one is already chosen
+    newChatIn: async (root) => {
+      if (state.busy) { toast('Jade is working. Stop it first.'); return false; }
+      setRoot(root);
+      if (state.backend) return startSession(state.backend);
+      state.pendingNewChat = true; openUplinks(); return true;
+    },
     useBackend, setAccess, toast, loadHistory,
     openSettings: () => { if (hooks.openPage) hooks.openPage('settings'); },
     openSession: (id) => (id === state.liveId && state.session ? Promise.resolve(showLive()) : call('history', { sessionId: id })),

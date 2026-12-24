@@ -1,0 +1,306 @@
+"""Tests for cli/jade_cli/workspaces.py and serve_workspaces.py: worktree create/archive, merge check and merge, multi-repo. Temp git repos."""
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "cli"))
+
+from jade_cli import serve, workspaces as ws  # noqa: E402
+
+HAVE_GIT = shutil.which("git") is not None
+IDENT = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+
+
+def git(root, *args):
+    return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, text=True, env={**os.environ, **IDENT}).stdout
+
+
+def make_repo(path: Path, files=None):
+    path.mkdir(parents=True, exist_ok=True)
+    git(path, "init", "-q", "-b", "main")
+    for name, text in (files or {"a.txt": "one\ntwo\nthree\n"}).items():
+        (path / name).write_text(text)
+    git(path, "add", ".")
+    git(path, "commit", "-q", "-m", "init")
+    return path.resolve()
+
+
+@unittest.skipUnless(HAVE_GIT, "git is required")
+class WorkspaceCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name).resolve()
+        self.cfg = self.base / "cfg"
+        self.cfg.mkdir()
+        self.old = {k: os.environ.get(k) for k in ("JADE_CONFIG_DIR", *IDENT)}
+        os.environ["JADE_CONFIG_DIR"] = str(self.cfg)
+        os.environ.update(IDENT)
+        self.addCleanup(self._restore)
+        self.repo = make_repo(self.base / "proj")
+
+    def _restore(self):
+        for k, v in self.old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        self.tmp.cleanup()
+
+    def test_create_makes_worktree_and_branch_under_config(self):
+        e = ws.create(self.repo, "Fix login", None)
+        wt = Path(e["path"])
+        self.assertTrue(wt.is_dir())
+        self.assertIn(ws.ws_base(), wt.parents)
+        self.assertEqual(e["branch"], "jade/fix-login")
+        self.assertEqual(e["members"][0]["base"], "main")
+        self.assertEqual(ws.current_branch(wt), "jade/fix-login")
+        self.assertEqual(len(ws.load()), 1)
+        f = ws.list_all()[0]
+        self.assertEqual((f["name"], f["changed"], f["ahead"], f["archived"]), ("Fix login", 0, 0, False))
+
+    def test_same_name_gets_a_new_folder_and_bad_names_are_refused(self):
+        a, b = ws.create(self.repo, "task", None), ws.create(self.repo, "task", None)
+        self.assertNotEqual(a["path"], b["path"])
+        self.assertNotEqual(a["branch"], b["branch"])
+        for bad in ("", " ", "../x", "a/b", "x" * 61, None, 5):
+            with self.assertRaises(ws.WorkspaceError, msg=repr(bad)):
+                ws.create(self.repo, bad, None)
+        for bad in ("--force", "a..b", "x;y", "-b"):
+            with self.assertRaises(ws.WorkspaceError, msg=bad):
+                ws.create(self.repo, "ok", bad)
+        with self.assertRaises(ws.WorkspaceError):
+            ws.create(self.repo, "ok", "nope")  # a base that does not exist
+        self.assertEqual(len(ws.load()), 2)  # failures leave nothing behind
+
+    def test_changed_files_and_ahead_show_in_the_list(self):
+        e = ws.create(self.repo, "t", None)
+        wt = Path(e["path"])
+        (wt / "new.txt").write_text("x")
+        self.assertEqual(ws.list_all()[0]["changed"], 1)
+        git(wt, "add", ".")
+        git(wt, "commit", "-q", "-m", "work")
+        f = ws.list_all()[0]
+        self.assertEqual((f["changed"], f["ahead"], f["merged"]), (0, 1, False))
+
+    def test_archive_removes_worktree_keeps_branch_and_refuses_dirty_without_force(self):
+        e = ws.create(self.repo, "t", None)
+        wt = Path(e["path"])
+        (wt / "dirty.txt").write_text("x")
+        with self.assertRaises(ws.WorkspaceError):
+            ws.archive(e["id"])
+        self.assertTrue(wt.is_dir())
+        out = ws.archive(e["id"], force=True)
+        self.assertTrue(out["archived"])
+        self.assertFalse(wt.exists())
+        self.assertIn("jade/t", ws.branches(self.repo))
+        with self.assertRaises(ws.WorkspaceError):
+            ws.archive(e["id"])
+
+    def test_delete_branch_needs_archive_and_merge_or_force(self):
+        e = ws.create(self.repo, "t", None)
+        with self.assertRaises(ws.WorkspaceError):
+            ws.delete_branch(e["id"])  # worktree still there
+        wt = Path(e["path"])
+        (wt / "n.txt").write_text("x")
+        git(wt, "add", ".")
+        git(wt, "commit", "-q", "-m", "work")
+        ws.archive(e["id"])
+        with self.assertRaises(ws.WorkspaceError):
+            ws.delete_branch(e["id"])  # not merged
+        self.assertIn("jade/t", ws.branches(self.repo))
+        ws.delete_branch(e["id"], force=True)
+        self.assertNotIn("jade/t", ws.branches(self.repo))
+        self.assertEqual(ws.load(), [])
+
+    def test_merge_check_then_merge_no_ff(self):
+        e = ws.create(self.repo, "t", None)
+        wt = Path(e["path"])
+        (wt / "feature.txt").write_text("hello\n")
+        r = ws.merge(e["id"])
+        self.assertFalse(r["ok"])  # uncommitted changes
+        self.assertTrue(r["repos"][0].get("dirty"))
+        r = ws.merge(e["id"], commit=True)
+        self.assertTrue(r["ok"] and not r["merged"])
+        self.assertFalse((self.repo / "feature.txt").exists())  # a check never changes the repo
+        r = ws.merge(e["id"], confirm=True, commit=True)
+        self.assertTrue(r["ok"] and r["merged"], r)
+        self.assertTrue((self.repo / "feature.txt").exists())
+        merges = git(self.repo, "log", "--merges", "--format=%s").strip()
+        self.assertIn("Merge workspace t", merges)
+        self.assertTrue(ws.list_all()[0]["merged"])
+
+    def test_merge_reports_conflicts_and_leaves_the_repo_alone(self):
+        e = ws.create(self.repo, "t", None)
+        wt = Path(e["path"])
+        (wt / "a.txt").write_text("one\nTWO from workspace\nthree\n")
+        git(wt, "commit", "-qam", "ws")
+        (self.repo / "a.txt").write_text("one\nTWO from main\nthree\n")
+        git(self.repo, "commit", "-qam", "main")
+        before = git(self.repo, "rev-parse", "HEAD")
+        r = ws.merge(e["id"], confirm=True)
+        self.assertFalse(r["ok"] or r["merged"])
+        self.assertEqual(r["repos"][0]["conflicts"], ["a.txt"])
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), before)
+        self.assertEqual(git(self.repo, "status", "--porcelain").strip(), "")
+
+    def test_merge_needs_the_base_checked_out_and_clean(self):
+        e = ws.create(self.repo, "t", None)
+        wt = Path(e["path"])
+        (wt / "f.txt").write_text("x")
+        git(wt, "add", ".")
+        git(wt, "commit", "-qm", "w")
+        (self.repo / "a.txt").write_text("changed\n")
+        r = ws.merge(e["id"], confirm=True)
+        self.assertFalse(r["ok"])
+        self.assertIn("uncommitted", r["repos"][0]["detail"])
+        git(self.repo, "checkout", "-q", "a.txt")
+        git(self.repo, "checkout", "-q", "-b", "other")
+        r = ws.merge(e["id"], confirm=True)
+        self.assertFalse(r["ok"])
+        self.assertIn("check out main", r["repos"][0]["detail"])
+
+    def test_unknown_or_forged_ids_are_refused(self):
+        for bad in (None, "", "../../x", "zzzzzzzzzzzz", "0" * 12):
+            with self.assertRaises(ws.WorkspaceError):
+                ws.merge(bad)
+
+    def test_multi_repo_parent_makes_one_worktree_per_repo(self):
+        parent = self.base / "parent"
+        a, b = make_repo(parent / "api"), make_repo(parent / "web")
+        (parent / "notes").mkdir()
+        info = ws.repos_status(parent.resolve())
+        self.assertTrue(info["multi"])
+        self.assertEqual([r["name"] for r in info["repos"]], ["api", "web"])
+        (a / "x.txt").write_text("1")
+        self.assertEqual({r["name"]: r["changed"] for r in ws.repos_status(parent.resolve())["repos"]}, {"api": 1, "web": 0})
+        e = ws.create(parent.resolve(), "cross", None)
+        root = Path(e["path"])
+        self.assertTrue((root / "api" / "a.txt").exists() and (root / "web" / "a.txt").exists())
+        self.assertTrue(e["multi"])
+        git(a, "stash", "-u", "-q")
+        (root / "web" / "w.txt").write_text("w")
+        f = ws.list_all()[0]
+        self.assertEqual([r["name"] for r in f["repos"]], ["api", "web"])
+        self.assertEqual(f["changed"], 1)
+        ws.archive(e["id"], force=True)
+        self.assertFalse(root.exists())
+        self.assertIn("jade/cross", ws.branches(b))
+
+    def test_non_repo_without_children_is_refused(self):
+        empty = self.base / "empty"
+        empty.mkdir()
+        with self.assertRaises(ws.WorkspaceError):
+            ws.create(empty, "x", None)
+
+
+    def test_project_tree_lists_main_workspaces_and_foreign_worktrees(self):
+        e = ws.create(self.repo, "feat", None)
+        wt = Path(e["path"])
+        (wt / "n.txt").write_text("x")
+        git(wt, "add", ".")
+        git(wt, "commit", "-qm", "w")
+        (wt / "dirty.txt").write_text("y")
+        other = self.base / "foreign"
+        git(self.repo, "worktree", "add", "-q", "-b", "side", str(other))
+        t = ws.project_tree(self.repo)
+        rows = {r["name"]: r for r in t["worktrees"]}
+        self.assertFalse(t["multi"])
+        self.assertTrue(rows["proj"]["main"] and rows["proj"]["branch"] == "main")
+        self.assertEqual((rows["feat"]["workspaceId"], rows["feat"]["ahead"], rows["feat"]["behind"], rows["feat"]["changed"], rows["feat"]["base"]), (e["id"], 1, 0, 1, "main"))
+        self.assertEqual((rows["foreign"]["workspaceId"], rows["foreign"]["branch"]), ("", "side"))
+        self.assertGreater(rows["feat"]["last"], 0)
+
+    def test_project_tree_of_a_parent_folder_nests_the_repos(self):
+        parent = self.base / "parent"
+        make_repo(parent / "api")
+        make_repo(parent / "web")
+        e = ws.create(parent.resolve(), "cross", None)
+        t = ws.project_tree(parent)
+        self.assertTrue(t["multi"])
+        main = t["worktrees"][0]
+        self.assertTrue(main["main"])
+        self.assertEqual([r["name"] for r in main["repos"]], ["api", "web"])
+        self.assertEqual(t["worktrees"][1]["workspaceId"], e["id"])
+
+    def test_non_repo_tree_reports_an_error(self):
+        empty = self.base / "empty2"
+        empty.mkdir()
+        self.assertEqual(ws.project_tree(empty)["worktrees"], [])
+
+
+class PorcelainParserTests(unittest.TestCase):
+    TEXT = ("worktree C:/work/app\nHEAD 1111111111111111111111111111111111111111\nbranch refs/heads/main\n\n"
+            "worktree C:/wt/fix login\nHEAD 2222222222222222222222222222222222222222\nbranch refs/heads/jade/fix-login\nlocked in use\n\n"
+            "worktree C:/wt/old\nHEAD 3333333333333333333333333333333333333333\ndetached\nprunable gitdir file points to non-existent location\n\n"
+            "worktree C:/bare.git\nbare\n")
+
+    def test_parses_branches_flags_and_paths_with_spaces(self):
+        r = ws.parse_worktree_porcelain(self.TEXT)
+        self.assertEqual([w["path"] for w in r], ["C:/work/app", "C:/wt/fix login", "C:/wt/old", "C:/bare.git"])
+        self.assertEqual([w["branch"] for w in r], ["main", "jade/fix-login", "", ""])
+        self.assertTrue(r[1]["locked"] and not r[1]["prunable"])
+        self.assertTrue(r[2]["detached"] and r[2]["prunable"])
+        self.assertTrue(r[3]["bare"])
+        self.assertEqual(r[0]["head"], "1" * 40)
+
+    def test_handles_crlf_empty_and_garbage(self):
+        self.assertEqual(ws.parse_worktree_porcelain(""), [])
+        self.assertEqual(ws.parse_worktree_porcelain("HEAD abc\nbranch refs/heads/x\n"), [])  # no worktree line first
+        r = ws.parse_worktree_porcelain("worktree /a\r\nbranch refs/heads/b\r\n\r\n")
+        self.assertEqual((r[0]["path"], r[0]["branch"]), ("/a", "b"))
+
+
+@unittest.skipUnless(HAVE_GIT, "git is required")
+class ServeCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        base = Path(self.tmp.name).resolve()
+        self.old = {k: os.environ.get(k) for k in ("JADE_CONFIG_DIR", *IDENT)}
+        os.environ["JADE_CONFIG_DIR"] = str(base / "cfg")
+        os.environ.update(IDENT)
+        self.addCleanup(self._restore)
+        self.repo = make_repo(base / "proj")
+        self.out = io.StringIO()
+        self.srv = serve.Server(io.StringIO(), self.out)
+
+    def _restore(self):
+        for k, v in self.old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        self.tmp.cleanup()
+
+    def ask(self, **req):
+        self.out.seek(0)
+        self.out.truncate()
+        self.srv.handle({"id": 1, **req})
+        return [json.loads(x) for x in self.out.getvalue().splitlines() if x][-1]
+
+    def test_requests_round_trip(self):
+        r = self.ask(type="workspace_branches", root=str(self.repo))
+        self.assertEqual((r["current"], r["branches"], r["multi"]), ("main", ["main"], False))
+        r = self.ask(type="workspace_create", root=str(self.repo), name="job", base="main")
+        wid = r["workspace"]["id"]
+        self.assertEqual(self.ask(type="workspace_list")["workspaces"][0]["id"], wid)
+        self.assertEqual(self.ask(type="workspace_merge", id=wid)["ok"], True)
+        self.assertIn("confirm", self.ask(type="workspace_merge", id=wid, confirm="yes")["message"])
+        self.assertTrue(self.ask(type="workspace_archive", id=wid)["workspace"]["archived"])
+        self.assertEqual(self.ask(type="workspace_delete_branch", id=wid)["deleted"], ["proj"])
+        self.assertEqual(self.ask(type="workspace_list")["workspaces"], [])
+
+    def test_bad_requests_become_errors(self):
+        self.assertEqual(self.ask(type="workspace_create", root=str(self.repo), name="../x")["event"], "error")
+        self.assertEqual(self.ask(type="workspace_create", root=5, name="x")["event"], "error")
+        self.assertEqual(self.ask(type="workspace_archive", id="../../etc")["event"], "error")
+        self.assertEqual(self.ask(type="workspace_pr", id="0" * 12, title="a\nb")["event"], "error")
+
+
+if __name__ == "__main__":
+    unittest.main()

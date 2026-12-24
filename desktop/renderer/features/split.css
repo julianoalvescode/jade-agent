@@ -1,0 +1,53 @@
+/* Jade Desktop: split panes (features/split.js). Tokens from styles.css; 8-point spacing. */
+.sp-host { grid-row: 3 / span 2; display: flex; min-width: 0; min-height: 0; }
+.sp-host.sizing, .sp-host.sizing * { user-select: none; }
+.sp-split { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; }
+.sp-split.row { flex-direction: row; }
+.sp-split.col { flex-direction: column; }
+.sp-root { flex: 1 1 auto; }
+.sp-gutter { flex: 0 0 8px; background: var(--bar); position: relative; }
+.sp-split.row > .sp-gutter { cursor: col-resize; }
+.sp-split.col > .sp-gutter { cursor: row-resize; }
+.sp-gutter::after { content: ''; position: absolute; inset: 0; margin: auto; background: var(--line); }
+.sp-split.row > .sp-gutter::after { width: 2px; height: 32px; }
+.sp-split.col > .sp-gutter::after { height: 2px; width: 32px; }
+.sp-gutter:hover::after, .sp-gutter:focus-visible::after, .sp-host.sizing .sp-gutter::after { background: var(--link); }
+.sp-gutter:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+.sp-leaf { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--win); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.sp-leaf.focus { border-color: var(--link); }
+.sp-head { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px 0 12px; background: var(--bar); border-bottom: 1px solid var(--line); cursor: grab; }
+.sp-leaf.focus .sp-head { box-shadow: inset 0 -2px 0 var(--blue); }
+.sp-tab { flex: 1; font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--link); }
+.sp-kind { flex: 1; min-width: 0; min-height: 24px; max-width: 160px; padding: 0 8px; background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 4px; font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color-scheme: dark; }
+.sp-kind:not([hidden]) + .sp-acts { margin-left: auto; }
+.sp-acts { display: flex; gap: 4px; margin-left: auto; }
+.sp-btn { min-width: 24px; min-height: 24px; padding: 0 4px; background: transparent; color: var(--muted); border: 0; border-radius: 4px; font-size: 14px; line-height: 1; }
+.sp-btn:hover { color: #fff; background: rgba(157, 157, 255, 0.18); }
+.sp-body { position: relative; flex: 1 1 0; min-height: 0; min-width: 0; overflow: auto; }
+.sp-body > .vf-pane { height: 100%; }
+.sp-chatbody { display: flex; flex-direction: column; overflow: hidden; }
+.sp-chatbody > .chat { flex: 1 1 0; min-height: 0; padding: 24px 16px; }
+.sp-chatbody > .composer { flex: 0 0 auto; padding: 8px 16px 16px; }
+.sp-note { margin: 0; padding: 16px; color: var(--muted); font-size: 14px; }
+.sp-zone { position: absolute; inset: 0; z-index: 4; pointer-events: none; border: 2px dashed var(--link); background: rgba(31, 31, 255, 0.12); }
+.sp-zone[data-edge='left'] { right: 50%; }
+.sp-zone[data-edge='right'] { left: 50%; }
+.sp-zone[data-edge='top'] { bottom: 50%; }
+.sp-zone[data-edge='bottom'] { top: 50%; }
+.sp-host.dragging .sp-body > * { pointer-events: none; }
+
+.sp-changes { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; height: 100%; }
+.sp-changes-bar { display: flex; align-items: center; gap: 8px; }
+.sp-changes-sum { flex: 1; font-size: 13px; color: var(--muted); }
+.sp-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 40%; overflow: auto; flex: 0 0 auto; }
+.sp-file { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px; text-align: left; background: transparent; border: 0; border-radius: 4px; font: 13px var(--font-mono); }
+.sp-file:hover { background: rgba(157, 157, 255, 0.14); }
+.sp-fname { flex: 1; overflow-wrap: anywhere; }
+.sp-num { color: var(--muted); font-size: 12px; }
+.sp-letter { display: inline-block; min-width: 16px; text-align: center; color: var(--link); font-weight: 600; }
+.sp-diff { flex: 1 1 0; min-height: 80px; margin: 0; padding: 8px; overflow: auto; background: var(--field); border: 1px solid var(--line); border-radius: 4px; font: 12px/1.5 var(--font-mono); }
+.sp-ln { display: block; white-space: pre; }
+.sp-ln.add { color: #fff; background: rgba(31, 31, 255, 0.35); }
+.sp-ln.del { color: var(--muted); background: rgba(255, 255, 255, 0.07); text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.3); }
+.sp-ln.hunk { color: var(--link); }
