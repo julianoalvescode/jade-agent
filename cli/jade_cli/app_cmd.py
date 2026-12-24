@@ -51,10 +51,10 @@ def read_channel(path: Path | None = None) -> dict:
     return d
 
 
-def send(body: dict, path: Path | None = None) -> dict:
+def send(body: dict, path: Path | None = None, timeout: float = TIMEOUT) -> dict:
     """POST one action. Returns the reply object {ok, value|error}. Only ever connects to 127.0.0.1."""
     ch = read_channel(path)
-    conn = http.client.HTTPConnection("127.0.0.1", ch["port"], timeout=TIMEOUT)
+    conn = http.client.HTTPConnection("127.0.0.1", ch["port"], timeout=timeout)
     try:
         conn.request("POST", "/v1/action", json.dumps(body), {"Authorization": "Bearer " + ch["token"], "Content-Type": "application/json"})
         res = conn.getresponse()

@@ -8,7 +8,7 @@ const { createChannel, configDir } = require('./lib/appchannel');
 
 const ASK_TIMEOUT_MS = 20000;
 
-function register({ handle, call, getWin, send, version, channelDir }) {
+function register({ handle, call, getWin, send, version, channelDir, extraHandlers }) {
   handle('jade:agentsInfo', async () => call('agents_info', {}, 30000));
   handle('jade:usage', async (p) => call('usage', av.usage(p), 30000));
   handle('jade:accountSave', async (p) => call('account_save', av.accountSave(p), 30000));
@@ -50,6 +50,7 @@ function register({ handle, call, getWin, send, version, channelDir }) {
     new_chat: (p) => ask('new_chat', { ...p, ...(p.root ? { root: needDir(p.root) } : {}) }),
     workspace_new: (p) => ask('workspace_new', p),
     preview: (p) => ask('preview', p),
+    ...(extraHandlers || {}),
   };
 
   let channel = null;

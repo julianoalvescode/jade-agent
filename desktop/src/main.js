@@ -1,6 +1,6 @@
 'use strict';
 // Jade Desktop main process. Owns the engine, every OS action and all validation. The renderer is sandboxed.
-const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, clipboard, nativeTheme, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, clipboard, nativeTheme, Notification, desktopCapturer, screen, globalShortcut } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -42,6 +42,7 @@ let runtimeApi = null;
 let studioApi = null;
 let scheduler = null;
 let anyAgents = null;
+let devicesApi = null;
 const pickedFiles = new Set();
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -289,7 +290,8 @@ function registerIpc() {
   require('./workspaces').register({ handle, call, pickedFiles });
   require('./projects').register({ handle, call, readSettings, writeSettings, shell }); // the Projects rail: saved projects and groups // worktree workspaces and dropped files
   require('./recall').register({ handle, call }); // cross-session recall: search, summarize, rebuild, setting
-  anyAgents = require('./anyagents').register({ handle, call, getWin: () => win, send, version: app.getVersion() }); // usage, accounts, Custom CLI, `jade app` channel
+  devicesApi = require('./devices').register({ handle, getWin: () => win, send, readSettings, writeSettings, userData: () => app.getPath('userData'), dialog, pickedFiles, desktopCapturer, screen, globalShortcut, BrowserWindow }); // emulators, simulators, computer use
+  anyAgents = require('./anyagents').register({ handle, call, getWin: () => win, send, version: app.getVersion(), extraHandlers: devicesApi.handlers }); // usage, accounts, Custom CLI, `jade app` channel
   handle('jade:schedulesList', async () => scheduler.list());
   handle('jade:scheduleSave', async (p) => {
     const s = v.schedule(p);
@@ -550,7 +552,7 @@ function createWindow() {
   win.once('ready-to-show', () => win.show());
   if (SHOT_DIR) win.webContents.on('console-message', (e) => console.log('[renderer]', e.level, e.message));
   win.loadFile(RENDERER);
-  win.on('closed', () => { if (verifyPanes) verifyPanes.destroy(); if (studioApi) studioApi.destroy(); win = null; });
+  win.on('closed', () => { if (verifyPanes) verifyPanes.destroy(); if (studioApi) studioApi.destroy(); if (devicesApi) devicesApi.destroy(); win = null; });
 }
 
 // -- evidence tour (only with --capture-dir and --tour): drives the real UI and saves screenshots -------------------
@@ -1055,6 +1057,7 @@ async function tour() {
     await require('./runtime-tour').tourRuntime({ js, until, shot, record: (m) => console.error('[tour] failed', m) });
     await require('./editor-tour').tourEditor({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./studio-tour').tourStudio({ studio: studioApi, panes: verifyPanes, root: TOUR_ROOT, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
+    await require('./devices-tour').tourDevices({ js, until, shot, record: (m) => console.error('[tour] failed', m) });
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');
