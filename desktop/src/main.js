@@ -12,6 +12,8 @@ const { redact, scrub } = require('./lib/redact');
 const verify = require('./verify');
 const { createScheduler } = require('./lib/scheduler');
 const { randomUUID } = require('node:crypto');
+const editorApi = require('./editor');
+editorApi.registerScheme(require('electron').protocol); // before ready: the scheme the code editor frame is served from
 const mcp = require('./lib/mcp');
 const mcpApply = require('./lib/mcpapply');
 const conn = require('./lib/connectors');
@@ -213,6 +215,7 @@ function registerIpc() {
   reportsApi = require('./reports').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, shell, BrowserWindow, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-report-tour', name) : null });
   gatewayApi = require('./gateway').register({ handle, send, readSettings, writeSettings, safeStorage: require('electron').safeStorage, getPython: () => python, enginePath, home: () => app.getPath('home'), folderExists: (f) => fs.existsSync(f) && fs.statSync(f).isDirectory() });
   modelsApi = require('./models').register({ handle, call, readSettings, writeSettings });
+  editorApi.register({ handle, call, readSettings, trash: (f) => shell.trashItem(f) }); // code editor: files, search, HEAD text
   runtimeApi = require('./runtime').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-runtime-tour', name) : null });
   handle('jade:status', async () => ({
     engine: engine && engine.ready ? 'ready' : (engineError === 'python-missing' ? 'python-missing' : (engine ? 'starting' : 'stopped')),
@@ -507,7 +510,7 @@ function harden() {
   ses.setPermissionCheckHandler(() => false);
   ses.webRequest.onBeforeRequest((details, cb) => {
     // only the app's own files load; everything else (http, https, ws) is cancelled
-    const ok = details.url.startsWith('file:') || details.url.startsWith('devtools:') || details.url.startsWith('data:image/');
+    const ok = details.url.startsWith('file:') || details.url.startsWith('devtools:') || details.url.startsWith('data:image/') || details.url.startsWith('jade-editor://app/');
     cb({ cancel: !ok });
   });
   verify.getPreviewSession(); // the preview pane has its own session and its own (local-only) rules in verify.js
@@ -1039,6 +1042,7 @@ async function tour() {
     await require('./gateway-tour').tourGateway({ gateway: gatewayApi, js, until, shot });
     await require('./models-tour').tourModels({ js, until, shot, sleep });
     await require('./runtime-tour').tourRuntime({ js, until, shot, record: (m) => console.error('[tour] failed', m) });
+    await require('./editor-tour').tourEditor({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await js("document.querySelector('.access-btn[data-access=\"yolo\"]').click()");
     await until("document.getElementById('yolo-modal').open", 5000);
     await shot('6-yolo-confirm');
@@ -1054,6 +1058,7 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(DEV ? Menu.getApplicationMenu() : null);
   harden();
+  editorApi.serve(require('electron').protocol, path.join(__dirname, '..', 'renderer'));
   registerIpc();
   startScheduler();
   createWindow();

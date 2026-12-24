@@ -436,6 +436,7 @@
     [['memory', 'Memory'], ['skills', 'Skills'], ['board', 'Board'], ['connections', 'Connections'], ['mcp', 'MCP servers'], ['schedules', 'Schedules'], ['gateway', 'Gateway'], ['reports', 'Reports'], ['recall', 'Search sessions'], ['chat', 'Chat']].forEach(([page, nice]) => {
       list.push({ label: 'Open ' + nice, group: 'App', hint: '', icon: page, run: () => { if (hooks.openPage) hooks.openPage(page); } });
     });
+    if (hooks.editor && hooks.editor.paletteActions) hooks.editor.paletteActions().forEach((a) => list.push(a));
     if (hooks.control) {
       list.push({ label: 'Rewind\u2026', group: 'Chat', hint: 'Esc Esc', run: () => hooks.control.openRewind() });
       list.push({ label: 'Side question', group: 'Chat', hint: 'Ctrl+Shift+Enter', run: () => hooks.control.openSide() });
