@@ -8,8 +8,8 @@ Jade Desktop is a Windows app with a chat window, like the Claude or ChatGPT des
 
 1. Install **Python 3.10 or newer** from [python.org](https://www.python.org/downloads/). On Windows tick "Add python.exe to PATH" (the `py` launcher also works).
 2. Download from [GitHub Releases](https://github.com/julianoalvescode/jade-agent/releases):
-   - `Jade Setup <version>.exe`: installs for your user only (no admin), adds a Start menu shortcut and an uninstaller.
-   - `Jade <version>.exe`: portable, runs without installing.
+   - `Jade.Setup.<version>.exe`: installs for your user only (no admin), adds a Start menu shortcut and an uninstaller.
+   - `Jade.<version>.exe`: portable, runs without installing.
 3. Run it. The build is **not signed yet**, so Windows SmartScreen shows "Windows protected your PC". Click **More info**, then **Run anyway**. Check the file came from the Releases page of this repository first.
 
 The app carries its own copy of the engine (`cli/`) and Jade's skills, so no repo clone is needed.
@@ -99,7 +99,7 @@ npm ci
 npm test               # validation, allowlist, redaction, JSONL, markdown, hardening checks, engine round trip
 npm run smoke          # real Electron window against the fake Codex from ../tests (no network, no login)
 npm run dev            # run from source with DevTools
-npm run build:win      # dist\Jade Setup <version>.exe and dist\Jade <version>.exe
+npm run build:win      # dist\Jade.Setup.<version>.exe and dist\Jade.<version>.exe
 ```
 
 `npm run build:mac` runs only on a Mac and gives `dist/Jade-<version>-arm64.dmg` (Apple Silicon) and `dist/Jade-<version>-x64.dmg` (Intel). The workflow `.github/workflows/desktop-build.yml` builds Windows, macOS and Linux on GitHub runners (on PRs that touch `desktop/` or `cli/`, on `desktop-v*` tags, or by hand) and keeps the files as run artifacts for 14 days. The macOS build is unsigned: on first open, right-click Jade.app and choose **Open**, or run `xattr -dr com.apple.quarantine /Applications/Jade.app`. On macOS the engine needs `python3` 3.10+ on the PATH (for example `brew install python`). `npm run build:linux` gives `dist/Jade-<version>-x86_64.AppImage` and `dist/jade-desktop_<version>_amd64.deb` (x64) and is built by the workflow on Ubuntu. `scripts/prepare-assets.js` copies the bundled fonts (Barlow Condensed, Inter and JetBrains Mono from `@fontsource`, each with its SIL Open Font License file) and draws the icon from `site/jade-avatar.svg`. Electron and electron-builder are pinned exact in `package.json` with the lockfile committed; they are the only npm dependencies in the repository.
@@ -109,7 +109,7 @@ npm run build:win      # dist\Jade Setup <version>.exe and dist\Jade <version>.e
 ### Release (automatic)
 
 The workflow `.github/workflows/desktop-build.yml` builds Windows, macOS and Linux and publishes a GitHub Release with
-`Jade Setup <version>.exe`, `Jade <version>.exe`, `Jade-<version>-arm64.dmg`, `Jade-<version>-x64.dmg`,
+`Jade.Setup.<version>.exe`, `Jade.<version>.exe`, `Jade-<version>-arm64.dmg`, `Jade-<version>-x64.dmg`,
 `Jade-<version>-x86_64.AppImage`, `jade-desktop_<version>_amd64.deb` and `SHA256SUMS.txt` (a SHA-256 line for every file).
 
 1. Bump `VERSION`, `desktop/package.json`, `skills-lock.json`, README and the site footer, and merge to `main`.

@@ -149,8 +149,8 @@ jobs:
 
           | System | File |
           |---|---|
-          | Windows (installer) | \`Jade Setup $VERSION.exe\` |
-          | Windows (portable) | \`Jade $VERSION.exe\` |
+          | Windows (installer) | \`Jade.Setup.$VERSION.exe\` |
+          | Windows (portable) | \`Jade.$VERSION.exe\` |
           | macOS Apple Silicon (M1 and later) | \`Jade-$VERSION-arm64.dmg\` |
           | macOS Intel | \`Jade-$VERSION-x64.dmg\` |
           | Linux x64 (any distro) | \`Jade-$VERSION-x86_64.AppImage\` |

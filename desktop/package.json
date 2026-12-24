@@ -46,10 +46,10 @@
       "perMachine": false,
       "allowElevation": false,
       "deleteAppDataOnUninstall": false,
-      "artifactName": "Jade Setup ${version}.exe",
+      "artifactName": "Jade.Setup.${version}.exe",
       "shortcutName": "Jade"
     },
-    "portable": { "artifactName": "Jade ${version}.exe" },
+    "portable": { "artifactName": "Jade.${version}.exe" },
     "mac": { "category": "public.app-category.developer-tools", "icon": "build/icon.png", "identity": null, "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }] },
     "dmg": { "artifactName": "Jade-${version}-${arch}.dmg" },
     "linux": {
