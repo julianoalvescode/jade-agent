@@ -26,6 +26,7 @@ const REMOTE = ['remoteState', 'remoteSshConfig', 'remoteHostSave', 'remoteHostR
 INVOKE.push(...REMOTE);
 const STUDIO = ['studioDesign', 'fileOpen', 'fileBounds', 'fileClose', 'dictateStatus', 'dictateTranscribe', 'themesState', 'themesSelect', 'themesFollow', 'themesAccent', 'themesFonts', 'themesImport', 'themesImportVSCode', 'themesExport', 'themesDelete', 'pluginsList', 'pluginsEnable'];
 INVOKE.push(...STUDIO);
+INVOKE.push('pacing', 'pacingSave', 'pacingPlan', 'pacingAway');
 
 const CLAUDE = ['knowledgeGet', 'knowledgeAction', 'knowledgeAddFiles', 'artifactPut', 'artifactSave', 'branchFork', 'branchSwitch', 'sessionsOverview', 'sessionSummary', 'sessionMessage', 'sessionArchive',
   'shortcutsGet', 'shortcutsSet', 'quickOpen', 'captureSources', 'capturePick', 'captureSave'];

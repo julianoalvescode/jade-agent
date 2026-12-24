@@ -188,6 +188,13 @@ function register({ handle, send, readSettings, writeSettings, safeStorage, cryp
     return a.channels.filter((c) => (c === 'telegram' ? store.hasToken() && store.allow().length : (c === 'slack' ? store.hasSlack() && store.view().slack.allow.length : store.hasTeams())));
   };
 
+  /** Pacing alerts: to the Away-mode phone channels that are set up. Resolves {sent}. Never throws. */
+  async function deliverAway(title, text) {
+    const targets = readyChannels();
+    await Promise.all(targets.map((c) => deliverTo(c, title, text).catch(() => null)));
+    return { sent: targets.length };
+  }
+
   function onEngineEvent(ev) {
     const targets = readyChannels();
     if (!targets.length || !ev) return;
@@ -271,7 +278,7 @@ function register({ handle, send, readSettings, writeSettings, safeStorage, cryp
   });
 
   return {
-    store, deliverTo, start, stop, startChannel, stopChannel, snapshot, onEngineEvent,
+    store, deliverTo, deliverAway, start, stop, startChannel, stopChannel, snapshot, onEngineEvent,
     onEvent: (fn) => { listeners.push(fn); },
     /** The same safeStorage wrapper the gateway uses, for other main-process secret stores (Bots mail passwords). */
     cryptoFor: () => cr,
