@@ -90,6 +90,11 @@ Jade drives the official CLIs you are logged in to. It never reads their tokens 
 
 With an API key Jade shows the diff of each edit with **Approve** and **Reject**. Delete, push, network and install commands always ask and never offer "always".
 
+### The Jade CLI inside the app
+
+- **Jade CLI page** (sidebar, or Ctrl+K: *Open Jade CLI*): runs the interactive `jade` of the bundled engine in the open project, over pipes (no pseudo-terminal, no extra dependency). Output keeps the CLI's colors, mapped to Jade's palette. Type a task or a `/command`; Tab completes slash commands from the CLI's own list (`jade commands --json`). Sessions started here are saved in the same history folder as the terminal CLI, so they show in the sidebar, and sessions from either side can be continued. *Stop* ends the process; Ctrl+C-style interrupt is not available over pipes.
+- **Install the jade command** (Settings > Engine, or Ctrl+K): writes a launcher that runs the bundled engine with the Python the app found, so `jade` works in any terminal. Windows: `jade.cmd` in `%LOCALAPPDATA%\Programs\jade-desktop\bin`, and that folder is added to your *user* PATH (HKCU\Environment) after you confirm. Turning the switch off deletes the launcher and removes the PATH entry only if the app added it. macOS and Linux: an executable `jade` in `~/.local/bin` (no shell profile is edited; add the folder to PATH if it is not there). Open a new terminal afterwards. The launcher is rewritten when an app update moves the engine folder.
+
 ## 4. Settings
 
 Settings shows the Jade, engine and Python versions, the current AI, mode and project, and a **Run doctor** table (Python, Git, keys present, skills, memory, OpenSpec and every AI). **Choose python.exe** saves a custom Python path; **Restart engine** reloads it. Auto-update is off. Settings are stored in `%APPDATA%\Jade\settings.json` (only the Python path and the last project). The engine keeps its config and history in `%APPDATA%\jade\`.

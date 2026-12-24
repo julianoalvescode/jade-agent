@@ -94,12 +94,18 @@ class Console:
         self.out = out or sys.stdout
         tty = bool(getattr(self.out, "isatty", lambda: False)())
         if plain is None:
-            plain = (not tty) or bool(os.environ.get("NO_COLOR"))
+            # NO_COLOR always wins; JADE_FORCE_COLOR keeps colors on a pipe (the desktop app's CLI page reads them)
+            forced = bool(os.environ.get("JADE_FORCE_COLOR")) and not os.environ.get("NO_COLOR")
+            plain = bool(os.environ.get("NO_COLOR")) or not (tty or forced)
+        if not plain and tty and os.name == "nt" and not os.environ.get("WT_SESSION") and not enable_vt():
+            plain = True  # an old conhost that cannot do ANSI: plain text beats escape codes on screen
         self.plain = plain
         reduced = bool(os.environ.get("JADE_NO_ANIM") or os.environ.get("REDUCE_MOTION"))
         self.anim = anim and not plain and not reduced
         self._width = width
-        if not plain:
+        if not plain and not tty:
+            pass  # forced color on a pipe: nothing to enable
+        elif not plain:
             enable_vt()
 
     # -- basics ---------------------------------------------------------

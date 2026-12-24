@@ -48,6 +48,7 @@ let scheduler = null;
 let anyAgents = null;
 let devicesApi = null;
 let knowledgeApi = null;
+let cliApi = null; // the Jade CLI page and the jade command (src/clitab.js)
 let quickApi = null;
 const pickedFiles = new Set();
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -225,6 +226,10 @@ function registerIpc() {
   verifyPanes = verify.register({ handle, getWin: () => win, send, readSettings, pickedFiles, userData: () => app.getPath('userData'), remote: () => remoteApi });
   reportsApi = require('./reports').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, shell, BrowserWindow, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-report-tour', name) : null });
   gatewayApi = require('./gateway').register({ handle, send, readSettings, writeSettings, safeStorage: require('electron').safeStorage, getPython: () => python, enginePath, home: () => app.getPath('home'), folderExists: (f) => fs.existsSync(f) && fs.statSync(f).isDirectory() });
+  cliApi = require('./clitab').register({
+    handle, send, readSettings, getPython: () => python, enginePath, home: () => app.getPath('home'), folderExists: (f) => fs.existsSync(f) && fs.statSync(f).isDirectory(),
+    confirm: async (message, detail) => (await dialog.showMessageBox(win, { type: 'question', buttons: ['Continue', 'Cancel'], defaultId: 1, cancelId: 1, message, detail, noLink: true })).response === 0,
+  });
   modelsApi = require('./models').register({ handle, call, readSettings, writeSettings });
   remoteApi = require('./remote').register({ handle, send, readSettings, writeSettings, enginePath });
   companionApi = require('./companion').register({ handle, send, readSettings, writeSettings, call, validate: v, rendererDir: path.join(__dirname, '..', 'renderer') });
@@ -1084,6 +1089,7 @@ async function tour() {
   await tourMcp(js, until, shot, sleep);
     await require('./learn-tour').tourLearn({ js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./gateway-tour').tourGateway({ gateway: gatewayApi, js, until, shot });
+    await require('./cli-tour').tourCli({ python, enginePath: enginePath(), root: TOUR_ROOT, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./remote-tour').tourRemote({ companion: companionApi, shotDir: SHOT_DIR, js, until, shot, sleep, record: (m) => console.error('[tour] failed', m) });
     await require('./models-tour').tourModels({ js, until, shot, sleep });
     await require('./runtime-tour').tourRuntime({ js, until, shot, record: (m) => console.error('[tour] failed', m) });
@@ -1129,6 +1135,7 @@ app.whenReady().then(async () => {
   const ok = await startEngine();
   if (!SHOT_DIR && gatewayApi) gatewayApi.init();
   if (botsApi) botsApi.start();
+  if (cliApi && !SHOT_DIR) cliApi.refresh(); // an installed jade command follows this app's engine folder
   if (ok && SHOT_DIR && process.argv.includes('--tour')) setTimeout(tour, 1500);
   if (ok && SHOT_DIR && process.argv.includes('--tour-polish')) setTimeout(tourPolishOnly, 1500);
 });
@@ -1143,7 +1150,8 @@ app.on('before-quit', async (e) => {
   if (quitting || (!engine && !(gatewayApi && gatewayApi.running()))) return;
   e.preventDefault();
   quitting = true;
-  try { if (gatewayApi) await gatewayApi.shutdown(); } catch { /* exiting anyway */ }
+  try { if (cliApi) await cliApi.shutdown(); } catch { /* exiting anyway */ }
+    try { if (gatewayApi) await gatewayApi.shutdown(); } catch { /* exiting anyway */ }
   try { if (engine) await engine.stop(); } catch { /* exiting anyway */ }
   app.quit();
 });

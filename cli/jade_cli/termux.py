@@ -2,7 +2,7 @@
 
   matches("/mo", SLASH_HELP)      -> [("/model", "show or change the model")]
   complete_line("/m", items)      -> ("list", [...]) several candidates, ("line", "/model") exactly one, ("exact"|"none", ...)
-  install_readline(items)         Tab completion where Python has readline (macOS, Linux; on Windows the typed-prefix rule above applies)
+  install_readline(items, models)  Tab completion where Python has readline (macOS, Linux); on Windows a Tab typed into input() lists the options (ux.tab_fallback)
   turn_with_redirect(...)         Ctrl+C once stops the turn; you type a correction that continues the same thread
 """
 from __future__ import annotations
@@ -31,18 +31,21 @@ def complete_line(line: str, items: list) -> tuple[str, object]:
     return ("list", found) if found else ("none", [])
 
 
-def install_readline(items: list) -> bool:
-    """Tab completes slash commands and lists them with descriptions. False when this Python has no readline."""
+def install_readline(items: list, models: list | None = None) -> bool:
+    """Tab completes slash commands, their arguments, model names and file paths. False when this Python has no readline (Windows)."""
     try:
         import readline
     except ImportError:
         return False
+    from . import ux
+
     table = dict(names(items))
 
     def completer(text, state):
-        if not readline.get_line_buffer().lstrip().startswith("/") or " " in readline.get_line_buffer().strip():
-            return None
-        opts = [n for n, _ in matches(text, items)]
+        buf = readline.get_line_buffer()
+        start, opts = ux.candidates(buf, items, models)
+        word = buf[start:]
+        opts = [o for o in opts if o.lower().startswith(word.lower())]
         return opts[state] if state < len(opts) else None
 
     def show(_sub, found, _longest):
