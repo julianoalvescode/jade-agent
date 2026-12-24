@@ -138,7 +138,7 @@ Playwright (it prints the PDF with Playwright's Chromium) and Node 18+.
 3. From the project root:
    `node <skill-dir>/scripts/test-report.mjs --results test-results/results.json --matrix test-results/scenarios.json --out test-results/test-report.pdf --project "<name>" --commit "$(git rev-parse --short HEAD)"`.
 
-The report is in PT-BR and contains: summary, scenario matrix with gate states,
+The report is in English and contains: summary, scenario matrix with gate states,
 residual risks, one page per scenario with steps, errors and every screenshot
 inline, and the videos and traces **embedded as PDF attachments** (open them in
 the PDF reader's attachment panel). `--max-embed-mb` (default 100) caps the

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds a PT-BR PDF test report from Playwright JSON results and a scenario matrix.
+// Builds an English PDF test report from Playwright JSON results and a scenario matrix.
 // Screenshots are rendered inline; videos and traces are embedded as PDF attachments.
 // No dependencies besides the project's own Playwright (used to print the PDF).
 import { readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
@@ -8,11 +8,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const STATE_LABEL = {
-  PASS: 'Aprovado',
-  FAIL: 'Reprovado',
-  BLOCKED: 'Bloqueado',
-  'NOT RUN': 'Não executado',
-  'N/A': 'Não se aplica',
+  PASS: 'Passed',
+  FAIL: 'Failed',
+  BLOCKED: 'Blocked',
+  'NOT RUN': 'Not run',
+  'N/A': 'Not applicable',
 };
 
 const MIME_EXT = {
@@ -29,11 +29,11 @@ export function escapeHtml(value) {
 }
 
 export function parseArgs(argv) {
-  const opts = { matrix: null, title: 'Relatório de testes', project: '', commit: '', maxEmbedMb: 100 };
+  const opts = { matrix: null, title: 'Test report', project: '', commit: '', maxEmbedMb: 100 };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i];
     const next = () => {
-      if (i + 1 >= argv.length) throw new Error(`Valor ausente para ${key}`);
+      if (i + 1 >= argv.length) throw new Error(`Missing value for ${key}`);
       i += 1;
       return argv[i];
     };
@@ -44,13 +44,13 @@ export function parseArgs(argv) {
     else if (key === '--project') opts.project = next();
     else if (key === '--commit') opts.commit = next();
     else if (key === '--max-embed-mb') opts.maxEmbedMb = Number(next());
-    else throw new Error(`Argumento desconhecido: ${key}`);
+    else throw new Error(`Unknown argument: ${key}`);
   }
   if (!opts.results || !opts.out) {
-    throw new Error('Uso: test-report.mjs --results <playwright.json> --out <relatorio.pdf> '
-      + '[--matrix <cenarios.json>] [--title <t>] [--project <p>] [--commit <sha>] [--max-embed-mb <n>]');
+    throw new Error('Usage: test-report.mjs --results <playwright.json> --out <report.pdf> '
+      + '[--matrix <scenarios.json>] [--title <t>] [--project <p>] [--commit <sha>] [--max-embed-mb <n>]');
   }
-  if (!(opts.maxEmbedMb >= 0)) throw new Error('--max-embed-mb deve ser um número >= 0');
+  if (!(opts.maxEmbedMb >= 0)) throw new Error('--max-embed-mb must be a number >= 0');
   return opts;
 }
 
@@ -111,9 +111,9 @@ export function collectTests(report) {
 export function testState(test) {
   if (test.pwStatus === 'skipped') return { state: 'NOT RUN', note: 'Teste pulado' };
   if (test.pwStatus === 'unexpected') return { state: 'FAIL', note: '' };
-  if (test.pwStatus === 'flaky') return { state: 'FAIL', note: 'Instável: passou só após nova tentativa' };
+  if (test.pwStatus === 'flaky') return { state: 'FAIL', note: 'Flaky: passed only after a retry' };
   const hasEvidence = test.attachments.some((a) => a.kind === 'screenshot' || a.kind === 'video');
-  if (!hasEvidence) return { state: 'NOT RUN', note: 'Sem evidência (screenshot ou vídeo)' };
+  if (!hasEvidence) return { state: 'NOT RUN', note: 'No evidence (screenshot or video)' };
   return { state: 'PASS', note: '' };
 }
 
@@ -160,7 +160,7 @@ export function summarize(tests) {
 }
 
 function safeName(value) {
-  return String(value).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'anexo';
+  return String(value).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'attachment';
 }
 
 // Decides which videos/traces go inside the PDF, respecting the size budget.
@@ -178,7 +178,7 @@ export function planEmbeds(tests, maxBytes, sizeOf = (p) => statSync(p).size) {
       for (let n = 2; used.has(name); n += 1) name = safeName(`${t.id || 'teste'}-${t.project || 'default'}-${att.kind}-${n}.${ext}`);
       const size = sizeOf(att.path);
       if (total + size > maxBytes) {
-        skipped.push({ test: t, att, name, size, reason: 'excede o limite de anexos' });
+        skipped.push({ test: t, att, name, size, reason: 'exceeds the attachment limit' });
         att.embedName = null;
         continue;
       }
@@ -247,14 +247,14 @@ export function buildHtml({ opts, report, tests, rows, plan, now = new Date(), r
   const stats = report.stats || {};
   const duration = stats.duration ?? tests.reduce((s, t) => s + t.duration, 0);
   const started = stats.startTime ? new Date(stats.startTime) : now;
-  const fmtDate = (d) => d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  const fmtDate = (d) => d.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' });
 
   const matrixRows = rows.map((r) => {
     const shots = r.tests.reduce((n, t) => n + t.attachments.filter((a) => a.kind === 'screenshot').length, 0);
     const videos = r.tests.reduce((n, t) => n + t.attachments.filter((a) => a.kind === 'video').length, 0);
     const traces = r.tests.reduce((n, t) => n + t.attachments.filter((a) => a.kind === 'trace').length, 0);
-    const evidence = r.tests.length ? `${shots} screenshot(s), ${videos} vídeo(s), ${traces} trace(s)` : escapeHtml(r.evidence || '-');
-    return `<tr><td><b>${escapeHtml(r.id)}</b>${r.unplanned ? '<br><span class="note">fora da matriz</span>' : ''}</td>`
+    const evidence = r.tests.length ? `${shots} screenshot(s), ${videos} video(s), ${traces} trace(s)` : escapeHtml(r.evidence || '-');
+    return `<tr><td><b>${escapeHtml(r.id)}</b>${r.unplanned ? '<br><span class="note">outside the matrix</span>' : ''}</td>`
       + `<td>${escapeHtml(r.scenario)}</td><td>${escapeHtml(r.technique || '-')}</td><td>${escapeHtml(r.priority || '-')}</td>`
       + `<td>${escapeHtml(r.level || '-')}</td><td>${evidence}</td><td>${badge(r.state)}</td></tr>`;
   }).join('');
@@ -263,18 +263,18 @@ export function buildHtml({ opts, report, tests, rows, plan, now = new Date(), r
     const { state, note } = testState(t);
     const steps = t.steps.length
       ? `<ul class="steps">${t.steps.map((s) => `<li style="padding-left:${s.depth * 16}px">${s.error ? '✗' : '✓'} ${escapeHtml(s.title)} <span class="note">(${formatDuration(s.duration)})</span></li>`).join('')}</ul>`
-      : '<p class="note">Sem passos registrados (use test.step).</p>';
+      : '<p class="note">No steps recorded (use test.step).</p>';
     const errors = t.errors.map((e) => `<div class="err">${escapeHtml(e.slice(0, 4000))}</div>`).join('');
     const shots = t.attachments.filter((a) => a.kind === 'screenshot').map((a) => {
       const src = imageSrc(a, readFile);
       return src
         ? `<figure><img src="${src}" alt="${escapeHtml(a.name)}"><figcaption>${escapeHtml(a.name)}</figcaption></figure>`
-        : `<p class="note">Screenshot ${escapeHtml(a.name)} não encontrado.</p>`;
+        : `<p class="note">Screenshot ${escapeHtml(a.name)} not found.</p>`;
     }).join('');
     const media = t.attachments.filter((a) => a.kind === 'video' || a.kind === 'trace').map((a) => {
-      const where = a.embedName ? `anexado ao PDF como <code>${escapeHtml(a.embedName)}</code>` : 'não anexado (limite de tamanho)';
-      const extra = a.kind === 'trace' ? ' · abrir com <code>npx playwright show-trace</code>' : '';
-      return `<li>${a.kind === 'video' ? 'Vídeo' : 'Trace'}: <code>${escapeHtml(shownPath(a.path) || a.name)}</code> - ${where}${extra}</li>`;
+      const where = a.embedName ? `attached to the PDF as <code>${escapeHtml(a.embedName)}</code>` : 'not attached (size limit)';
+      const extra = a.kind === 'trace' ? ' · open with <code>npx playwright show-trace</code>' : '';
+      return `<li>${a.kind === 'video' ? 'Video' : 'Trace'}: <code>${escapeHtml(shownPath(a.path) || a.name)}</code> - ${where}${extra}</li>`;
     }).join('');
     return `<section class="scenario">
       <h3>${escapeHtml(t.id || '-')} · ${escapeHtml(t.id ? t.title.slice(t.id.length).trim() : t.title)}</h3>
@@ -282,39 +282,39 @@ export function buildHtml({ opts, report, tests, rows, plan, now = new Date(), r
       <table><tr><th>Arquivo</th><td><code>${escapeHtml(t.file)}${t.line ? `:${t.line}` : ''}</code></td></tr>
       <tr><th>Projeto / navegador</th><td>${escapeHtml(t.project || '-')}</td></tr>
       ${t.describe ? `<tr><th>Grupo</th><td>${escapeHtml(t.describe)}</td></tr>` : ''}
-      <tr><th>Duração</th><td>${formatDuration(t.duration)}${t.retries ? ` · ${t.retries} nova(s) tentativa(s)` : ''}</td></tr></table>
-      <h3 style="margin-top:12px">Passos</h3>${steps}${errors}
-      ${media ? `<h3>Vídeo e trace</h3><ul>${media}</ul>` : ''}
-      ${shots ? `<h3>Screenshots</h3>${shots}` : '<p class="note">Nenhum screenshot.</p>'}
+      <tr><th>Duration</th><td>${formatDuration(t.duration)}${t.retries ? ` · ${t.retries} retry(ies)` : ''}</td></tr></table>
+      <h3 style="margin-top:12px">Steps</h3>${steps}${errors}
+      ${media ? `<h3>Video and trace</h3><ul>${media}</ul>` : ''}
+      ${shots ? `<h3>Screenshots</h3>${shots}` : '<p class="note">No screenshots.</p>'}
     </section>`;
   }).join('');
 
   const risks = rows.filter((r) => r.state !== 'PASS' || r.priority === 'P3');
   const riskList = risks.length
-    ? `<ul>${risks.map((r) => `<li><b>${escapeHtml(r.id)}</b> (${escapeHtml(r.priority || 'sem prioridade')}) - ${badge(r.state)} ${escapeHtml(r.scenario)}</li>`).join('')}</ul>`
-    : '<p>Nenhum risco residual registrado.</p>';
+    ? `<ul>${risks.map((r) => `<li><b>${escapeHtml(r.id)}</b> (${escapeHtml(r.priority || 'no priority')}) - ${badge(r.state)} ${escapeHtml(r.scenario)}</li>`).join('')}</ul>`
+    : '<p>No residual risks recorded.</p>';
 
   const attachList = plan.embeds.length || plan.skipped.length
-    ? `<table><tr><th>Arquivo</th><th>Descrição</th><th>Tamanho</th><th>Situação</th></tr>${
-      plan.embeds.map((e) => `<tr><td><code>${escapeHtml(e.name)}</code></td><td>${escapeHtml(e.description)}</td><td>${formatBytes(e.size)}</td><td>Anexado</td></tr>`).join('')}${
-      plan.skipped.map((s) => `<tr><td><code>${escapeHtml(shownPath(s.att.path))}</code></td><td>${escapeHtml(s.test.id || s.test.title)}</td><td>${formatBytes(s.size)}</td><td>Não anexado: ${escapeHtml(s.reason)}</td></tr>`).join('')}</table>
-      <p class="note">Os anexos ficam no painel de anexos do leitor de PDF (Acrobat, Foxit, Firefox). Total anexado: ${formatBytes(plan.total)}.</p>`
-    : '<p>Sem vídeos ou traces para anexar.</p>';
+    ? `<table><tr><th>File</th><th>Description</th><th>Size</th><th>Status</th></tr>${
+      plan.embeds.map((e) => `<tr><td><code>${escapeHtml(e.name)}</code></td><td>${escapeHtml(e.description)}</td><td>${formatBytes(e.size)}</td><td>Attached</td></tr>`).join('')}${
+      plan.skipped.map((s) => `<tr><td><code>${escapeHtml(shownPath(s.att.path))}</code></td><td>${escapeHtml(s.test.id || s.test.title)}</td><td>${formatBytes(s.size)}</td><td>Not attached: ${escapeHtml(s.reason)}</td></tr>`).join('')}</table>
+      <p class="note">Attachments are in the attachments panel of the PDF reader (Acrobat, Foxit, Firefox). Total attached: ${formatBytes(plan.total)}.</p>`
+    : '<p>No videos or traces to attach.</p>';
 
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapeHtml(opts.title)}</title><style>${CSS}</style></head><body>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(opts.title)}</title><style>${CSS}</style></head><body>
     <h1>${escapeHtml(opts.title)}</h1>
-    <p class="meta">${opts.project ? `Projeto: <b>${escapeHtml(opts.project)}</b> · ` : ''}${opts.commit ? `Commit: <code>${escapeHtml(opts.commit)}</code> · ` : ''}Execução: ${escapeHtml(fmtDate(started))} · Duração: ${formatDuration(duration)} · Gerado em ${escapeHtml(fmtDate(now))}</p>
-    <h2>Resumo</h2>
+    <p class="meta">${opts.project ? `Project: <b>${escapeHtml(opts.project)}</b> · ` : ''}${opts.commit ? `Commit: <code>${escapeHtml(opts.commit)}</code> · ` : ''}Run: ${escapeHtml(fmtDate(started))} · Duration: ${formatDuration(duration)} · Generated ${escapeHtml(fmtDate(now))}</p>
+    <h2>Summary</h2>
     <div class="cards">
-      <div class="card"><b>${tests.length}</b>Testes E2E</div>
-      <div class="card"><b>${counts.PASS}</b>Aprovados</div>
-      <div class="card"><b>${counts.FAIL}</b>Reprovados</div>
-      <div class="card"><b>${counts['NOT RUN']}</b>Não executados</div>
+      <div class="card"><b>${tests.length}</b>E2E tests</div>
+      <div class="card"><b>${counts.PASS}</b>Passed</div>
+      <div class="card"><b>${counts.FAIL}</b>Failed</div>
+      <div class="card"><b>${counts['NOT RUN']}</b>Not run</div>
     </div>
-    <h2>Matriz de cenários</h2>
-    ${rows.length ? `<table><tr><th>ID</th><th>Cenário</th><th>Técnica</th><th>Prioridade</th><th>Nível</th><th>Evidência</th><th>Estado</th></tr>${matrixRows}</table>` : '<p>Nenhum cenário informado.</p>'}
-    <h2>Riscos residuais</h2>${riskList}
-    <h2>Anexos</h2>${attachList}
+    <h2>Scenario matrix</h2>
+    ${rows.length ? `<table><tr><th>ID</th><th>Scenario</th><th>Technique</th><th>Priority</th><th>Level</th><th>Evidence</th><th>State</th></tr>${matrixRows}</table>` : '<p>No scenarios provided.</p>'}
+    <h2>Residual risks</h2>${riskList}
+    <h2>Attachments</h2>${attachList}
     ${details}
   </body></html>`;
 }
@@ -336,7 +336,7 @@ function findObject(text, num, gen) {
   let last = null;
   let m;
   while ((m = re.exec(text))) last = m;
-  if (!last) throw new Error(`Objeto ${num} ${gen} não encontrado no PDF`);
+  if (!last) throw new Error(`Object ${num} ${gen} not found in the PDF`);
   const start = last.index + last[0].length;
   const end = text.indexOf('endobj', start);
   return text.slice(start, end).trim();
@@ -344,7 +344,7 @@ function findObject(text, num, gen) {
 
 function stripOuterDict(body) {
   const s = body.trim();
-  if (!s.startsWith('<<') || !s.endsWith('>>')) throw new Error('Catálogo do PDF em formato inesperado');
+  if (!s.startsWith('<<') || !s.endsWith('>>')) throw new Error('PDF catalog has an unexpected format');
   return s.slice(2, -2);
 }
 
@@ -352,9 +352,9 @@ export function embedFilesInPdf(pdf, files) {
   if (!files.length) return pdf;
   const text = pdf.toString('latin1');
   const sx = text.lastIndexOf('startxref');
-  if (sx < 0) throw new Error('PDF sem startxref');
+  if (sx < 0) throw new Error('PDF has no startxref');
   const prev = Number(/startxref\s+(\d+)/.exec(text.slice(sx))[1]);
-  if (!text.startsWith('xref', prev)) throw new Error('PDF usa xref stream; anexos não suportados');
+  if (!text.startsWith('xref', prev)) throw new Error('PDF uses an xref stream; attachments are not supported');
   const trailerAt = text.lastIndexOf('trailer');
   const trailer = text.slice(trailerAt, sx);
   const size = Number(/\/Size\s+(\d+)/.exec(trailer)[1]);
@@ -433,7 +433,7 @@ function loadChromium(cwd) {
       return require(id).chromium;
     } catch { /* try the next package name */ }
   }
-  throw new Error('Playwright não encontrado no projeto. Rode o script a partir da raiz do projeto que usa Playwright.');
+  throw new Error('Playwright not found in the project. Run the script from the root of the project that uses Playwright.');
 }
 
 export async function renderPdf(html, chromium) {
@@ -448,7 +448,7 @@ export async function renderPdf(html, chromium) {
       margin: { top: '16mm', bottom: '16mm', left: '14mm', right: '14mm' },
       displayHeaderFooter: true,
       headerTemplate: '<span></span>',
-      footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#777">Página <span class="pageNumber"></span> de <span class="totalPages"></span></div>',
+      footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#777">Page <span class="pageNumber"></span> of <span class="totalPages"></span></div>',
     });
   } finally {
     await browser.close();
@@ -474,8 +474,8 @@ export async function main(argv, { cwd = process.cwd(), chromium } = {}) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   main(process.argv.slice(2)).then((r) => {
-    console.log(`Relatório: ${r.out}`);
-    console.log(`Testes: ${r.tests} · PASS ${r.counts.PASS} · FAIL ${r.counts.FAIL} · NOT RUN ${r.counts['NOT RUN']} · anexos ${r.attached}${r.skipped ? ` (${r.skipped} acima do limite)` : ''}`);
+    console.log(`Report: ${r.out}`);
+    console.log(`Tests: ${r.tests} · PASS ${r.counts.PASS} · FAIL ${r.counts.FAIL} · NOT RUN ${r.counts['NOT RUN']} · attachments ${r.attached}${r.skipped ? ` (${r.skipped} over the limit)` : ''}`);
   }).catch((err) => {
     console.error(err.message);
     process.exitCode = 2;

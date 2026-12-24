@@ -389,22 +389,15 @@ test('projects rail: worktree status rules and small helpers', () => {
   assert.ok(rail.railWidth({ density: 'compact' }) < rail.railWidth({ density: 'comfortable' }));
 });
 
-test('projects rail: relative time reads "19h / 38d" in English and "19 h / 38 dias" in Portuguese', () => {
+test('projects rail: relative time reads "19h / 38d"', () => {
   const now = 1_000_000;
   const at = (s) => now - s;
-  assert.equal(P.relTime(0, now, 'en'), '');
-  assert.equal(P.relTime(at(10), now, 'en'), 'now');
-  assert.equal(P.relTime(at(10), now, 'pt-BR'), 'agora');
-  assert.equal(P.relTime(at(5 * 60), now, 'en-US'), '5m');
-  assert.equal(P.relTime(at(5 * 60), now, 'pt-BR'), '5 min');
-  assert.equal(P.relTime(at(19 * 3600), now, 'en'), '19h');
-  assert.equal(P.relTime(at(19 * 3600), now, 'pt'), '19 h');
-  assert.equal(P.relTime(at(38 * 86400), now, 'en'), '38d');
-  assert.equal(P.relTime(at(38 * 86400), now, 'pt-BR'), '38 dias');
-  assert.equal(P.relTime(at(56 * 86400), now, 'pt-BR'), '56 dias');
-  assert.equal(P.relTime(at(86400), now, 'pt-BR'), '1 dia');
-  assert.equal(P.relTime(now + 500, now, 'en'), 'now', 'a time in the future is "now", never negative');
-  assert.equal(rail.ago(at(7200), now, 'pt'), '2 h');
+  assert.equal(P.relTime(0, now), '');
+  assert.equal(P.relTime(at(10), now), 'now');
+  assert.equal(P.relTime(at(5 * 60), now), '5m');
+  assert.equal(P.relTime(at(19 * 3600), now), '19h');
+  assert.equal(P.relTime(at(38 * 86400), now), '38d');
+  assert.equal(P.relTime(now + 500, now), 'now', 'a time in the future is "now", never negative');
   assert.equal(P.toSec('2026-12-24T09:32:00') > 1.7e9, true);
   assert.equal(P.toSec('nope'), 0);
   assert.equal(P.toSec(42), 42);
@@ -469,11 +462,9 @@ test('projects rail: worktrees Jade did not create are hidden until asked, with 
 });
 
 test('projects rail: hint texts, agent marks and icons', () => {
-  assert.equal(rail.hintText(1, 'pt-BR'), 'Ocultando 1 worktree descoberta');
-  assert.equal(rail.hintText(3, 'pt-BR'), 'Ocultando 3 worktrees descobertas');
-  assert.equal(rail.hintText(2, 'en-US'), 'Hiding 2 discovered worktrees');
-  assert.equal(rail.pillText(5, 'pt-BR'), '5 worktrees ocultas');
-  assert.equal(rail.pillText(5, 'en'), '5 hidden worktrees');
+  assert.equal(rail.hintText(1), 'Hiding 1 discovered worktree');
+  assert.equal(rail.hintText(2), 'Hiding 2 discovered worktrees');
+  assert.equal(rail.pillText(5), '5 hidden worktrees');
   assert.equal(rail.agentOf('claude'), 'claude'); assert.equal(rail.agentOf('Codex-cli'), 'codex'); assert.equal(rail.agentOf(''), 'jade'); assert.equal(rail.agentOf('weird'), 'jade');
   for (const n of ['branch', 'home', 'chevron', 'dots', 'plus', 'check', 'x', 'gear', 'help', 'refresh', 'layout', 'claude', 'codex', 'kiro', 'jade']) assert.ok(rail.ICONS[n] && rail.ICONS[n].length, n);
 });

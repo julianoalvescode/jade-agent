@@ -115,14 +115,14 @@ test('markdown: an unfinished streamed code block does not break', () => {
   assert.equal(ast[1].v, 'print(1)');
 });
 
-const SHOT_TABLE = 'Resumo do dia, direto da sessão:\n| Horário | Frente | O que foi feito |\n|---|---|---|\n| 09:00 | **Chat** | Corrigi o `parse()` das tabelas |\n| 10:30 | Agentes | Cards com `markdown.js` |';
+const SHOT_TABLE = 'Summary of the day, straight from the session:\n| Time | Area | What was done |\n|---|---|---|\n| 09:00 | **Chat** | Fixed `parse()` for tables |\n| 10:30 | Agents | Cards with `markdown.js` |';
 const textOf = (cs) => cs.map((c) => (c.v !== undefined ? c.v : textOf(c.c || []))).join('');
 
 test('markdown: the GitHub table from the screenshot becomes a table (even right after a text line)', () => {
   const ast = md.parse(SHOT_TABLE);
   assert.deepEqual(ast.map((b) => b.t), ['p', 'table']);
   const t = ast[1];
-  assert.deepEqual(t.head.map(textOf), ['Horário', 'Frente', 'O que foi feito']);
+  assert.deepEqual(t.head.map(textOf), ['Time', 'Area', 'What was done']);
   assert.equal(t.rows.length, 2);
   assert.equal(t.rows[0][1][0].t, 'strong');
   assert.equal(t.rows[0][2][1].t, 'code');

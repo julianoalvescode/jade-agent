@@ -31,14 +31,14 @@
     return `${fmtNum(b.in)} in / ${fmtNum(b.out)} out` + (b.estimated ? ' est.' : '');
   }
   /** What the Usage page says about a plan limit. resetsAt is epoch seconds as the CLI prints it. */
-  function limitText(l, locale) {
+  function limitText(l) {
     if (!l || l.exposed === false) return (l && l.text) || 'not exposed by this CLI';
     if (!l.status && !l.resetsAt) return l.text || 'none seen yet';
     const bits = [];
     if (l.rateLimitType) bits.push(String(l.rateLimitType).replace(/_/g, ' '));
     if (l.status) bits.push(String(l.status));
     if (typeof l.utilization === 'number') bits.push(Math.round(l.utilization * (l.utilization <= 1 ? 100 : 1)) + '% used');
-    if (typeof l.resetsAt === 'number') bits.push('resets ' + new Date(l.resetsAt * 1000).toLocaleString(locale || undefined, { dateStyle: 'medium', timeStyle: 'short' }));
+    if (typeof l.resetsAt === 'number') bits.push('resets ' + new Date(l.resetsAt * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }));
     return bits.join(' \u00b7 ');
   }
   /** Heights (0 to 100) of the day bars, relative to the busiest day. */

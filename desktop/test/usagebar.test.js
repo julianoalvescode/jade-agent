@@ -1,5 +1,5 @@
 'use strict';
-// Usage bar: percent and reset formatting in pt and en, the bar text, validators of the new requests, and the wiring.
+// Usage bar: percent and reset formatting the bar text, validators of the new requests, and the wiring.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,13 +12,12 @@ const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const NOW = 1800000000;
 const codex = { name: 'codex', label: 'CODEX', live: true, windows: [{ id: '5h', used_percent: 0, resets_at: NOW + 17940 }, { id: 'week', used_percent: 6.4, resets_at: NOW + 3 * 86400 + 3 * 3600 }] };
 
-test('reset time: 4h 59min in the bar, 4 h 59 min in the popover, 3d 3h from a day on', () => {
-  assert.equal(core.fmtReset(NOW + 17940, NOW, true), '4h 59min');
-  assert.equal(core.fmtReset(NOW + 17940, NOW, false), '4 h 59 min');
-  assert.equal(core.fmtReset(NOW + 3 * 86400 + 3 * 3600, NOW, true), '3d 3h');
-  assert.equal(core.fmtReset(NOW + 1200, NOW, false), '20 min');
-  assert.equal(core.fmtReset(NOW - 5, NOW, true), '1min');
-  assert.equal(core.fmtReset(null, NOW, true), '');
+test('reset time: 4h 59m in the bar and the popover, 3d 3h from a day on', () => {
+  assert.equal(core.fmtReset(NOW + 17940, NOW), '4h 59m');
+  assert.equal(core.fmtReset(NOW + 3 * 86400 + 3 * 3600, NOW), '3d 3h');
+  assert.equal(core.fmtReset(NOW + 1200, NOW), '20m');
+  assert.equal(core.fmtReset(NOW - 5, NOW), '1m');
+  assert.equal(core.fmtReset(null, NOW), '');
 });
 
 test('percent: used or left, clamped and rounded', () => {
@@ -30,35 +29,31 @@ test('percent: used or left, clamped and rounded', () => {
 });
 
 test('the bar text matches the Orca-style line, with an honest note when nothing is known', () => {
-  assert.equal(core.barText(codex, NOW, 'pt', 'used'), '0% 4h 59min \u00b7 6% 3d 3h');
-  assert.equal(core.barText({ name: 'claude', label: 'CLAUDE CODE', live: true, windows: [] }, NOW, 'pt'), 'Atualiza quando o Claude \u00e9 executado');
-  assert.equal(core.barText({ name: 'claude', live: true, windows: [] }, NOW, 'en'), 'Updates when Claude runs');
-  assert.equal(core.barText({ name: 'copilot', live: false, windows: [] }, NOW, 'pt'), 'Uso indispon\u00edvel');
-  assert.equal(core.barText({ name: 'copilot', live: false, windows: [] }, NOW, 'en'), 'Usage unavailable');
+  assert.equal(core.barText(codex, NOW, 'used'), '0% 4h 59m \u00b7 6% 3d 3h');
+  assert.equal(core.barText({ name: 'claude', live: true, windows: [] }, NOW), 'Updates when Claude runs');
+  assert.equal(core.barText({ name: 'copilot', live: false, windows: [] }, NOW), 'Usage unavailable');
 });
 
-test('popover lines and titles in pt and en', () => {
-  assert.equal(core.resetLine(codex, NOW, 'pt'), 'Redefini\u00e7\u00e3o em 4 h 59 min');
-  assert.equal(core.resetLine(codex, NOW, 'en'), 'Resets in 4 h 59 min');
+test('popover lines and titles', () => {
+  assert.equal(core.resetLine(codex, NOW), 'Resets in 4h 59m');
   assert.equal(core.title({ name: 'codex', label: 'CODEX', plan: 'plus' }), 'Codex \u00b7 Plus');
   assert.equal(core.title({ name: 'copilot', label: 'COPILOT CLI', plan: 'free' }), 'Copilot \u00b7 Free');
-  assert.equal(core.windowLabel('week', 'pt'), 'semana');
-  assert.equal(core.windowLabel('week', 'en'), 'week');
-  assert.equal(core.windowLabel('5h', 'pt'), '5h');
+  assert.equal(core.windowLabel('week'), 'week');
+  assert.equal(core.windowLabel('5h'), '5h');
 });
 
 test('"updated" text', () => {
-  assert.equal(core.fmtUpdated(NOW - 10, NOW, 'pt'), 'Atualizado agora mesmo');
-  assert.equal(core.fmtUpdated(NOW - 10, NOW, 'en'), 'Updated just now');
-  assert.equal(core.fmtUpdated(NOW - 600, NOW, 'pt'), 'Atualizado h\u00e1 10 min');
-  assert.equal(core.fmtUpdated(NOW - 600, NOW, 'en'), 'Updated 10 min ago');
-  assert.equal(core.fmtUpdated(NOW - 7200, NOW, 'pt'), 'Atualizado h\u00e1 2 h');
-  assert.equal(core.fmtUpdated(undefined, NOW, 'pt'), 'Uso indispon\u00edvel');
-  assert.equal(core.normLang('pt-BR'), 'pt'); assert.equal(core.normLang('en-US'), 'en'); assert.equal(core.normLang(''), 'en');
+  assert.equal(core.fmtUpdated(NOW - 10, NOW), 'Updated just now');
+  assert.equal(core.fmtUpdated(NOW - 600, NOW), 'Updated 10 min ago');
+  assert.equal(core.fmtUpdated(NOW - 7200, NOW), 'Updated 2 h ago');
+  assert.equal(core.fmtUpdated(undefined, NOW), 'Usage unavailable');
 });
 
-test('every pt string has an en twin', () => {
-  assert.deepEqual(Object.keys(core.STR.pt).sort(), Object.keys(core.STR.en).sort());
+test('there is a single English string table (no locale switching)', () => {
+  assert.equal(core.STR.pt, undefined);
+  assert.equal(core.STR.used, 'Used');
+  assert.equal(core.STR.usageAll, 'Usage \u00b7 all agents');
+  assert.equal(core.STR.makeDefault, 'Make default');
 });
 
 test('history bars are relative to the busiest day', () => {
@@ -83,5 +78,5 @@ test('wiring: preload, main process, page, no innerHTML', () => {
   assert.ok(html.includes('features/usagebar.css') && html.includes('features/usagebar-core.js') && html.includes('features/usagebar.js'));
   assert.ok(html.indexOf('usagebar-core.js') < html.indexOf('features/usagebar.js'));
   assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(read('renderer/features/usagebar.js')));
-  assert.ok(/token/i.test(core.STR.en.noTokens));
+  assert.ok(/token/i.test(core.STR.noTokens));
 });
