@@ -1,4 +1,4 @@
-/* Jade Desktop: Gateway page. Talk to Jade from your phone (Telegram, two-way) and send results to Slack, Discord or Teams.
+/* Jade Desktop: Gateway page. Control Jade from your phone (Telegram, Slack and Teams, two-way) and send results to Discord.
    Secrets are typed here and sent to the main process; they never come back (the page only learns "saved" and the last 4 characters).
    Every node is built with textContent. Pure helpers are exported for node tests; the DOM part only runs in the renderer. */
 (function () {
@@ -6,10 +6,23 @@
 
   const PLATFORMS = [
     ['telegram', 'Telegram', 'Chat with Jade from your phone. Approvals arrive as buttons.'],
-    ['slack', 'Slack', 'Schedule results and notifications in a channel (incoming webhook).'],
+    ['slack', 'Slack', 'Control Jade from the Slack app on your phone, from anywhere. Needs no public address (Socket Mode).'],
+    ['teams', 'Microsoft Teams', 'Control Jade from a Teams chat with your own account. Some company tenants block this.'],
     ['discord', 'Discord', 'Schedule results and notifications in a channel (webhook).'],
-    ['teams', 'Microsoft Teams', 'Schedule results and notifications in a channel (Workflows webhook).'],
   ];
+  const PHONE = ['telegram', 'slack', 'teams'];
+  const LABEL = { telegram: 'Telegram', slack: 'Slack', teams: 'Teams' };
+  /** Paste this in Slack (api.slack.com/apps, Create New App, From a manifest). Kept equal to docs/slack-app-manifest.json by a test. */
+  const SLACK_MANIFEST = JSON.stringify({
+    display_information: { name: 'Jade', description: 'Control Jade from your phone', background_color: '#1a1a1a' },
+    features: { bot_user: { display_name: 'Jade', always_online: true }, app_home: { home_tab_enabled: false, messages_tab_enabled: true, messages_tab_read_only_enabled: false } },
+    oauth_config: { scopes: { bot: ['app_mentions:read', 'chat:write', 'im:history', 'im:write', 'files:read'] } },
+    settings: {
+      event_subscriptions: { bot_events: ['app_mention', 'message.im'] },
+      interactivity: { is_enabled: true },
+      org_deploy_enabled: false, socket_mode_enabled: true, token_rotation_enabled: false,
+    },
+  }, null, 2);
   const BACKENDS = [['', 'Automatic'], ['claude', 'Claude Code'], ['codex', 'Codex'], ['kiro', 'Kiro'], ['api', 'Jade API']];
 
   // -- pure helpers ------------------------------------------------------------------
@@ -26,6 +39,16 @@
         else if (st === 'error') { chip = { label: 'Error', kind: 'fail' }; detail = (d.run && d.run.detail) || ''; }
         else if (!set) chip = { label: 'Not set', kind: 'idle' };
         else { chip = { label: 'Stopped', kind: 'idle' }; detail = (d.run && d.run.detail) || ''; }
+      } else if (id === 'slack' || id === 'teams') {
+        const ch = (d && d.channels && d.channels[id]) || { state: 'stopped', bot: '', detail: '' };
+        const set = id === 'slack' ? !!(d && d.slack && d.slack.botSet && d.slack.appSet) : !!(d && d.teams && d.teams.signedIn && d.teams.chatId);
+        const h = d && d.hooks && d.hooks[id];
+        if (ch.state === 'running') { chip = { label: 'Running', kind: 'pass' }; detail = id === 'slack' ? (ch.bot ? '@' + ch.bot : '') : (d.teams.chatLabel || ''); }
+        else if (ch.state === 'starting') chip = { label: 'Starting', kind: 'warn' };
+        else if (ch.state === 'error') { chip = { label: 'Error', kind: 'fail' }; detail = ch.detail || ''; }
+        else if (set) { chip = { label: 'Stopped', kind: 'idle' }; detail = ch.detail || (id === 'teams' ? d.teams.chatLabel || '' : ''); }
+        else if (h && h.set) { chip = { label: 'Webhook', kind: 'pass' }; detail = 'Notifications only \u00b7 ' + h.host; }
+        else chip = { label: 'Not set', kind: 'idle' };
       } else {
         const h = d && d.hooks && d.hooks[id];
         if (h && h.set) { chip = { label: 'Ready', kind: 'pass' }; detail = h.host + (h.hint ? ' \u2022\u2022\u2022\u2022' + h.hint : ''); }
@@ -55,6 +78,34 @@
     return { value };
   }
 
+  /** Slack tokens: the page only checks the prefixes (the main process and the engine check again). */
+  function slackForm(f) {
+    const bot = String(f.bot || '').trim(); const app = String(f.app || '').trim();
+    if (!bot && !app) return { error: 'Paste the bot token (xoxb-...) and the app-level token (xapp-...).' };
+    if (bot && !/^xoxb-[\w-]{10,200}$/.test(bot)) return { error: 'The bot token starts with xoxb-. Find it in the Slack app under OAuth & Permissions.' };
+    if (app && !/^xapp-[\w-]{10,300}$/.test(app)) return { error: 'The app-level token starts with xapp-. Create it in the Slack app under Basic Information, with the connections:write scope.' };
+    const value = {};
+    if (bot) value.slackBot = bot;
+    if (app) value.slackApp = app;
+    return { value };
+  }
+
+  function teamsForm(f) {
+    const tenant = String(f.tenant || '').trim() || 'organizations';
+    const client = String(f.clientId || '').trim();
+    if (!/^(?:organizations|common|consumers|[0-9a-fA-F-]{36}|(?:[\w-]+\.)+[A-Za-z]{2,})$/.test(tenant)) return { error: 'The tenant is your company domain, a tenant ID, or "organizations".' };
+    if (client && !/^[0-9a-fA-F-]{36}$/.test(client)) return { error: 'The Application (client) ID is a GUID like 11111111-2222-3333-4444-555555555555.' };
+    return { value: { teamsTenant: tenant, teamsClientId: client } };
+  }
+
+  /** Which channels Away mode may use: the ones that are set up. */
+  function awayChoices(d) {
+    const slack = !!(d && d.slack && d.slack.botSet && d.slack.appSet);
+    const teams = !!(d && d.teams && d.teams.signedIn && d.teams.chatId);
+    const tg = !!(d && d.telegram && d.telegram.tokenSet);
+    return [['telegram', 'Telegram', tg], ['slack', 'Slack', slack], ['teams', 'Teams', teams]];
+  }
+
   const HOOK_HOST = { slack: /^https:\/\/hooks\.slack\.com\/services\/.+/, discord: /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/.+/, teams: /^https:\/\/[\w.-]+\/.+/ };
   function hookForm(id, url) {
     const u = String(url || '').trim();
@@ -63,7 +114,7 @@
     return { value: { [id]: u } };
   }
 
-  const pure = { cards, pairAge, telegramForm, hookForm, fmtTime, PLATFORMS, BACKENDS };
+  const pure = { cards, pairAge, telegramForm, hookForm, slackForm, teamsForm, awayChoices, fmtTime, PLATFORMS, BACKENDS, SLACK_MANIFEST };
   if (typeof document === 'undefined') { if (typeof module !== 'undefined' && module.exports) module.exports = pure; return; }
 
   // -- DOM -----------------------------------------------------------------------
@@ -219,6 +270,137 @@
     hf.url.focus();
   }
 
+  // ---- Slack dialog ----
+  const sk = mkDialog('gw-dlg', 'Slack settings');
+  const sf = {};
+  (function () {
+    const form = el('form', 'modal-body');
+    form.method = 'dialog';
+    sf.form = form;
+    form.appendChild(el('h2', 'modal-title', 'Slack'));
+    form.appendChild(el('p', 'muted small', 'Jade connects out to Slack (Socket Mode), so you need no public address and it works from anywhere. Steps: create the app from the manifest, paste the two tokens, Start, then Pair.'));
+    const row = el('div', 'gw-actions');
+    row.appendChild(button('Copy app manifest', 'btn-ghost btn-sm', async () => {
+      try { await navigator.clipboard.writeText(SLACK_MANIFEST); toast('Manifest copied. In Slack: api.slack.com/apps, Create New App, From a manifest, paste.'); }
+      catch { toast('Could not copy. The manifest is in docs/slack-app-manifest.json.'); }
+    }));
+    form.appendChild(row);
+    sf.bot = el('input', 'field'); sf.bot.type = 'password'; sf.bot.autocomplete = 'off'; sf.bot.spellcheck = false;
+    form.appendChild(labelled('Bot token (xoxb-...)', sf.bot, 'Slack app, OAuth & Permissions, Install to Workspace, then Bot User OAuth Token.'));
+    sf.app = el('input', 'field'); sf.app.type = 'password'; sf.app.autocomplete = 'off'; sf.app.spellcheck = false;
+    form.appendChild(labelled('App-level token (xapp-...)', sf.app, 'Slack app, Basic Information, App-Level Tokens, Generate with the connections:write scope.'));
+    sf.msg = el('p', 'cmp-msg'); sf.msg.setAttribute('role', 'alert');
+    form.appendChild(sf.msg);
+    const acts = el('div', 'modal-actions');
+    sf.remove = button('Remove tokens', 'btn-ghost', async () => {
+      try { S.data = await call('gatewaySave', { clear: ['slackBot', 'slackApp'] }); sk.close('removed'); paint(); toast('Slack tokens removed.'); } catch (err) { sf.msg.textContent = err.message; }
+    });
+    const cancel = el('button', 'btn btn-ghost', 'Cancel'); cancel.type = 'button'; cancel.addEventListener('click', () => sk.close('cancel'));
+    sf.save = el('button', 'btn btn-primary', 'Save'); sf.save.type = 'submit';
+    acts.appendChild(sf.remove); acts.appendChild(cancel); acts.appendChild(sf.save);
+    form.appendChild(acts);
+    sk.appendChild(form);
+  }());
+  sf.form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = slackForm({ bot: sf.bot.value, app: sf.app.value });
+    if (r.error) { sf.msg.textContent = r.error; return; }
+    sf.save.disabled = true;
+    try { S.data = await call('gatewaySave', r.value); sk.close('saved'); paint(); toast('Slack tokens saved. Press Start.'); }
+    catch (err) { sf.msg.textContent = err.message; }
+    finally { sf.save.disabled = false; }
+  });
+  function openSlack() {
+    const s = (S.data && S.data.slack) || {};
+    sf.bot.value = ''; sf.app.value = '';
+    sf.bot.placeholder = s.botSet ? 'Saved \u2022\u2022\u2022\u2022' + (s.botHint || '') + ' (leave empty to keep)' : 'xoxb-...';
+    sf.app.placeholder = s.appSet ? 'Saved \u2022\u2022\u2022\u2022' + (s.appHint || '') + ' (leave empty to keep)' : 'xapp-...';
+    sf.remove.hidden = !(s.botSet || s.appSet);
+    sf.msg.textContent = '';
+    sk.showModal();
+    sf.bot.focus();
+  }
+
+  // ---- Teams dialog ----
+  const tm = mkDialog('gw-dlg', 'Microsoft Teams settings');
+  const mf = {};
+  (function () {
+    const form = el('form', 'modal-body');
+    form.method = 'dialog';
+    mf.form = form;
+    form.appendChild(el('h2', 'modal-title', 'Microsoft Teams'));
+    mf.note = el('p', 'mcp-banner warn', 'Jade signs in with your own Microsoft account (device code) and reads one chat you choose. Some company tenants block apps you register yourself or ask an admin to consent. If yours does, use Slack or Telegram instead.');
+    form.appendChild(mf.note);
+    mf.tenant = el('input', 'field'); mf.tenant.type = 'text'; mf.tenant.placeholder = 'organizations'; mf.tenant.autocomplete = 'off'; mf.tenant.spellcheck = false;
+    form.appendChild(labelled('Tenant', mf.tenant, 'Your company domain (contoso.onmicrosoft.com), a tenant ID, or organizations.'));
+    mf.client = el('input', 'field'); mf.client.type = 'text'; mf.client.placeholder = '11111111-2222-3333-4444-555555555555'; mf.client.autocomplete = 'off'; mf.client.spellcheck = false;
+    form.appendChild(labelled('Application (client) ID', mf.client, 'From the public client app you register in Entra ID (see docs/gateway.md).'));
+    mf.status = el('div', 'gw-box'); mf.status.setAttribute('aria-live', 'polite');
+    form.appendChild(mf.status);
+    mf.msg = el('p', 'cmp-msg'); mf.msg.setAttribute('role', 'alert');
+    form.appendChild(mf.msg);
+    const acts = el('div', 'modal-actions');
+    const close = el('button', 'btn btn-ghost', 'Close'); close.type = 'button'; close.addEventListener('click', () => tm.close('cancel'));
+    mf.save = el('button', 'btn btn-primary', 'Save'); mf.save.type = 'submit';
+    acts.appendChild(close); acts.appendChild(mf.save);
+    form.appendChild(acts);
+    tm.appendChild(form);
+  }());
+  mf.form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = teamsForm({ tenant: mf.tenant.value, clientId: mf.client.value });
+    if (r.error) { mf.msg.textContent = r.error; return; }
+    mf.save.disabled = true;
+    try { S.data = await call('gatewaySave', r.value); mf.msg.textContent = ''; paint(); paintTeams(); toast('Teams settings saved.'); }
+    catch (err) { mf.msg.textContent = err.message; }
+    finally { mf.save.disabled = false; }
+  });
+  async function teamsAct(fn) { try { const r = await fn(); if (r && r.run) S.data = r; mf.msg.textContent = ''; } catch (err) { mf.msg.textContent = err.message; } paint(); paintTeams(); }
+  function paintTeams() {
+    const d = S.data || {};
+    const t = d.teams || {};
+    const login = d.login || { state: 'idle' };
+    const box = mf.status;
+    box.textContent = '';
+    box.appendChild(el('h4', 'gw-sub', '1. Sign in'));
+    if (t.signedIn) {
+      box.appendChild(el('p', 'gw-pair-who', 'Signed in' + (t.meName ? ' as ' + t.meName : '') + '.'));
+      box.appendChild(button('Sign out', 'btn-ghost btn-sm', () => teamsAct(() => call('gatewaySave', { signOut: true }))));
+    } else if (login.state === 'code') {
+      box.appendChild(el('p', 'muted small', 'Open this page on any device and enter the code:'));
+      box.appendChild(el('p', 'gw-detail', login.url));
+      box.appendChild(el('p', 'gw-pair-code', login.userCode));
+    } else {
+      if (login.state === 'error') box.appendChild(el('p', 'mcp-banner warn', login.detail || 'The sign-in failed.'));
+      const go = button(login.state === 'starting' ? 'Contacting Microsoft\u2026' : 'Sign in with Microsoft', 'btn-primary btn-sm', () => teamsAct(() => call('gatewayTeamsLogin')));
+      go.disabled = !t.clientId || login.state === 'starting';
+      go.title = t.clientId ? '' : 'Save the Application (client) ID first';
+      box.appendChild(go);
+    }
+    box.appendChild(el('h4', 'gw-sub', '2. Choose the chat Jade listens to'));
+    box.appendChild(el('p', 'muted small', 'A chat with yourself (Notes) works, or a 1:1 chat with a second account. Only this chat is read.'));
+    box.appendChild(el('p', 'gw-pair-who', t.chatId ? 'Chat: ' + (t.chatLabel || t.chatId) : 'No chat chosen yet.'));
+    const list = el('button', 'btn btn-ghost btn-sm', 'Load my chats'); list.type = 'button'; list.disabled = !t.signedIn;
+    list.addEventListener('click', () => teamsAct(() => call('gatewayTeamsChats')));
+    box.appendChild(list);
+    if (d.chatsError) box.appendChild(el('p', 'mcp-banner warn', d.chatsError));
+    (d.chats || []).forEach((c) => {
+      const row = el('div', 'gw-user');
+      row.appendChild(el('span', 'gw-user-name', c.label));
+      row.appendChild(el('span', 'muted small', c.type));
+      row.appendChild(button(t.chatId === c.id ? 'Chosen' : 'Choose', 'btn-ghost btn-sm', () => teamsAct(() => call('gatewayTeamsPick', { id: c.id, label: c.label }))));
+      box.appendChild(row);
+    });
+  }
+  function openTeams() {
+    const t = (S.data && S.data.teams) || {};
+    mf.tenant.value = t.tenant || ''; mf.client.value = t.clientId || '';
+    mf.msg.textContent = '';
+    paintTeams();
+    tm.showModal();
+    mf.client.focus();
+  }
+
   // ---- page ----
   async function act(fn, ok) {
     try { const r = await fn(); if (r && r.run) S.data = r; if (ok) toast(ok); } catch (e) { toast(e.message); }
@@ -258,6 +440,26 @@
       test.disabled = !(d.telegram && d.telegram.tokenSet && d.telegram.allow.length);
       test.title = test.disabled ? 'Pair a user first' : 'Send a message to every paired user';
       row.appendChild(test);
+    } else if (c.id === 'slack' || c.id === 'teams') {
+      const ch = (d.channels && d.channels[c.id]) || { state: 'stopped' };
+      const live = ch.state === 'running' || ch.state === 'starting';
+      const isSlack = c.id === 'slack';
+      const set = isSlack ? !!(d.slack && d.slack.botSet && d.slack.appSet) : !!(d.teams && d.teams.signedIn && d.teams.chatId);
+      const hook = !!(d.hooks && d.hooks[c.id] && d.hooks[c.id].set);
+      if (live) row.appendChild(button('Stop', 'btn-primary btn-sm', () => act(() => call('gatewayChannelStop', { platform: c.id }), c.label + ' stopped.')));
+      else {
+        const start = button('Start', 'btn-primary btn-sm', () => act(() => call('gatewayChannelStart', { platform: c.id })));
+        start.disabled = !set;
+        start.title = set ? '' : (isSlack ? 'Save both Slack tokens first' : 'Sign in and choose a chat first');
+        row.appendChild(start);
+      }
+      row.appendChild(button('Settings', 'btn-ghost btn-sm', isSlack ? openSlack : openTeams));
+      row.appendChild(button(hook ? 'Webhook \u2713' : 'Webhook', 'btn-ghost btn-sm', () => openHook(c.id, c.label)));
+      const test = button('Send test', 'btn-ghost btn-sm', () => sendTest(c.id, test));
+      const people = isSlack ? !!(d.slack && d.slack.allow && d.slack.allow.length) : !!(d.teams && d.teams.signedIn && d.teams.chatId);
+      test.disabled = !((set && people) || hook);
+      test.title = test.disabled ? (set ? 'Pair a person first' : 'Set up the channel first') : 'Send a message';
+      row.appendChild(test);
     } else {
       const set = d.hooks && d.hooks[c.id] && d.hooks[c.id].set;
       row.appendChild(button(set ? 'Change' : 'Set up', set ? 'btn-ghost btn-sm' : 'btn-primary btn-sm', () => openHook(c.id, c.label)));
@@ -294,18 +496,70 @@
       const running = d.run && d.run.state === 'running';
       box.appendChild(el('p', 'muted', running ? 'Open your bot in Telegram and send /start. A code appears here and in the chat.' : 'Start the Telegram gateway, then send /start to your bot. A code appears here and in the chat.'));
     }
-    const allow = (d.telegram && d.telegram.allow) || [];
-    box.appendChild(el('h4', 'gw-sub', 'Paired users'));
-    if (!allow.length) box.appendChild(el('p', 'muted small', 'Nobody yet. Only paired users can talk to Jade.'));
-    allow.forEach((a) => {
-      const r = el('div', 'gw-user');
-      r.appendChild(el('span', 'gw-user-name', a.name || 'Telegram user'));
-      r.appendChild(el('span', 'muted small', 'id ' + a.id));
-      const rm = button('Remove', 'btn-ghost btn-sm', () => act(() => call('gatewayUnpair', { userId: a.id }), 'Removed.'));
-      rm.setAttribute('aria-label', 'Remove ' + (a.name || a.id));
-      r.appendChild(rm);
+    ['slack', 'teams'].forEach((p) => {
+      const ch = (d.channels && d.channels[p]) || { state: 'stopped' };
+      if (ch.state !== 'running') return;
+      const code = (d.codes || []).find((c) => c.platform === p);
+      const r = el('div', 'gw-pair');
+      r.dataset.platform = p;
+      if (code) {
+        r.appendChild(el('p', 'gw-pair-code', code.code));
+        const info = el('div', 'gw-pair-info');
+        info.appendChild(el('p', 'gw-pair-who', p === 'slack' ? 'In Slack, send the Jade app this message in a DM: pair ' + code.code : 'In the Teams chat, the other person sends: pair ' + code.code));
+        info.appendChild(el('p', 'muted small', 'The code works once and expires in 10 minutes.'));
+        r.appendChild(info);
+      } else {
+        const info = el('div', 'gw-pair-info');
+        info.appendChild(el('p', 'gw-pair-who', 'Pair a person in ' + LABEL[p]));
+        info.appendChild(el('p', 'muted small', p === 'teams' ? 'You, the signed-in account, are always allowed. Pair someone else only if they share the chat.' : 'Create a code here, then send pair <code> to the Jade app in a Slack DM.'));
+        r.appendChild(info);
+        r.appendChild(button('Create pairing code', 'btn-primary btn-sm', () => act(() => call('gatewayPairStart', { platform: p }))));
+      }
       box.appendChild(r);
     });
+    PHONE.forEach((p) => {
+      const allow = (d[p] && d[p].allow) || [];
+      if (p !== 'telegram' && !allow.length && !(d.channels && d.channels[p] && d.channels[p].state === 'running')) return;
+      box.appendChild(el('h4', 'gw-sub', LABEL[p] + ' users'));
+      if (!allow.length) box.appendChild(el('p', 'muted small', p === 'teams' ? 'Only you (the signed-in account). Only paired users can talk to Jade.' : 'Nobody yet. Only paired users can talk to Jade.'));
+      allow.forEach((a) => {
+        const r = el('div', 'gw-user');
+        r.appendChild(el('span', 'gw-user-name', a.name || (LABEL[p] + ' user')));
+        r.appendChild(el('span', 'muted small', 'id ' + a.id));
+        const rm = button('Remove', 'btn-ghost btn-sm', () => act(() => call('gatewayUnpair', { userId: a.id, platform: p }), 'Removed.'));
+        rm.setAttribute('aria-label', 'Remove ' + (a.name || a.id));
+        r.appendChild(rm);
+        box.appendChild(r);
+      });
+    });
+    return box;
+  }
+
+  function awayBox() {
+    const d = S.data || {};
+    const a = d.away || { on: false, channels: [] };
+    const box = el('section', 'gw-box gw-away');
+    box.setAttribute('aria-label', 'Away mode');
+    box.appendChild(el('h3', 'gw-box-title', 'Away mode'));
+    const on = el('label', 'check'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = a.on === true; cb.id = 'gw-away-on';
+    on.appendChild(cb);
+    on.appendChild(document.createTextNode(' When I am away, send approvals and finished runs to my phone first.'));
+    box.appendChild(on);
+    const choices = awayChoices(d);
+    const picked = new Set(a.channels);
+    const boxes = [];
+    const save = () => act(() => call('gatewaySave', { away: { on: cb.checked, channels: boxes.filter((b) => b.cb.checked).map((b) => b.id) } }));
+    cb.addEventListener('change', save);
+    const row = el('div', 'gw-actions');
+    choices.forEach(([id, label, ready]) => {
+      const l = el('label', 'check'); const c = el('input'); c.type = 'checkbox'; c.checked = picked.has(id) && ready; c.disabled = !ready;
+      c.addEventListener('change', save);
+      l.appendChild(c); l.appendChild(document.createTextNode(' ' + label + (ready ? '' : ' (not set up)')));
+      boxes.push({ id, cb: c });
+      row.appendChild(l);
+    });
+    box.appendChild(row);
+    box.appendChild(el('p', 'muted small', a.on ? 'Approvals show Approve once / Reject buttons in Slack, and "approve d<n>" in Teams. Telegram gets a note to open Jade.' : 'Off: notifications stay in the app. Phone chats you start from Slack, Teams or Telegram always answer on your phone.'));
     return box;
   }
 
@@ -315,11 +569,11 @@
     box.setAttribute('aria-label', 'Last messages');
     box.appendChild(el('h3', 'gw-box-title', 'Last messages'));
     const list = d.messages || [];
-    if (!list.length) { box.appendChild(el('p', 'muted small', 'Messages show here while the gateway runs. Chats are saved to your sessions, tagged telegram.')); return box; }
+    if (!list.length) { box.appendChild(el('p', 'muted small', 'Messages show here while the gateway runs. Chats are saved to your sessions, tagged telegram, slack or teams.')); return box; }
     const ul = el('ul', 'gw-msgs');
     list.slice().reverse().slice(0, 12).forEach((m) => {
       const li = el('li', 'gw-msg ' + (m.direction === 'out' ? 'out' : 'in'));
-      li.appendChild(el('span', 'gw-msg-meta', `${fmtTime(m.at)} \u00b7 ${m.direction === 'out' ? 'Jade' : m.who}`));
+      li.appendChild(el('span', 'gw-msg-meta', `${fmtTime(m.at)} \u00b7 ${LABEL[m.platform] || 'Telegram'} \u00b7 ${m.direction === 'out' ? 'Jade' : m.who}`));
       li.appendChild(el('span', 'gw-msg-text', m.text));
       ul.appendChild(li);
     });
@@ -345,13 +599,14 @@
     const lower = el('div', 'gw-lower');
     lower.appendChild(pairingBox());
     lower.appendChild(messagesBox());
+    box.appendChild(awayBox());
     box.appendChild(lower);
-    const foot = el('p', 'muted small', d.auto ? 'Auto mode is allowed from Telegram. Approvals still arrive as buttons.' : 'Telegram chats run in plan mode (read only). Allow auto mode in Telegram settings if you want /mode auto.');
+    const foot = el('p', 'muted small', d.auto ? 'Auto mode is allowed from phone chats. Approvals still arrive as buttons or "approve <n>".' : 'Phone chats run in plan mode (read only). Allow auto mode in Telegram settings if you want mode auto.');
     box.appendChild(foot);
   }
 
   function renderPage() {
-    const body = hub.pageFrame('Gateway', 'Messaging gateway', 'Talk to Jade from your phone and get schedule results in Slack, Discord or Teams. Tokens and webhook URLs are encrypted on this computer and never shown again.');
+    const body = hub.pageFrame('Gateway', 'Messaging gateway', 'Control Jade from your phone, even far from this computer: Telegram, Slack or Teams. Tokens and webhook URLs are encrypted on this computer and never shown again.');
     const bar = el('div', 'page-toolbar');
     bar.appendChild(button('Refresh', 'btn-ghost', load));
     body.appendChild(bar);
@@ -362,7 +617,7 @@
   }
 
   hub.on('event', (ev) => {
-    if (ev.event === 'gateway_update' && ev.gateway && !S.demo) { S.data = ev.gateway; if (hub.currentPage && hub.currentPage() === 'gateway' && !tg.open && !hk.open) paint(); }
+    if (ev.event === 'gateway_update' && ev.gateway && !S.demo) { S.data = ev.gateway; if (tm.open) paintTeams(); if (hub.currentPage && hub.currentPage() === 'gateway' && !tg.open && !hk.open && !sk.open && !tm.open) paint(); }
     else if (ev.event === 'schedule_delivery') toast(ev.ok ? `Schedule result sent to ${ev.target}.` : `Could not send the schedule result to ${ev.target}: ${ev.error || 'failed'}`);
   });
 
@@ -371,7 +626,8 @@
     // tour / test hooks
     demo: (d) => { S.demo = !!d; if (d) { S.data = d; S.error = ''; } paint(); },
     openTelegram,
-    closeDialogs: () => { tg.open && tg.close('x'); hk.open && hk.close('x'); },
+    openSlack, openTeams,
+    closeDialogs: () => { [tg, hk, sk, tm].forEach((dlg) => { if (dlg.open) dlg.close('x'); }); },
   };
   hub.extraPages = hub.extraPages || {};
   hub.extraPages.gateway = renderPage;

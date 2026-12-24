@@ -35,3 +35,5 @@
 .gw-label { margin: 0; font: 500 14px var(--font-body); color: var(--text); }
 .gw-folder { display: flex; gap: 8px; }
 .gw-folder .field { flex: 1 1 auto; min-width: 0; }
+.gw-away .gw-actions { margin-top: 8px; }
+.gw-dlg .gw-box { margin-top: 8px; }

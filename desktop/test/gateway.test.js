@@ -45,7 +45,7 @@ test('gatewaySave accepts what the page sends and rejects junk', () => {
 test('pair, unpair and test payloads', () => {
   assert.deepEqual(gv.gatewayPair({ code: '012345', accept: false }), { code: '012345', accept: false });
   for (const p of [{ code: '1234', accept: true }, { code: 'abcdef', accept: true }, { code: '123456' }, null]) bad(gv.gatewayPair, p);
-  assert.deepEqual(gv.gatewayUnpair({ userId: 7 }), { userId: 7 });
+  assert.deepEqual(gv.gatewayUnpair({ userId: 7 }), { userId: 7, platform: 'telegram' });
   for (const p of [{ userId: 0 }, { userId: '7' }, { userId: 1.5 }]) bad(gv.gatewayUnpair, p);
   assert.deepEqual(gv.gatewayTest({ target: 'teams' }), { target: 'teams' });
   bad(gv.gatewayTest, { target: 'fax' });
@@ -104,7 +104,7 @@ if (process.argv.includes('deliver')) {
 } else {
   rl.on('line', (l) => {
     const m = JSON.parse(l);
-    if (m.type === 'config') out({ event: 'gateway_status', platform: 'telegram', state: 'running', bot: 'stub_bot', token_seen: m.config.telegram.token ? 'yes' : 'no' });
+    if (m.type === 'config') (m.channels || ['telegram']).forEach((p) => out({ event: 'gateway_status', platform: p, state: 'running', bot: p === 'telegram' ? 'stub_bot' : 'stub_' + p, token_seen: m.config.telegram.token ? 'yes' : 'no' }));
     else if (m.type === 'stop') { out({ event: 'gateway_status', platform: 'telegram', state: 'stopped' }); process.exit(0); }
     else out({ event: 'gateway_message', platform: 'telegram', direction: 'in', who: 'x', text: l, at: 1 });
   });
@@ -226,11 +226,18 @@ test('the scheduler hands deliver and the final text to notify', async () => {
 test('cards describe each platform', () => {
   const d = { run: { state: 'running', bot: 'jade_bot', detail: '' }, telegram: { tokenSet: true }, hooks: { slack: { set: true, host: 'hooks.slack.com', hint: 'abcd' }, discord: { set: false }, teams: { set: false } } };
   const c = ui.cards(d);
-  assert.deepEqual(c.map((x) => x.id), ['telegram', 'slack', 'discord', 'teams']);
+  assert.deepEqual(c.map((x) => x.id), ['telegram', 'slack', 'teams', 'discord']);
   assert.deepEqual(c[0].chip, { label: 'Running', kind: 'pass' });
   assert.equal(c[0].detail, '@jade_bot');
-  assert.equal(c[1].chip.label, 'Ready');
+  assert.equal(c[1].chip.label, 'Webhook');          // only the old incoming webhook: notifications, no two-way chat
   assert.equal(c[2].chip.label, 'Not set');
+  assert.equal(c[3].chip.label, 'Not set');
+  const two = ui.cards({ ...d, channels: { slack: { state: 'running', bot: 'jade' }, teams: { state: 'stopped' } }, slack: { botSet: true, appSet: true }, teams: { signedIn: true, chatId: '48:notes', chatLabel: 'Notes' } });
+  assert.deepEqual(two[1].chip, { label: 'Running', kind: 'pass' });
+  assert.equal(two[1].detail, '@jade');
+  assert.deepEqual([two[2].chip.label, two[2].detail], ['Stopped', 'Notes']);
+  assert.equal(ui.cards({ ...d, channels: { slack: { state: 'error', detail: 'Slack rejected the bot token.' } } })[1].chip.label, 'Error');
+  assert.equal(ui.cards({ ...d, slack: { botSet: true, appSet: true }, channels: { slack: { state: 'error', detail: 'Slack rejected the bot token.' } } })[1].detail, 'Slack rejected the bot token.');
   assert.equal(ui.cards({ run: { state: 'error', detail: 'bad token' }, telegram: { tokenSet: true }, hooks: {} })[0].detail, 'bad token');
   assert.equal(ui.cards({ run: { state: 'stopped' }, telegram: { tokenSet: false }, hooks: {} })[0].chip.label, 'Not set');
 });
