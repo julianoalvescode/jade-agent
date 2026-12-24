@@ -106,7 +106,7 @@ async function startEngine() {
   if (!python) { engineError = 'python-missing'; send('jade:engine', { state: 'python-missing' }); return false; }
   const home = app.getPath('home');
   engine = new Engine({ enginePath: enginePath(), python, cwd: home });
-  engine.on('event', (ev) => { if (companionApi) companionApi.feed(ev); send('jade:event', ev); });
+  engine.on('event', (ev) => { if (companionApi) companionApi.feed(ev); if (gatewayApi) gatewayApi.onEngineEvent(ev); send('jade:event', ev); });
   engine.on('exit', ({ code, stderr }) => {
     send('jade:engine', { state: 'stopped', code, detail: redact(String(stderr || '').trim().split('\n').slice(-3).join('\n')) });
     engine = null;
@@ -224,7 +224,8 @@ function handle(channel, fn) {
 function registerIpc() {
   verifyPanes = verify.register({ handle, getWin: () => win, send, readSettings, pickedFiles, userData: () => app.getPath('userData'), remote: () => remoteApi });
   reportsApi = require('./reports').register({ handle, getWin: () => win, call, readSettings, writeSettings, app, dialog, shell, BrowserWindow, autoPath: SHOT_DIR ? (name) => path.join(require('node:os').tmpdir(), 'jade-report-tour', name) : null });
-  gatewayApi = require('./gateway').register({ handle, send, readSettings, writeSettings, safeStorage: require('electron').safeStorage, getPython: () => python, enginePath, home: () => app.getPath('home'), folderExists: (f) => fs.existsSync(f) && fs.statSync(f).isDirectory() });
+  gatewayApi = require('./gateway').register({ handle, send, readSettings, writeSettings, safeStorage: require('electron').safeStorage, getPython: () => python, enginePath, home: () => app.getPath('home'), folderExists: (f) => fs.existsSync(f) && fs.statSync(f).isDirectory(),
+  approve: (id, answer) => call('approve', { approval_id: id, answer }) });
   modelsApi = require('./models').register({ handle, call, readSettings, writeSettings });
   remoteApi = require('./remote').register({ handle, send, readSettings, writeSettings, enginePath });
   companionApi = require('./companion').register({ handle, send, readSettings, writeSettings, call, validate: v, rendererDir: path.join(__dirname, '..', 'renderer') });

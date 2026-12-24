@@ -11,6 +11,7 @@ const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'star
   'mcpState', 'mcpSave', 'mcpCustomSave', 'mcpRemove', 'mcpTest', 'mcpDocs', 'mcpPlan', 'mcpApply', 'reportData', 'reportSave', 'reportOpen', 'reportReveal',
   'recallSearch', 'recallSummary', 'recallRebuild', 'recallSet',
   'gatewayState', 'gatewaySave', 'gatewayStart', 'gatewayStop', 'gatewayPair', 'gatewayUnpair', 'gatewayTest',
+  'gatewayChannelStart', 'gatewayChannelStop', 'gatewayPairStart', 'gatewayTeamsLogin', 'gatewayTeamsChats', 'gatewayTeamsPick',
   'modelsState', 'modelsSave', 'modelsList', 'modelsTest', 'modelsPick', 'modelsRoutes',
   'runtimeGet', 'runtimeSet', 'runtimeTest', 'exportSessions',
   'editorTree', 'editorFiles', 'editorRead', 'editorWrite', 'editorCreate', 'editorRename', 'editorDelete', 'editorStat', 'editorSearch', 'editorHead', 'workspaceBranches', 'workspaceCreate', 'workspaceList', 'workspaceMerge', 'workspaceArchive', 'workspaceDeleteBranch', 'workspacePr', 'workspaceTouch', 'reposStatus', 'dropPrepare', 'dropCopy', 'projectsGet', 'projectsDispatch', 'projectsTree', 'projectReveal', 'agentsInfo', 'usage', 'accountSave', 'accountRemove', 'accountDefault', 'setAccount', 'customCliSave', 'customCliClear', 'customCliTest', 'appReply'];

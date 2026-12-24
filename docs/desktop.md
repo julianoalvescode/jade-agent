@@ -63,7 +63,7 @@ Jade drives the official CLIs you are logged in to. It never reads their tokens 
 | Reports | tasks done from Jade, Azure DevOps and GitHub by period; export Excel (.xlsx), CSV or PDF | Reports page, `jade report` |
 | Search sessions | full-text search over every past session, AI summary, past context recalled automatically | Search page, Ctrl+Shift+F, `jade search` |
 | Learning | skills drafted after hard tasks and skill patches (approve first), memory suggestions, your profile | Skills > Learned, Memory > You, `/learn` |
-| Gateway | talk to Jade from Telegram (pairing, approval buttons, voice), notices to Slack / Discord / Teams | Gateway page, `jade gateway` |
+| Gateway | control Jade from your phone through Telegram, Slack (Socket Mode) or Teams (Graph), with pairing, approvals, Away mode; notices to Discord | Gateway page, `jade gateway` |
 | Models | OpenRouter, OpenAI-compatible endpoints, Ollama, Gemini, Anthropic, OpenAI; sub-agent routes; cheap helper model | model chip, Settings > Models, `/model` |
 | Runtime | run the API agent's commands in Docker or over SSH, `jade script`, export trajectories, CLI autocomplete | Settings > Engine, Reports, `jade export` |
 | Sessions | live session kept when you open another; "Continue" an old one; saved after every answer | sidebar |
