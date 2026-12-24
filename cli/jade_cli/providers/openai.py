@@ -40,6 +40,16 @@ class OpenAIProvider(Provider):
     def url(self) -> str:
         return (self.base_url or "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
 
+    def headers(self) -> dict:
+        headers = {"Accept": "text/event-stream"}
+        if not self.key:  # keyless local servers (LM Studio, vLLM, Ollama /v1)
+            return headers
+        if "openai.azure.com" in (self.base_url or ""):
+            headers["api-key"] = self.key
+        else:
+            headers["Authorization"] = "Bearer " + self.key
+        return headers
+
     def build_body(self, system: list, messages: list, tools: list) -> dict:
         body = {
             "model": self.model,
@@ -56,12 +66,7 @@ class OpenAIProvider(Provider):
         return body
 
     def stream(self, system, messages, tools, on_text=None) -> Response:
-        headers = {"Accept": "text/event-stream"}
-        if "openai.azure.com" in (self.base_url or ""):
-            headers["api-key"] = self.key
-        else:
-            headers["Authorization"] = "Bearer " + self.key
-        resp = open_stream(self.url(), headers, self.build_body(system, messages, tools))
+        resp = open_stream(self.url(), self.headers(), self.build_body(system, messages, tools), check=bool(self.key))
         out = Response()
         usage = Usage()
         text = ""
@@ -82,6 +87,8 @@ class OpenAIProvider(Provider):
                     usage.input_tokens = u.get("prompt_tokens", 0)
                     usage.output_tokens = u.get("completion_tokens", 0)
                     usage.cache_read = (u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)
+                    if isinstance(u.get("cost"), (int, float)):  # OpenRouter reports the real cost
+                        usage.cost = float(u["cost"])
                 for ch in d.get("choices", []):
                     delta = ch.get("delta", {})
                     if delta.get("content"):

@@ -23,6 +23,7 @@ import uuid
 from pathlib import Path
 
 from . import backends as backmod
+from . import models as modelsmod
 from .safety import redact
 
 MODES = ("code", "conversation", "both")
@@ -280,7 +281,7 @@ class ControlMixin:
         threading.Thread(target=work, daemon=True).start()
 
     def _side_run(self, rt, prompt: str, emit_text) -> str:
-        if rt.bridge:
+        if rt.bridge and modelsmod.helper_provider(rt) is None:
             b = backmod.make(rt.backend_name, rt.cfg, rt.root, "read")  # a separate, plan-mode instance with no thread to resume
             sink = _SideSink(emit_text)
             res = b.run(prompt, SIDE_SYSTEM, "", sink)
@@ -288,5 +289,5 @@ class ControlMixin:
                 raise ValueError(res.error or res.status)
             return res.text or "".join(sink.text_parts)
         system = [{"type": "text", "text": SIDE_SYSTEM}]
-        resp = rt.provider.stream(system, [{"role": "user", "content": prompt}], [], on_text=emit_text)
+        resp = (modelsmod.helper_provider(rt) or rt.provider).stream(system, [{"role": "user", "content": prompt}], [], on_text=emit_text)
         return resp.text

@@ -25,6 +25,8 @@ DEFAULTS = {
         "claude-haiku-4-5": [1.0, 5.0],
         "gpt-4o": [2.5, 10.0],
         "gpt-4o-mini": [0.15, 0.6],
+        "gemini-2.5-flash": [0.3, 2.5],
+        "gemini-2.5-pro": [1.25, 10.0],
         "default": [3.0, 15.0],
     },
 }
@@ -32,7 +34,13 @@ DEFAULTS = {
 KEY_ENVS = {
     "anthropic": ("JADE_API_KEY", "ANTHROPIC_API_KEY"),
     "openai": ("JADE_API_KEY", "OPENAI_API_KEY"),
+    "openrouter": ("OPENROUTER_API_KEY", "JADE_API_KEY"),
+    "custom": ("JADE_CUSTOM_API_KEY", "OPENAI_COMPAT_API_KEY", "JADE_API_KEY"),
+    "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY", "JADE_API_KEY"),
+    "ollama": (),
 }
+# These run without a key (a local server). A key for `custom` is optional too: LM Studio and vLLM often need none.
+NO_KEY = ("ollama", "custom")
 
 
 def config_dir() -> Path:
