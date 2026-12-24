@@ -62,7 +62,7 @@ SLASH_HELP = [
     ("/team <task>", "critique only, no edits"), ("/gate", "quality gate matrix of this session"), ("/memory [cmd]", "memory brief|search|list|stats"),
     ("/backend [name]", "show or switch backend (claude|codex|kiro|api)"), ("/cost", "tokens and estimated cost"), ("/diff", "git diff of the project"), ("/undo-last-edit", "revert the last approved edit"),
     ("/agents [mode] [n]", "single or parallel sub-agents (n = 2..4)"), ("/recall <words>", "search earlier sessions"), ("/learn [cmd]", "candidate skills, skill patches, memory nudges"), ("/skills [candidates]", "list skills or the learned candidates"),
-    ("/clear", "forget the conversation (keeps memory)"), ("/exit", "end the session"),
+    ("/pace", "weekly limit pacing: today's allowance, status, projection"), ("/clear", "forget the conversation (keeps memory)"), ("/exit", "end the session"),
 ]
 
 
@@ -130,6 +130,12 @@ def build_parser() -> argparse.ArgumentParser:
     from .app_cmd import add_parser as add_app
 
     add_app(sub, com)
+    from .pacing_cmd import add_parser as add_pace
+
+    add_pace(sub, com)
+    from .nano_cmd import add_parser as add_nano
+
+    add_nano(sub, com)
     from .export_cmd import add_parser as add_export
     from .script_cmd import add_parser as add_script
 
@@ -417,6 +423,11 @@ def slash(rt: Runtime, line: str) -> bool:
             con.write(con.c("cyan", f"{name:<{wide}}") + desc)
         if not found:
             con.status("warn", f"nothing matches '{rest}'. Fix: /help alone lists everything")
+    elif cmd == "/pace":
+        from .pacing_cmd import run as pace_run
+
+        bits = rest.split()
+        pace_run(bits[1:] if bits[:1] in (["plan"], ["set"]) else [], bits[0] if bits[:1] in (["plan"], ["set"]) else "status", con)
     elif cmd == "/recall":
         from .recall_cmd import show
 
@@ -870,6 +881,14 @@ def main(argv=None, provider=None, input_fn=None, out=None) -> int:
             return cmd_search(args, console)
         if cmd == "model":
             return modelsmod.cmd_model(args, console)
+        if cmd == "nano":
+            from .nano_cmd import cmd_nano
+
+            return cmd_nano(args, console)
+        if cmd in ("pace", "usage"):
+            from .pacing_cmd import cmd_pace
+
+            return cmd_pace(args, console)
         if cmd == "export":
             from .export_cmd import cmd_export
 

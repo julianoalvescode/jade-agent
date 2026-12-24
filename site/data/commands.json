@@ -59,6 +59,37 @@
       ]
     },
     {
+      "name": "pace",
+      "group": "AI and models",
+      "summary": "make the weekly limit last: today's allowance, status, projection",
+      "usage": "jade pace [status|plan|set] ...",
+      "examples": [
+        "jade pace",
+        "jade pace plan claude:work max5x --tokens 2000000",
+        "jade pace set reserve 15"
+      ]
+    },
+    {
+      "name": "usage",
+      "group": "AI and models",
+      "summary": "usage in percent of each limit, with the pacing status",
+      "usage": "jade usage [--json]",
+      "examples": [
+        "jade usage"
+      ]
+    },
+    {
+      "name": "nano",
+      "group": "Work",
+      "summary": "tiny helper bots that run small tasks on any AI",
+      "usage": "jade nano list|add|run|status|remove",
+      "examples": [
+        "jade nano list",
+        "jade nano run fixer fix the failing date test",
+        "jade nano add Linter --backend codex --access read"
+      ]
+    },
+    {
       "name": "config",
       "group": "AI and models",
       "summary": "show or change the saved settings",
@@ -310,6 +341,12 @@
       "args": [
         "candidates"
       ]
+    },
+    {
+      "name": "/pace",
+      "usage": "/pace",
+      "summary": "weekly limit pacing: today's allowance, status, projection",
+      "args": []
     },
     {
       "name": "/clear",
