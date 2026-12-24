@@ -11,8 +11,12 @@ const ASK_TIMEOUT_MS = 20000;
 function register({ handle, call, getWin, send, version, channelDir, extraHandlers }) {
   handle('jade:agentsInfo', async () => call('agents_info', {}, 30000));
   handle('jade:usage', async (p) => call('usage', av.usage(p), 30000));
+  handle('jade:usageLive', async (p) => call('usage_live', av.usageLive(p), 60000));
+  handle('jade:accountAdd', async (p) => call('account_add', av.accountRef(p), 30000));
+  handle('jade:accountStatus', async (p) => call('account_status', av.accountRef(p), 30000));
+  handle('jade:accountRename', async (p) => call('account_rename', av.accountRename(p), 30000));
   handle('jade:accountSave', async (p) => call('account_save', av.accountSave(p), 30000));
-  handle('jade:accountRemove', async (p) => call('account_remove', av.accountRef(p), 30000));
+  handle('jade:accountRemove', async (p) => call('account_remove', av.accountRemove(p), 30000));
   handle('jade:accountDefault', async (p) => call('account_default', av.accountDefault(p), 30000));
   handle('jade:setAccount', async (p) => call('set_account', av.setAccount(p), 120000));
   handle('jade:customCliSave', async (p) => call('custom_cli_save', av.customSpec(p), 30000));

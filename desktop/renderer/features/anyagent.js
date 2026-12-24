@@ -241,6 +241,7 @@
       u.appendChild(el('p', 'uag-note', 'Measured by Jade from the turns it ran' + (S.data && S.data.since ? ' since ' + S.data.since : '') + '. "est." means the CLI printed no token count and Jade counted characters / 4. Cost is the API-equivalent the CLI reports; Jade bills nothing. Plan limits are shown only where a CLI prints them.'));
       u.appendChild(S.loading && !S.data ? el('p', 'uag-note', 'Loading\u2026') : usageTable());
       ui.body.appendChild(u);
+      if (hub.usageHistory && S.data) ui.body.appendChild(hub.usageHistory(S.data));
       ui.body.appendChild(accountsSection());
       ui.body.appendChild(customSection());
       ui.body.appendChild(modesSection());

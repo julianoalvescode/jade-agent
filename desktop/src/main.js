@@ -1103,6 +1103,7 @@ async function tour() {
     await shot('6-yolo-confirm');
     await js("document.getElementById('yolo-modal').close('cancel')");
     await require('./anyagents-tour').tourAnyAgents({ js, until, shot });
+    await require('./usagebar-tour').tourUsageBar({ js, until, shot });
     await require('./polish-tour').tourShots({ js, shot, sleep, win });
   } catch (e) {
     console.error('[tour] failed', e);

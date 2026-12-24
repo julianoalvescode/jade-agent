@@ -40,6 +40,9 @@ function usage(p) {
   return out;
 }
 function accountSave(p) { if (!isObj(p)) bad('payload must be an object'); return { backend: accountBackend(p.backend), name: name(p.name, 'name'), dir: absDir(p.dir) }; }
+function usageLive(p) { const o = p === undefined || p === null ? {} : p; if (!isObj(o)) bad('payload must be an object'); return { force: o.force === true, identities: o.identities === true }; }
+function accountRename(p) { if (!isObj(p)) bad('payload must be an object'); return { backend: accountBackend(p.backend), name: name(p.name, 'name'), new_name: name(p.new_name, 'new_name') }; }
+function accountRemove(p) { if (!isObj(p)) bad('payload must be an object'); return { backend: accountBackend(p.backend), name: name(p.name, 'name'), delete: p.delete === true }; }
 function accountRef(p) { if (!isObj(p)) bad('payload must be an object'); return { backend: accountBackend(p.backend), name: name(p.name, 'name') }; }
 function accountDefault(p) { if (!isObj(p)) bad('payload must be an object'); return { backend: accountBackend(p.backend), name: name(p.name, 'name', true) }; }
 function setAccount(p) { if (!isObj(p)) bad('payload must be an object'); return { account: name(p.account, 'account', true) }; }
@@ -114,4 +117,4 @@ function appAction(body) {
   }
 }
 
-module.exports = { usage, accountSave, accountRef, accountDefault, setAccount, customSpec, appAction, ACTIONS, ACCOUNT_BACKENDS, CHANNEL_BACKENDS, allowPreviewUrl };
+module.exports = { usage, usageLive, accountRename, accountRemove, accountSave, accountRef, accountDefault, setAccount, customSpec, appAction, ACTIONS, ACCOUNT_BACKENDS, CHANNEL_BACKENDS, allowPreviewUrl };
