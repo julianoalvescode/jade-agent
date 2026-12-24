@@ -1060,10 +1060,23 @@ async function tour() {
     await shot('6-yolo-confirm');
     await js("document.getElementById('yolo-modal').close('cancel')");
     await require('./anyagents-tour').tourAnyAgents({ js, until, shot });
+    await require('./polish-tour').tourShots({ js, shot, sleep, win });
   } catch (e) {
     console.error('[tour] failed', e);
   }
   if (process.argv.includes('--tour-quit')) app.quit();
+}
+
+// polish run (--tour-polish): layout audit at three window sizes plus the polish-*.png shots, without the long tour
+async function tourPolishOnly() {
+  const js = (code) => win.webContents.executeJavaScript(code, true);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (expr, ms = 120000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await js(expr)) return true; await sleep(300); } return false; };
+  const shot = async (name) => { await sleep(400); const img = await win.webContents.capturePage(); fs.mkdirSync(SHOT_DIR, { recursive: true }); fs.writeFileSync(path.join(SHOT_DIR, name + '.png'), img.toPNG()); console.log('[tour] saved', name); };
+  try {
+    await require('./polish-tour').runPolish({ js, until, shot, sleep, win, shotDir: SHOT_DIR, backend: TOUR_BACKEND, seedSessions, record: (m) => console.error('[tour] failed', m) });
+  } catch (e) { console.error('[tour] failed', e); }
+  app.quit();
 }
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
@@ -1080,6 +1093,7 @@ app.whenReady().then(async () => {
   const ok = await startEngine();
   if (!SHOT_DIR && gatewayApi) gatewayApi.init();
   if (ok && SHOT_DIR && process.argv.includes('--tour')) setTimeout(tour, 1500);
+  if (ok && SHOT_DIR && process.argv.includes('--tour-polish')) setTimeout(tourPolishOnly, 1500);
 });
 
 let quitting = false;

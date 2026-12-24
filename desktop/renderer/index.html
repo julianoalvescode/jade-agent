@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="features/split.css">
   <link rel="stylesheet" href="features/workspaces.css">
 <link rel="stylesheet" href="features/runtime.css">
+  <link rel="stylesheet" href="features/polish.css">
 </head>
 <body>
   <a class="skip" href="#composer-input">Skip to the message box</a>
@@ -117,7 +118,7 @@
       <form class="composer" id="composer" autocomplete="off">
         <div class="attachments" id="attachments" aria-label="Attached file paths"></div>
         <label class="sr-only" for="composer-input">Message</label>
-        <textarea id="composer-input" rows="1" placeholder="Ask Jade&#x2026; (Enter to send, Shift+Enter for a new line)" maxlength="200000"></textarea>
+        <textarea id="composer-input" rows="1" placeholder="Message Jade&#x2026;" title="Enter to send, Shift+Enter for a new line" maxlength="200000"></textarea>
         <div class="composer-row">
           <button class="icon-btn" id="attach" type="button" title="Attach file paths (only the path is sent)"><span aria-hidden="true">&#x1f4ce;</span><span class="sr-only">Attach file paths</span></button>
           <label class="team-toggle"><input type="checkbox" id="team-only"> Critique only</label>
@@ -212,5 +213,6 @@
   <script src="features/studio.js"></script>
   <script src="features/studio-view.js"></script>
   <script src="features/studio-page.js"></script>
+  <script src="features/sidenav.js"></script>
 </body>
 </html>

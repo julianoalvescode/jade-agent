@@ -1,0 +1,95 @@
+/* Jade Desktop: layout polish (wave 9). Loaded last so it wins over the feature files without editing them.
+   Rules of this file: 8-point grid (4 px only inside small controls), controls are 32 px (compact) or 40 px (default), no fixed heights
+   on containers that hold text, every scroll area is the one that owns the leftover space (min-height: 0). */
+
+/* ---- Left sidebar: brand, two create buttons, project, sessions with room, a pinned page group ---------------------------------- */
+.side { gap: 12px; padding: 16px 12px; overflow: hidden; }
+.side .brand { min-height: 0; }
+.side .wordmark { font-size: 28px; }
+.side .wordmark span:last-child { font-size: 20px; }
+.side .app-version { margin: 0; align-self: flex-end; }
+.side-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.side-actions .btn { min-width: 0; width: 100%; min-height: 40px; margin: 0; padding: 0 12px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side > .side-new { margin: 0; }
+.side-block:has(#project) { gap: 0; }
+#project-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.side .project { flex-direction: row; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; overflow: hidden; }
+.side .project-name { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.side .project-path { flex: 1 1 0; min-width: 0; font-size: 12px; }
+/* sessions: label, search and the full-text switch on two rows; the list takes everything that is left */
+.side .side-grow { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr); gap: 8px; align-content: start; min-height: 0; }
+.side .side-grow > .side-label { grid-column: 1 / -1; }
+.side .side-grow > .history, .side .side-grow > .rcl-side { grid-column: 1 / -1; min-height: 0; max-height: none; margin: 0; overflow-y: auto; }
+.side .sx-search { min-height: 32px; height: 32px; padding: 0 12px; font-size: 13px; }
+.side .rcl-toggle { margin: 0; min-height: 32px; height: 32px; padding: 0 8px; white-space: nowrap; text-transform: none; letter-spacing: 0; font-size: 12px; }
+.side .history { gap: 2px; padding-right: 2px; }
+.side .history .sx-row .sx-main, .side .history button { min-height: 48px; padding: 4px 8px 4px 12px; }
+.side .history .sx-edit { min-height: 48px; }
+.side .history .h-title { font-size: 14px; }
+.side .history .sx-group { margin: 12px 0 4px; }
+.side .ws-side { display: none; } /* worktrees live in the Projects rail now */
+/* pages: pinned links in two columns, the rest behind More */
+.side nav.side-nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 4px; padding-top: 8px; flex: none; }
+.side nav.side-nav .side-link { min-height: 32px; padding: 0 6px; gap: 6px; font-size: 13px; min-width: 0; }
+.side nav.side-nav .side-link.nav-hidden:not([aria-current="page"]) { display: none; }
+.side nav.side-nav .side-more[aria-expanded="true"] { color: #fff; background: rgba(157, 157, 255, 0.14); }
+.more-dots { display: block; width: 16px; text-align: center; line-height: 16px; font-size: 16px; }
+@media (max-width: 1080px) { .side nav.side-nav { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-height: 640px) { .side nav.side-nav .side-link { min-height: 28px; } .side .wordmark { font-size: 24px; } .side .wordmark span:last-child { font-size: 16px; } }
+.app.side-collapsed .side nav.side-nav { grid-template-columns: 1fr; }
+.app.side-collapsed .side nav.side-nav .side-link { min-height: 40px; }
+.app.side-collapsed .side > :not(.side-nav) { display: none; }
+.sn-menu { min-width: 288px; max-height: calc(100vh - 16px); overflow-y: auto; gap: 2px; }
+.sn-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.sn-go { display: flex; align-items: center; gap: 8px; min-height: 32px; width: 100%; }
+.sn-ico { flex: none; }
+.sn-pin { min-height: 24px; min-width: 56px; padding: 0 8px; background: transparent; border: 1px solid var(--line); border-radius: 4px; color: var(--link); font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; }
+.sn-pin:hover { color: #fff; border-color: var(--link); }
+.sn-pin.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.sn-pin:disabled { opacity: 1; color: var(--muted); border-color: transparent; background: transparent; cursor: default; }
+
+/* ---- Composer: one auto-growing row (max 240 px) and a single tool row of 32 px controls --------------------------------------- */
+.composer { padding: 12px 32px 16px; }
+.composer textarea { min-height: 48px; padding: 12px 16px; border-radius: 16px; overflow-y: hidden; }
+.composer-row { flex-wrap: wrap; gap: 8px; margin-top: 8px; min-height: 32px; }
+.composer-row > .btn, .composer-row > .icon-btn, .composer-row > .team-toggle, .composer-row .ctl-side-btn { min-height: 32px; height: 32px; padding-top: 0; padding-bottom: 0; font-size: 13px; }
+.composer-row > .btn { padding-left: 12px; padding-right: 12px; white-space: nowrap; }
+.composer-row > .icon-btn { width: 32px; min-width: 32px; padding: 0; }
+.composer-row > .team-toggle { padding: 0 8px; white-space: nowrap; }
+.composer-hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-hint:empty { flex: 1 1 0; }
+.composer-row > #send, .composer-row > #stop { margin-left: 0; min-width: 72px; }
+.attachments { margin-bottom: 8px; max-height: 72px; overflow-y: auto; }
+
+/* ---- One size scale for chips and small buttons ---------------------------------------------------------------------------------- */
+.btn-sm { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.chip, .opt, .opt-send, .copy, .att, .file-chip, .act { min-height: 32px; }
+
+/* ---- Keyboard focus is always visible, also on dark fills and inside scroll areas ----------------------------------------------- */
+:is(button, a, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.side :is(button, input):focus-visible, .pr-rail :is(button, input):focus-visible { outline-offset: -2px; }
+.btn-primary:focus-visible { outline-color: #fff; box-shadow: 0 0 0 4px var(--blue); }
+
+/* ---- Pages never trap the scroll: the page host owns the vertical scroll, nothing inside it is taller than the window ------------ */
+.page-host { overscroll-behavior: contain; }
+.page { max-width: min(960px, 100%); }
+.page-head h1 { font-size: 48px; overflow-wrap: anywhere; }
+.skill-desc { overflow-wrap: anywhere; }
+
+/* ---- Narrow chat column (side panel + Projects rail open): the top bar and the tool row stay on one line ------------------------- */
+.main { container-type: inline-size; container-name: main; }
+@container main (max-width: 720px) {
+  .top { gap: 8px; padding-left: 8px; padding-right: 8px; }
+  .top .access-btn, .top .ag-btn { padding: 0 8px; }
+  .top .sx-kbd { display: none; }
+  .top #usage-meta, .top #memory-meta, .top #model-meta { display: none; }
+  .chat { padding: 24px 16px; }
+}
+@container main (max-width: 600px) {
+  .composer { padding-left: 16px; padding-right: 16px; }
+  .composer-row { gap: 4px 8px; }
+  .composer-row > .team-toggle { padding: 0 4px; }
+  #side-open { width: 32px; padding: 0; }
+  #side-open > span:last-child { display: none; }
+  #side-open .ico { margin: 0; }
+}

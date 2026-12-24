@@ -105,7 +105,25 @@
   };
   const renderFaces = () => faces.forEach((el) => { if (el.isConnected) renderFace(el); else faces.delete(el); });
 
-  const renderAll = () => { document.querySelectorAll('[data-art="avatar-wide"]').forEach(render); renderFaces(); };
+  const renderAll = () => { document.querySelectorAll('[data-art="avatar-wide"]').forEach(watch); renderFaces(); };
+  // Self-healing: a banner drawn while it had no size (hidden page, empty state added later, window resized) is drawn again as soon as
+  // it has a size. Without this the plain avatar image stayed on screen after a layout change.
+  const sized = new WeakMap();
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver((entries) => entries.forEach((en) => {
+    const el = en.target, w = Math.round(en.contentRect.width), h = Math.round(en.contentRect.height);
+    const last = sized.get(el);
+    if (w && h && (!last || last[0] !== w || last[1] !== h)) { sized.set(el, [w, h]); render(el); }
+  })) : null;
+  function watch(el) { if (ro && !sized.has(el)) { sized.set(el, [0, 0]); ro.observe(el); } render(el); }
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver((list) => {
+      for (const m of list) for (const n of m.addedNodes) {
+        if (n.nodeType !== 1) continue;
+        if (n.matches && n.matches('[data-art="avatar-wide"]')) watch(n);
+        else if (n.querySelectorAll) n.querySelectorAll('[data-art="avatar-wide"]').forEach(watch);
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
   renderAll.face = face;
   renderAll.render = (el) => (el.dataset.art === 'avatar-face' ? renderFace(el) : render(el));
   window.jadeHalftone = renderAll;
