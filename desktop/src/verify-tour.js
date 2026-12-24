@@ -18,8 +18,12 @@ async function tourVerify({ panes, js, until, shot, sleep, record }) {
   const pageShot = async (name) => {
     // The preview is a native view above the page, so the page capture does not include it. For the evidence shot the
     // tour draws the view's own capture into the stage (an img with a data: URL, allowed by the CSP), saves, then removes it.
-    await sleep(600);
-    const url = panes ? await panes.paint() : null;
+    // A hidden or still-painting native view can return an empty capture: retry a few times before giving up.
+    let url = null;
+    for (let i = 0; i < 6 && !url; i += 1) {
+      await sleep(600 + i * 400);
+      url = panes ? await panes.paint() : null;
+    }
     if (!url) record('the preview view could not be captured');
     else await js('(() => { const s = document.querySelector(".vf-stage"); const i = document.createElement("img"); i.id = "vf-tour-img"; i.alt = ""; i.src = ' + JSON.stringify(url) + '; i.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:fill"; s.appendChild(i); return new Promise((r) => { i.onload = r; i.onerror = r; }); })()');
     await shot(name);
