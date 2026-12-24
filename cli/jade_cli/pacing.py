@@ -465,7 +465,7 @@ def _next_reset(s: dict, now: float, tz) -> float:
 # -- text -----------------------------------------------------------------------------------------------------
 T = {"on_track": "On track", "ahead": "Ahead of pace", "way_over": "Way over pace", "unknown": "No limit data", "today": "today {u}% of {a}%",
        "can": "You can use ~{x}% today", "can0": "Nothing left for today", "off": "Day off in the plan", "runout": "At this pace it runs out {when}",
-       "lasts": "Lasts until the reset", "before_reset": "Runs out before the reset", "est": "estimated", "reset": "resets {when}",
+       "lasts": "Lasts until the reset", "before_reset": "Runs out before reset", "est": "estimated", "reset": "resets {when}",
        "five": "5h window {u}%", "plan": "Tell Jade your plan (Pro, Max 5x, Max 20x, Team or a weekly budget) so pacing can work", "budget": "Set a weekly token budget to estimate between runs",
        "wd": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], "at": "{h}"}
 
@@ -545,7 +545,7 @@ def alerts_for(statuses: list, s: dict, state: dict, now: float, tz, commit: boo
                         top = th >= 100
                         add(st, f"daily_{th}", "crit" if top else "warn", f"{who}: " + f"{th}% of today's allowance", d["today"] + ". " + d.get("can", ""))
             if a["projection"] and st.get("runs_out") and st.get("runout") and st["level"] != "on_track":
-                add(st, "projection", "crit", f"{who}: " + "runs out before the reset", d["runout"])
+                add(st, "projection", "crit", f"{who}: " + "runs out before reset", d["runout"])
         elif st["window"] == "5h" and st["used"] >= a["five_hour"]:
             add(st, "five_hour", "warn", f"{who}: " + "5h window above " + f"{a['five_hour']:.0f}%", d["line"])
     return out

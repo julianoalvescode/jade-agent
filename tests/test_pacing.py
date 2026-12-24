@@ -174,23 +174,12 @@ class Status(unittest.TestCase):
 
 
 class Texts(unittest.TestCase):
-    def test_portuguese(self):
-        st = week(14, ts(2026, 12, 14, 17), day_start=0)
-        d = P.describe(dict(st, estimated=False), "pt", BRT)
-        self.assertEqual(d["level"], "No ritmo")
-        self.assertEqual(d["today"], "hoje 14% de 18%")
-        self.assertEqual(d["can"], "Você pode usar ~4% hoje")
-        st2 = week(60, ts(2026, 12, 16, 12))
-        d2 = P.describe(dict(st2, estimated=True), "pt", BRT)
-        self.assertEqual(d2["level"], "Muito acima do ritmo")
-        self.assertIn("No ritmo atual acaba sexta 4h", d2["runout"])
-        self.assertIn("Acaba antes da renovação", d2["runout"])
-        self.assertTrue(d2["today"].endswith("(estimado)"))
-
     def test_english(self):
-        d = P.describe(dict(week(60, ts(2026, 12, 16, 12)), estimated=False), "en", BRT)
+        d = P.describe(dict(week(60, ts(2026, 12, 16, 12)), estimated=True), BRT)
         self.assertEqual(d["level"], "Way over pace")
-        self.assertIn("Friday 04:", d["runout"])
+        self.assertIn("At this pace it runs out Fri 4am", d["runout"])
+        self.assertIn("Runs out before reset", d["runout"])
+        self.assertTrue(d["today"].endswith("(estimated)"))
 
 
 class Alerts(unittest.TestCase):
@@ -203,7 +192,7 @@ class Alerts(unittest.TestCase):
         return dict(base, **kw)
 
     def run_alerts(self, sts, now, **s):
-        return P.alerts_for(sts, P.clean_settings(s), self.state, now, BRT, "pt")
+        return P.alerts_for(sts, P.clean_settings(s), self.state, now, BRT)
 
     def test_thresholds_fire_once_each_per_day(self):
         now = ts(2026, 12, 16, 14)
@@ -239,7 +228,7 @@ class Alerts(unittest.TestCase):
         s = self.st(5, runs_out=True, runout=ts(2026, 12, 17, 15), level="way_over")
         a = self.run_alerts([s], ts(2026, 12, 16, 14))
         self.assertEqual([x["kind"] for x in a], ["projection"])
-        self.assertIn("quinta 15h", a[0]["text"])
+        self.assertIn("Thu 3pm", a[0]["text"])
         self.assertEqual(self.run_alerts([s], ts(2026, 12, 16, 15)), [])
 
     def test_five_hour_alert_and_disabled(self):
@@ -280,18 +269,18 @@ class Economy(unittest.TestCase):
 
     def test_suggestions_never_act_and_need_room(self):
         sts = [dict(self.base("a", "way_over", 80)), dict(self.base("b", "on_track", 20))]
-        out = P.suggestions(sts, self.s(False), {"claude": ["a", "b"]}, "pt")
+        out = P.suggestions(sts, self.s(False), {"claude": ["a", "b"]})
         self.assertEqual([x["kind"] for x in out], ["switch_account", "cheap_helper"])
         self.assertEqual(out[0]["to"], "b")
-        self.assertEqual(P.suggestions([self.base("a", "on_track", 20)], self.s(False), {"claude": ["a"]}, "pt"), [])
+        self.assertEqual(P.suggestions([self.base("a", "on_track", 20)], self.s(False), {"claude": ["a"]}), [])
 
     def base(self, acc, level, used):
         return {"key": f"claude:{acc}", "backend": "claude", "account": acc, "window": "week", "level": level, "used": used}
 
     def test_heavy_note_only_when_over_pace(self):
         sts = [self.base("", "ahead", 50)]
-        self.assertIn("acima do ritmo", P.heavy_note("compare", sts, "claude", "", "pt"))
-        self.assertEqual(P.heavy_note("compare", [self.base("", "on_track", 10)], "claude", "", "pt"), "")
+        self.assertIn("over pace", P.heavy_note("compare", sts, "claude", ""))
+        self.assertEqual(P.heavy_note("compare", [self.base("", "on_track", 10)], "claude", ""), "")
 
 
 class Estimates(unittest.TestCase):
