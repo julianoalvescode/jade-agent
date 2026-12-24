@@ -162,6 +162,7 @@ function register(ctx) {
   function emit(payload) { send('jade:term', payload); }
   handle('jade:runCommand', async (p) => {
     const { command } = v.runCommand(p);
+    if (ctx.remote && ctx.remote() && ctx.remote().active()) return ctx.remote().runCommand(command, emit); // a remote project is open: run it on the host
     if (run) throw new Error('A command is already running. Stop it first.');
     const root = readSettings().lastRoot;
     if (!root || !fs.existsSync(root) || !fs.statSync(root).isDirectory()) throw new Error('There is no project folder. Start a chat first.');

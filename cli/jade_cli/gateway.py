@@ -775,6 +775,14 @@ class Gateway:
             if i.get("backend"):
                 lines.append(f"AI: {i.get('backend')} {i.get('model') or ''}".strip())
             self.say(cid, "\n".join(lines))
+        elif cmd == "/task":
+            # a Bots task: the desktop decides (rules, rate limit, plan mode) and answers here when the run ends
+            body = text.split(None, 1)[1].strip() if len(parts) > 1 else ""
+            if not body:
+                self.say(cid, "Usage: /task <what Jade should do in a new workspace>")
+            else:
+                self.emit({"event": "gateway_task", "user_id": user["id"], "name": user["name"], "text": body[:MAX_TEXT], "at": int(self.wall() * 1000)})
+                self.say(cid, "Task received. If a Bots rule accepts it, the result arrives here.")
         else:
             self.say(cid, "Unknown command. /help lists them.")
 

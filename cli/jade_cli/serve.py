@@ -57,6 +57,8 @@ from .serve_recall import RecallMixin
 from .serve_learn import LearnMixin
 from .serve_runtime import RuntimeMixin, parse_runtime
 from .serve_editor import EditorMixin
+from .serve_remote import RemoteMixin
+from .serve_bots import BotsMixin
 from .serve_workspaces import WorkspacesMixin
 from .serve_agents import AgentsMixin
 from .ui import PHASES
@@ -129,7 +131,7 @@ class EventConsole:
     table = rule = banner = boot = panel
 
 
-class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin, RuntimeMixin, EditorMixin, WorkspacesMixin, AgentsMixin):
+class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixin, ConnectMixin, AutoMixin, McpMixin, ReportsMixin, ServicesMixin, RecallMixin, LearnMixin, RuntimeMixin, EditorMixin, WorkspacesMixin, AgentsMixin, RemoteMixin, BotsMixin):
     def __init__(self, inp, out, provider=None):
         self.inp, self.out = inp, out
         self.provider = provider  # tests inject a scripted API provider

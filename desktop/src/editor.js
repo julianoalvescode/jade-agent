@@ -56,7 +56,8 @@ function serve(protocol, rendererDir) {
 
 /** deps: { handle, call, readSettings, trash? } */
 function register(deps) {
-  const { handle, call, readSettings, trash } = deps;
+  const { handle, call, readSettings, trash, remote } = deps;
+  const rem = () => (remote && remote.active() ? remote : null); // a remote project is open: the engine on the host does the file work
   const root = () => {
     const r = readSettings().lastRoot;
     if (!r || !fs.existsSync(r) || !fs.statSync(r).isDirectory()) throw new Error('Open a project first.');
@@ -66,30 +67,34 @@ function register(deps) {
 
   handle('jade:editorTree', async (p) => {
     const q = p === undefined || p === null ? {} : need(p);
+    if (rem()) return { ...(await remote.fs('list', { path: q.path === undefined ? '' : q.path, showIgnored: flag(q.showIgnored) })), root: remote.root().split('/').pop() || remote.root() };
     const r = root();
     return { ...fsx.listDir(r, q.path === undefined ? '' : q.path, { showIgnored: flag(q.showIgnored) }), root: rootName() };
   });
-  handle('jade:editorFiles', async (p) => fsx.listFiles(root(), { showIgnored: flag(p && p.showIgnored) }));
-  handle('jade:editorRead', async (p) => fsx.readFile(root(), need(p).path));
+  handle('jade:editorFiles', async (p) => (rem() ? remote.fs('files', { showIgnored: flag(p && p.showIgnored) }) : fsx.listFiles(root(), { showIgnored: flag(p && p.showIgnored) })));
+  handle('jade:editorRead', async (p) => (rem() ? remote.fs('read', { path: need(p).path }) : fsx.readFile(root(), need(p).path)));
   handle('jade:editorWrite', async (p) => {
     const q = need(p);
     if (q.expectedMtime !== undefined && typeof q.expectedMtime !== 'number') throw new InvalidError('expectedMtime must be a number');
+    if (rem()) return remote.fs('write', { path: q.path, content: q.content, bom: flag(q.bom), expectedMtime: q.expectedMtime, force: flag(q.force) });
     return fsx.writeFile(root(), q.path, q.content, { bom: flag(q.bom), expectedMtime: q.expectedMtime, force: flag(q.force) });
   });
-  handle('jade:editorCreate', async (p) => { const q = need(p); return fsx.create(root(), q.path, q.kind); });
-  handle('jade:editorRename', async (p) => { const q = need(p); return fsx.rename(root(), q.from, q.to); });
-  handle('jade:editorDelete', async (p) => fsx.remove(root(), need(p).path, trash));
-  handle('jade:editorStat', async (p) => fsx.stat(root(), need(p).paths));
+  handle('jade:editorCreate', async (p) => { const q = need(p); if (rem()) return remote.fs('create', { path: q.path, kind: q.kind }); return fsx.create(root(), q.path, q.kind); });
+  handle('jade:editorRename', async (p) => { const q = need(p); if (rem()) return remote.fs('rename', { from: q.from, to: q.to }); return fsx.rename(root(), q.from, q.to); });
+  handle('jade:editorDelete', async (p) => (rem() ? remote.fs('delete', { path: need(p).path }) : fsx.remove(root(), need(p).path, trash)));
+  handle('jade:editorStat', async (p) => (rem() ? remote.fs('stat', { paths: need(p).paths }) : fsx.stat(root(), need(p).paths)));
   handle('jade:editorSearch', async (p) => {
     const q = need(p);
     if (typeof q.query !== 'string' || !q.query || q.query.length > 200) throw new InvalidError('query must be 1 to 200 characters');
     if (q.include !== undefined && (typeof q.include !== 'string' || q.include.length > 200)) throw new InvalidError('include must be short text');
+    if (rem()) return remote.fs('search', { query: q.query, regex: flag(q.regex), case: flag(q.case), word: flag(q.word), include: q.include, limit: Number.isInteger(q.limit) ? q.limit : 300 });
     const req = { root: root(), query: q.query, regex: flag(q.regex), case: flag(q.case), word: flag(q.word), limit: Number.isInteger(q.limit) ? q.limit : 300 };
     if (q.include) req.include = q.include;
     return call('editor_search', req, 30000);
   });
   handle('jade:editorHead', async (p) => {
     const file = fsx.cleanRel(need(p).path);
+    if (rem()) return remote.fs('head', { path: file });
     return call('editor_head', { root: root(), file }, 20000);
   });
 }

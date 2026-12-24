@@ -279,6 +279,7 @@
         list.appendChild(e);
       } else if (!rs.length) list.appendChild(el('li', 'pr-empty', P.filter ? 'No match.' : (cur().rail.onlyActive ? 'Nothing is running, waiting or to review.' : 'Nothing to show.')));
       rs.forEach((r) => list.appendChild(rowEl(r)));
+      (hub.railExtras || []).forEach((fn) => { try { fn().forEach((li) => list.appendChild(li)); } catch { /* an extra must not break the rail */ } }); // remote projects (features/remote.js)
       if (P.err && !P.demo) list.appendChild(el('li', 'pr-empty err', P.err));
       if (had) { const f = rail.querySelector(`[data-rid="${CSS.escape(had)}"]`); if (f) f.focus({ preventScroll: true }); }
     }
@@ -359,7 +360,7 @@
 
     hub.projects = {
       settingRows, state: () => cur(), rows: () => P.rows, refresh: loadTrees, add: addFolder, toggle: () => dispatch({ type: 'rail', collapsed: !cur().rail.collapsed }),
-      demo: (d) => { P.demo = d || null; P.focus = ''; paint(); },
+      demo: (d) => { P.demo = d || null; P.focus = ''; paint(); }, repaint: paint,
     };
     (hub.paletteSources = hub.paletteSources || []).push(() => [
       { label: 'Add project\u2026', group: 'Projects', hint: '', run: addProject },
