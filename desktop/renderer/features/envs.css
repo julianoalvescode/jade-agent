@@ -1,0 +1,90 @@
+/* Environments: page, rail badge and composer chip. Shared tokens; the four state colors are the ones the app already uses (green, amber, red, link). */
+.env-t-ok { --env-c: #4ade80; }
+.env-t-warn { --env-c: #fbbf24; }
+.env-t-bad { --env-c: #f87171; }
+.env-t-busy { --env-c: var(--link); }
+.env-t-idle { --env-c: var(--muted); }
+.env-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--env-c, var(--muted)); flex: 0 0 auto; vertical-align: middle; }
+.env-t-busy .env-dot { animation: env-pulse 1.4s ease-in-out infinite; }
+@keyframes env-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .env-t-busy .env-dot { animation: none; } }
+
+.env-root { display: flex; flex-direction: column; gap: 16px; }
+.env-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.env-body { display: flex; flex-direction: column; gap: 16px; }
+.env-engine { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.env-ok, .env-eng { margin: 0; display: flex; align-items: center; gap: 8px; }
+.env-setup { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; width: 100%; max-width: 720px; padding: 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); }
+.env-setup p { margin: 0; }
+.env-guide { padding: 16px; border: 1px solid var(--line); border-left: 3px solid var(--env-c); border-radius: var(--radius); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; width: 100%; }
+.env-guide p { margin: 0; }
+.env-h { margin: 0; font: 600 16px var(--font-body); }
+.env-sec { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.env-sum { margin: 0; }
+.env-note { margin: 0; padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--radius); }
+.env-note.ok { border-color: #4ade80; }
+.env-note.warn { border-left: 3px solid #fbbf24; }
+.env-note.bad { border-left: 3px solid #f87171; }
+.env-note.muted { color: var(--muted); }
+.env-note.small { font-size: 13px; }
+
+.env-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.env-card { padding: 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; gap: 16px; }
+.env-card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.env-name { background: none; border: 0; padding: 0; color: #fff; font: 600 18px var(--font-body); cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.env-name:hover { text-decoration-color: var(--link); }
+.env-pill { display: inline-flex; align-items: center; gap: 8px; padding: 2px 12px; border: 1px solid var(--env-c, var(--line)); border-radius: 14px; font-size: 13px; }
+.env-tag { padding: 2px 8px; border: 1px solid var(--line); border-radius: 4px; font: 12px var(--font-mono); color: var(--muted); }
+.env-tag-warn { color: #fbbf24; border-color: #fbbf24; }
+.env-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.env-danger { color: #f87171; }
+.env-dhead { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.env-title { margin: 0; font: 600 22px var(--font-body); }
+.env-mono { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.env-scroll { overflow-x: auto; }
+.env-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.env-table th { padding: 8px; text-align: left; font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.env-table td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.env-num { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
+.env-link { background: none; border: 0; padding: 0; color: var(--link); font: inherit; cursor: pointer; text-decoration: underline; }
+.env-spark { display: block; color: var(--link); margin-top: 4px; }
+.env-conn { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.env-check { align-items: center; }
+
+.env-logbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.env-sel { width: auto; min-width: 140px; }
+.env-search { width: 220px; }
+.env-logout { height: 360px; overflow: auto; padding: 8px; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); font: 12px/1.5 var(--font-mono); }
+.env-logline { display: flex; gap: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.env-logsvc { color: var(--link); flex: 0 0 auto; min-width: 56px; }
+.env-logts { color: var(--muted); flex: 0 0 auto; }
+.env-lv-error .env-logtext { color: #f87171; }
+.env-lv-warn .env-logtext { color: #fbbf24; }
+
+.env-editor { display: flex; flex-direction: column; gap: 16px; max-width: 720px; }
+.env-field { display: flex; flex-direction: column; gap: 8px; }
+.env-field .label { margin: 0; }
+.env-field p { margin: 0; }
+.env-area { font-family: var(--font-mono); resize: vertical; min-height: 64px; }
+.env-raw { min-height: 320px; }
+.env-risk { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 16px; display: flex; flex-direction: column; gap: 8px; }
+.env-valid { display: flex; flex-direction: column; gap: 8px; max-width: 720px; }
+.env-svcs { display: flex; flex-direction: column; gap: 8px; }
+.env-svc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.env-svc .rt-input { width: auto; flex: 1 1 140px; }
+.env-pw { width: 160px; }
+.env-secrets { display: flex; flex-direction: column; }
+
+.env-gallery { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.env-tpl { padding: 16px; background: var(--blk); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.env-tpl p { margin: 0; }
+.env-gallery-sm .env-tpl { background: transparent; }
+
+/* Projects rail: the container icon after the project name */
+.env-rail { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-left: 4px; padding: 0; background: none; border: 0; border-radius: 4px; color: var(--env-c, var(--muted)); cursor: pointer; flex: 0 0 auto; }
+.env-rail:hover, .env-rail:focus-visible { background: var(--bubble); }
+/* Composer chip */
+.env-chip { min-height: 32px; padding: 0 12px; background: transparent; border: 1px solid var(--env-c, var(--line)); border-radius: 14px; color: var(--text); font: 12px var(--font-mono); cursor: pointer; }
+.env-chip[hidden] { display: none; }
+.env-chip:hover { background: var(--bubble); }
+.env-chip::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--env-c, var(--muted)); }

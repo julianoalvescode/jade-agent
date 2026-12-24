@@ -31,6 +31,10 @@ const CLAUDE = ['knowledgeGet', 'knowledgeAction', 'knowledgeAddFiles', 'artifac
   'shortcutsGet', 'shortcutsSet', 'quickOpen', 'captureSources', 'capturePick', 'captureSave'];
 INVOKE.push(...CLAUDE);
 
+const ENVS = ['envDetect', 'envTemplates', 'envOverview', 'envGet', 'envValidate', 'envSave', 'envInit', 'envImport', 'envStatus', 'envStats', 'envLogs', 'envLogsStart', 'envLogsStop', 'envAction', 'envExec', 'envConnections', 'envCopyConnection',
+  'envImages', 'envImagesPrune', 'envVolumes', 'envVolumeRm', 'envSecretsState', 'envSecretSet', 'envSecretGenerate', 'envSecretClear', 'envSettings', 'envPrefs'];
+INVOKE.push(...ENVS);
+
 const CLITAB = ['cliStart', 'cliSend', 'cliStop', 'cliCommands', 'cliInstallState', 'cliInstall', 'cliUninstall'];
 INVOKE.push(...CLITAB);
 

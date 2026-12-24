@@ -135,6 +135,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     add_export(sub, com)
     add_script(sub, com)
+    from .env_cmd import add_parser as add_env
+
+    add_env(sub, com)
     return ap
 
 
@@ -842,6 +845,10 @@ def main(argv=None, provider=None, input_fn=None, out=None) -> int:
         from .gateway_cmd import cmd_gateway
 
         return cmd_gateway(args)
+    if args.cmd == "env":
+        from .env_cmd import cmd_env
+
+        return cmd_env(args)
     _load()
     console = Console(out=out, plain=True if getattr(args, "plain", False) else None, anim=not getattr(args, "no_anim", False))
     input_fn = input_fn or input

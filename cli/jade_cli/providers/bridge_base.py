@@ -117,6 +117,7 @@ class Backend:
     label = "BACKEND"
     login_cmd = ""
     bin_names: tuple = ()
+    exec_prefix: list | None = None  # ["docker", "exec", "-i", "-w", "/workspace", "<container>"]: run the CLI inside a project environment (envs_engine.py)
     known_paths: tuple = ()
     supported = True
     keep_keys = False  # True: the CLI authenticates through a provider key in the environment, do not strip it
@@ -227,7 +228,8 @@ class Backend:
         t = Turn(sink=sink, session_id=session_id)
         self._cancelled = False
         try:
-            proc = subprocess.Popen([*cmd, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            argv = [*self.exec_prefix, self.bin_names[0], *args] if self.exec_prefix and self.bin_names else [*cmd, *args]
+            proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                     cwd=cwd, env=self.run_env(), encoding="utf-8", errors="replace", bufsize=1)
         except OSError as e:
             self.cleanup()

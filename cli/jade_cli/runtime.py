@@ -5,6 +5,8 @@ Only the Jade API agent uses this. The Claude Code, Codex and Kiro bridge CLIs r
   {"kind": "local"}                                          today's behaviour (no object is built)
   {"kind": "docker", "image": "python:3.12"}                 the project folder is mounted at /work in a container Jade
                                                              creates on first use and stops (and removes) when the session ends
+  {"kind": "docker", "container": "jade-x-app"}              an environment container that is already running (Environments page): commands
+                                                             go into it with `docker exec`; Jade never starts, stops or removes it
   {"kind": "ssh", "host": "devbox", "path": "/srv/app"}     `host` is a Host from your ssh config; commands go through the
                                                              `ssh` CLI and files through the `scp` CLI
 
@@ -30,6 +32,8 @@ MAX_OUT = 20_000
 MAX_FILE = 2_000_000
 SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 CONTAINER_ROOT = "/work"
+CONTAINER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
+WORKDIR_RE = re.compile(r"^/[A-Za-z0-9._/-]{0,99}$")
 SKIP_SECRET = re.compile(r"(?i)key|token|secret|password|credential")
 
 
@@ -48,6 +52,13 @@ def validate(cfg) -> dict:
         raise ValueError("runtime kind must be local, docker or ssh")
     if kind == "local":
         return {"kind": "local"}
+    if kind == "docker" and cfg.get("container") is not None:
+        name, wd = cfg["container"], cfg.get("workdir") or CONTAINER_ROOT
+        if not isinstance(name, str) or not CONTAINER_RE.match(name):
+            raise ValueError("docker container name looks wrong")
+        if not isinstance(wd, str) or not WORKDIR_RE.match(wd) or ".." in wd.split("/"):
+            raise ValueError("docker workdir must be an absolute folder inside the container")
+        return {"kind": "docker", "container": name, "workdir": wd}
     if kind == "docker":
         image = cfg.get("image")
         if not isinstance(image, str) or not IMAGE_RE.match(image):
@@ -88,8 +99,8 @@ def docker_run_argv(name: str, image: str, root) -> list:
             "--entrypoint", "tail", image, "-f", "/dev/null"]
 
 
-def docker_exec_argv(name: str, command: str) -> list:
-    return ["docker", "exec", "-w", CONTAINER_ROOT, name, "sh", "-c", command]
+def docker_exec_argv(name: str, command: str, workdir: str = CONTAINER_ROOT) -> list:
+    return ["docker", "exec", "-w", workdir, name, "sh", "-c", command]
 
 
 def docker_running_argv(name: str) -> list:
@@ -133,17 +144,23 @@ class DockerEnv(Env):
     kind = "docker"
 
     def __init__(self, cfg: dict, root):
-        self.image, self.root = cfg["image"], Path(root)
-        self.name = container_name(self.root)
+        self.existing = cfg.get("container")  # an environment container Jade does not own: only `docker exec` into it
+        self.workdir = cfg.get("workdir", CONTAINER_ROOT)
+        self.image, self.root = cfg.get("image", ""), Path(root)
+        self.name = self.existing or container_name(self.root)
         self.up = False
 
     def describe(self) -> str:
+        if self.existing:
+            return f"Commands run inside the project environment container {self.name}; {self.workdir} is the working folder and holds the project. Files are edited on the host."
         return f"Commands run inside Docker container {self.name} (image {self.image}); the project is mounted at {CONTAINER_ROOT}, which is the working folder. Files are edited on the host."
 
     def ensure(self) -> None:
         if self.up:
             return
         rc, out = _exec(docker_running_argv(self.name), 20)
+        if self.existing and not (rc == 0 and out.strip() == "true"):
+            raise RuntimeFail(f"the environment container {self.name} is not running; start it from Environments")
         if not (rc == 0 and out.strip() == "true"):
             rc, out = _exec(docker_run_argv(self.name, self.image, self.root), 300)
             if rc != 0:
@@ -152,11 +169,11 @@ class DockerEnv(Env):
 
     def run(self, command: str, timeout: int) -> tuple[int, str]:
         self.ensure()
-        rc, out = _exec(docker_exec_argv(self.name, command), timeout)
+        rc, out = _exec(docker_exec_argv(self.name, command, self.workdir), timeout)
         return rc, _tail(out)
 
     def close(self) -> None:
-        if self.up:
+        if self.up and not self.existing:
             self.up = False
             try:
                 _exec(docker_stop_argv(self.name), 30)  # --rm removes it
@@ -169,6 +186,10 @@ class DockerEnv(Env):
             if rc != 0:
                 return False, "docker is installed but the engine did not answer: " + out.strip()[-200:]
             ver = out.strip()
+            if self.existing:
+                rc, out = _exec(docker_running_argv(self.name), 20)
+                ok = rc == 0 and out.strip() == "true"
+                return ok, f"docker {ver} is running; container {self.name} is " + ("running." if ok else "not running.")
             rc, _ = _exec(["docker", "image", "inspect", "--format", "{{.Id}}", self.image], 20)
         except RuntimeFail as e:
             return False, str(e)
