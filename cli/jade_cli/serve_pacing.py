@@ -1,6 +1,6 @@
 """Engine requests for Pacing (see pacing.py). Mixed into serve.Server.
 
-  pacing {lang?, quiet?}        -> reply {settings, statuses: [{..., text}], alerts, suggestions, economy, heavy}
+  pacing {quiet?}              -> reply {settings, statuses: [{..., text}], alerts, suggestions, economy, heavy}
                                    Alerts are returned once (the id is stored as sent for today); `quiet: true` reads without spending them.
   pacing_save {settings}        -> reply {settings}     a partial settings object (reserve, work_days, weights, alerts, economy, ...)
   pacing_plan {key, plan?, budget_tokens?, used_percent?}  -> reply {settings}   the one-time answer about the plan of "backend:account"
@@ -18,24 +18,16 @@ from . import pacing
 from . import models as modelsmod
 
 
-def _lang(req, s) -> str:
-    v = req.get("lang")
-    if isinstance(v, str):
-        v = "pt" if v.lower().startswith("pt") else ("en" if v.lower().startswith("en") else None)
-    return pacing.pick_lang(s, v)
-
-
 class PacingMixin:
     def _pacing_view(self, req, commit: bool) -> dict:
         s = pacing.load_settings()
-        lang = _lang(req, s)
         state = pacing.load_state()
         sts = pacing.compute(s, state=state)
-        alerts = pacing.alerts_for(sts, s, state, time.time(), None, lang, commit=commit)
+        alerts = pacing.alerts_for(sts, s, state, time.time(), None, commit=commit)
         if commit:
             pacing.save_state(state)
         for st in sts:
-            st["text"] = pacing.describe(st, lang)
+            st["text"] = pacing.describe(st)
         cfg = cfgmod.load()
         accounts = {n: list(backmod.accounts_of(cfg, n)) for n in backmod.BRIDGES if backmod.BACKENDS[n].account_env}
         rt = getattr(self, "rt", None)
@@ -43,9 +35,9 @@ class PacingMixin:
         heavy = {}
         if rt is not None and rt.backend_name:
             for kind in ("parallel", "compare"):
-                heavy[kind] = pacing.heavy_note(kind, sts, rt.backend_name, rt.account or "", lang)
+                heavy[kind] = pacing.heavy_note(kind, sts, rt.backend_name, rt.account or "")
         return {"settings": s, "statuses": sts, "alerts": alerts if s["alerts"]["desktop"] or s["alerts"]["toast"] or s["alerts"]["away"] else [],
-                "suggestions": pacing.suggestions(sts, s, accounts, lang, helper), "heavy": heavy, "lang": lang,
+                "suggestions": pacing.suggestions(sts, s, accounts, helper), "heavy": heavy,
                 "economy": {"on": s["economy"]["on"], "applied": bool(getattr(rt, "economy_applied", None))}}
 
     def do_pacing(self, rid, req):

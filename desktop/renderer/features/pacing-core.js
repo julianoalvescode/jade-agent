@@ -19,18 +19,10 @@
       settings: 'Settings', reserve: 'Reserve (%)', daily: 'Alert at (% of today)', quiet: 'Quiet hours', from: 'from', to: 'to', holidays: 'Skip pt-BR holidays', days: 'Working days',
       alerts: 'Alerts', desktop: 'Desktop notification', toast: 'In-app toast', away: 'Phone channels (Away mode)', five_alert: '5h window alert (%)', estimated: 'estimated',
       none: 'No limit data yet. Run the agent once, or tell Jade your plan.', weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], askHeavy: 'Run anyway?', yes: 'Run', no: 'Cancel', close: 'Close' },
-    pt: { title: 'Ritmo', bar: 'Ritmo', open: 'Abrir detalhes do ritmo', login: 'Conta', today: 'Hoje', week: 'Semana', five: 'Janela de 5h', can: 'Pode usar hoje', ideal: 'Ritmo ideal', used: 'Usado',
-      projected: 'Projeção', now: 'Hoje', cap: 'Reserva', runs: 'Acaba', chart: 'Burn-down: percentual usado do limite semanal contra o ritmo ideal', suggest: 'Sugestões',
-      economy: 'Modo economia', economyHelp: 'Acima do ritmo: sub-agentes em modo único, modelo barato nos helpers e Compare ou execuções em paralelo pedem confirmação.',
-      plan: 'Seu plano', planHelp: 'O Jade precisa do seu plano ou de um orçamento semanal para estimar o limite. Pergunta uma vez só.', planPick: 'Plano', tokens: 'Orçamento semanal (tokens)', percent: 'Usado agora (%)', save: 'Salvar', later: 'Agora não',
-      settings: 'Ajustes', reserve: 'Reserva (%)', daily: 'Avisar em (% de hoje)', quiet: 'Horário silencioso', from: 'das', to: 'às', holidays: 'Pular feriados nacionais', days: 'Dias úteis',
-      alerts: 'Alertas', desktop: 'Notificação do sistema', toast: 'Aviso no app', away: 'Canais do celular (modo Ausente)', five_alert: 'Alerta da janela de 5h (%)', estimated: 'estimado',
-      none: 'Ainda sem dados de limite. Rode o agente uma vez ou informe seu plano.', weekdays: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'], askHeavy: 'Executar mesmo assim?', yes: 'Executar', no: 'Cancelar', close: 'Fechar' },
   };
   const PLANS = [['pro', 'Pro'], ['max5x', 'Max 5x'], ['max20x', 'Max 20x'], ['team', 'Team'], ['manual', '']];
-  const planLabel = (id, lang) => (id === 'manual' ? (lang === 'pt' ? 'Orçamento manual' : 'Manual budget') : (PLANS.find((p) => p[0] === id) || [0, id])[1]);
-  const labels = (lang) => L[lang === 'pt' ? 'pt' : 'en'];
-  const langOf = (tag) => (/^pt/i.test(String(tag || '')) ? 'pt' : 'en');
+  const planLabel = (id) => (id === 'manual' ? 'Manual budget' : (PLANS.find((p) => p[0] === id) || [0, id])[1]);
+  const labels = () => L.en;
 
   const key = (s) => s.backend + ':' + (s.account || '');
   const weeks = (sts) => (sts || []).filter((s) => s.window === 'week' && s.level !== 'unknown');
@@ -47,8 +39,8 @@
   }
 
   /** What the bottom bar draws: a colored dot, the engine's "today 18% of 20%" text and a tooltip. */
-  function barModel(sts, backend, account, lang) {
-    const t = labels(lang);
+  function barModel(sts, backend, account) {
+    const t = labels();
     const s = primary(sts, backend, account);
     if (!s) return { tone: 'none', text: t.none, title: t.none, hidden: true };
     if (s.level === 'unknown') return { tone: 'none', text: s.text ? s.text.line : t.none, title: t.none, hidden: false, needsPlan: !!s.needs_plan, key: key(s) };

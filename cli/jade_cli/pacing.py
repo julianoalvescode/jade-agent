@@ -29,7 +29,6 @@ MAX_SAMPLES = 400
 
 DEFAULTS = {
     "enabled": True,
-    "lang": "auto",
     "work_days": [0, 1, 2, 3, 4],  # Monday = 0
     "holidays": False,  # pt-BR national holidays count as days off
     "reserve": 10,  # percent kept back
@@ -88,8 +87,6 @@ def clean_settings(raw) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     d = json.loads(json.dumps(DEFAULTS))
     d["enabled"] = bool(raw.get("enabled", d["enabled"]))
-    if raw.get("lang") in ("auto", "en", "pt"):
-        d["lang"] = raw["lang"]
     wd = raw.get("work_days")
     if isinstance(wd, list):
         d["work_days"] = sorted({int(x) for x in wd if isinstance(x, (int, float)) and 0 <= int(x) <= 6})
@@ -465,43 +462,29 @@ def _next_reset(s: dict, now: float, tz) -> float:
     return mw["resetsAt"]
 
 
-# -- text (en / pt) -----------------------------------------------------------------------------------------------------
-T = {
-    "en": {"on_track": "On track", "ahead": "Ahead of pace", "way_over": "Way over pace", "unknown": "No limit data", "today": "today {u}% of {a}%",
-           "can": "You can use ~{x}% today", "can0": "Nothing left for today", "off": "Day off in the plan", "runout": "At this pace it runs out {when}",
-           "lasts": "Lasts until the reset", "before_reset": "Runs out before the reset", "est": "estimated", "reset": "resets {when}",
-           "five": "5h window {u}%", "plan": "Tell Jade your plan (Pro, Max 5x, Max 20x, Team or a weekly budget) so pacing can work", "budget": "Set a weekly token budget to estimate between runs",
-           "wd": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "at": "{h}"},
-    "pt": {"on_track": "No ritmo", "ahead": "Acima do ritmo", "way_over": "Muito acima do ritmo", "unknown": "Sem dados de limite", "today": "hoje {u}% de {a}%",
-           "can": "Você pode usar ~{x}% hoje", "can0": "Nada sobrando para hoje", "off": "Dia de folga no plano", "runout": "No ritmo atual acaba {when}",
-           "lasts": "Dura até a renovação", "before_reset": "Acaba antes da renovação", "est": "estimado", "reset": "renova {when}",
-           "five": "Janela de 5h {u}%", "plan": "Informe seu plano (Pro, Max 5x, Max 20x, Team ou um orçamento semanal) para o ritmo funcionar", "budget": "Defina um orçamento semanal em tokens para estimar entre execuções",
-           "wd": ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"], "at": "{h}"},
-}
-
-
-def pick_lang(s: dict | None = None, lang: str | None = None) -> str:
-    v = lang or (s or {}).get("lang") or "auto"
-    if v in T:
-        return v
-    env = (os.environ.get("JADE_LANG") or os.environ.get("LC_ALL") or os.environ.get("LANG") or "").lower()
-    return "pt" if env.startswith("pt") else "en"
+# -- text -----------------------------------------------------------------------------------------------------
+T = {"on_track": "On track", "ahead": "Ahead of pace", "way_over": "Way over pace", "unknown": "No limit data", "today": "today {u}% of {a}%",
+       "can": "You can use ~{x}% today", "can0": "Nothing left for today", "off": "Day off in the plan", "runout": "At this pace it runs out {when}",
+       "lasts": "Lasts until the reset", "before_reset": "Runs out before the reset", "est": "estimated", "reset": "resets {when}",
+       "five": "5h window {u}%", "plan": "Tell Jade your plan (Pro, Max 5x, Max 20x, Team or a weekly budget) so pacing can work", "budget": "Set a weekly token budget to estimate between runs",
+       "wd": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], "at": "{h}"}
 
 
 def _pc(x) -> str:
     return f"{x:.0f}" if x >= 10 or abs(x - round(x)) < 0.05 else f"{x:.1f}"
 
 
-def when_text(ts: float, tz, lang: str) -> str:
+def when_text(ts: float, tz) -> str:
+    """US style: "Fri 2pm", "Mon 12:30am"."""
     d = datetime.fromtimestamp(ts, tz)
-    hm = f"{d.hour}h" if d.minute == 0 else f"{d.hour}:{d.minute:02d}"
-    name = T[lang]["wd"][d.weekday()]
-    return f"{name} {hm}" if lang == "pt" else f"{name} {d.hour:02d}:{d.minute:02d}"
+    h12 = d.hour % 12 or 12
+    hm = f"{h12}{'am' if d.hour < 12 else 'pm'}" if d.minute == 0 else f"{h12}:{d.minute:02d}{'am' if d.hour < 12 else 'pm'}"
+    return f"{T['wd'][d.weekday()]} {hm}"
 
 
-def describe(st: dict, lang: str, tz=None) -> dict:
+def describe(st: dict, tz=None) -> dict:
     """The strings the bar, the popover and `jade pace` show for one status."""
-    t = T[lang]
+    t = T
     out = {"level": t.get(st["level"], st["level"])}
     est = " (" + t["est"] + ")" if st.get("estimated") else ""
     if st["level"] == "unknown":
@@ -509,15 +492,15 @@ def describe(st: dict, lang: str, tz=None) -> dict:
         return out
     if st["window"] == "5h":
         out["line"] = t["five"].format(u=_pc(st["used"])) + est
-        out["runout"] = t["runout"].format(when=when_text(st["runout"], tz, lang)) if st.get("runs_out") and st.get("runout") else ""
+        out["runout"] = t["runout"].format(when=when_text(st["runout"], tz)) if st.get("runs_out") and st.get("runout") else ""
         return out
     out["today"] = (t["today"].format(u=_pc(st["today_used"]), a=_pc(st["allowance"])) if st.get("allowance") is not None else t["off"]) + est
     if st.get("today_off"):
         out["can"] = t["off"]
     elif st.get("can_use") is not None:
         out["can"] = t["can"].format(x=_pc(st["can_use"])) if st["can_use"] >= 0.5 else t["can0"]
-    out["runout"] = (t["runout"].format(when=when_text(st["runout"], tz, lang)) + ". " + t["before_reset"]) if st.get("runs_out") and st.get("runout") else t["lasts"]
-    out["reset"] = t["reset"].format(when=when_text(st["reset"], tz, lang))
+    out["runout"] = (t["runout"].format(when=when_text(st["runout"], tz)) + ". " + t["before_reset"]) if st.get("runs_out") and st.get("runout") else t["lasts"]
+    out["reset"] = t["reset"].format(when=when_text(st["reset"], tz))
     out["line"] = f"{out['level']} · {out['today']}"
     return out
 
@@ -532,7 +515,7 @@ def in_quiet(now: float, a: dict, tz) -> bool:
     return f <= m < t if f < t else (m >= f or m < t)
 
 
-def alerts_for(statuses: list, s: dict, state: dict, now: float, tz, lang: str, commit: bool = True) -> list:
+def alerts_for(statuses: list, s: dict, state: dict, now: float, tz, commit: bool = True) -> list:
     """Alerts to show now. At most one per id per local day; quiet hours hold them back (and leave them unsent)."""
     a = s["alerts"]
     if not s["enabled"] or in_quiet(now, a, tz):
@@ -548,12 +531,11 @@ def alerts_for(statuses: list, s: dict, state: dict, now: float, tz, lang: str, 
             if commit:
                 state["sent"][aid] = today
 
-    pt = lang == "pt"
     for st in statuses:
         if st.get("level") == "unknown":
             continue
         who = st["backend"] + (f" ({st['account']})" if st["account"] else "")
-        d = describe(st, lang, tz)
+        d = describe(st, tz)
         if st["window"] == "week":
             al = st.get("allowance")
             if al and al >= 1 and not st.get("today_off"):
@@ -561,18 +543,17 @@ def alerts_for(statuses: list, s: dict, state: dict, now: float, tz, lang: str, 
                 for th in sorted(a["daily"]):
                     if frac >= th:
                         top = th >= 100
-                        add(st, f"daily_{th}", "crit" if top else "warn", f"{who}: " + (f"{th}% da cota de hoje" if pt else f"{th}% of today's allowance"), d["today"] + ". " + d.get("can", ""))
+                        add(st, f"daily_{th}", "crit" if top else "warn", f"{who}: " + f"{th}% of today's allowance", d["today"] + ". " + d.get("can", ""))
             if a["projection"] and st.get("runs_out") and st.get("runout") and st["level"] != "on_track":
-                add(st, "projection", "crit", f"{who}: " + ("acaba antes da renovação" if pt else "runs out before the reset"), d["runout"])
+                add(st, "projection", "crit", f"{who}: " + "runs out before the reset", d["runout"])
         elif st["window"] == "5h" and st["used"] >= a["five_hour"]:
-            add(st, "five_hour", "warn", f"{who}: " + ("janela de 5h acima de " if pt else "5h window above ") + f"{a['five_hour']:.0f}%", d["line"])
+            add(st, "five_hour", "warn", f"{who}: " + "5h window above " + f"{a['five_hour']:.0f}%", d["line"])
     return out
 
 
 # -- helpers that act only when the person agrees -----------------------------------------------------------------------
-def suggestions(statuses: list, s: dict, accounts: dict, lang: str, helper_route: bool = False) -> list:
+def suggestions(statuses: list, s: dict, accounts: dict, helper_route: bool = False) -> list:
     """Offers, never actions: switch to an account with room, give helpers a cheaper model. `accounts` is {backend: [names]}."""
-    pt = lang == "pt"
     out = []
     by_key = {st["key"]: st for st in statuses if st.get("window") == "week" and st.get("level") != "unknown"}
     for key, st in by_key.items():
@@ -582,11 +563,11 @@ def suggestions(statuses: list, s: dict, accounts: dict, lang: str, helper_route
             ok = by_key.get(f"{st['backend']}:{other}")
             if other != st["account"] and ok and ok["level"] == "on_track" and ok["used"] < st["used"]:
                 out.append({"kind": "switch_account", "backend": st["backend"], "to": other,
-                            "text": (f"Trocar para a conta {other}: {ok['used']:.0f}% usado" if pt else f"Switch to account {other}: {ok['used']:.0f}% used")})
+                            "text": f"Switch to account {other}: {ok['used']:.0f}% used"})
     if any(st["level"] != "on_track" for st in by_key.values()) and not helper_route:
         cm = s["economy"]["cheap_model"]
-        out.append({"kind": "cheap_helper", "model": cm, "text": (f"Usar {cm} nos helpers e sub-agentes" if pt else f"Use {cm} for helpers and sub-agents") if cm
-                    else ("Defina um modelo barato para helpers (Modelos > rotas)" if pt else "Pick a cheap helper model (Models > routes)")})
+        out.append({"kind": "cheap_helper", "model": cm, "text": f"Use {cm} for helpers and sub-agents" if cm
+                    else "Pick a cheap helper model (Models > routes)"})
     return out
 
 
@@ -609,30 +590,28 @@ def economy_plan(s: dict, over: bool, agents_mode: str, helper_route: bool, appl
     return res
 
 
-def heavy_note(kind: str, statuses: list, backend: str, account: str, lang: str) -> str:
+def heavy_note(kind: str, statuses: list, backend: str, account: str) -> str:
     """The composer note before a run that burns many times one agent's tokens (parallel agents, compare). "" when the pace is fine."""
     if not over_pace(statuses, backend, account):
         return ""
-    if lang == "pt":
-        return f"Esta rodada ({kind}) consome várias vezes mais: você já está acima do ritmo."
     return f"This run ({kind}) costs several times one agent: you are already over pace."
 
 
 # -- command line ---------------------------------------------------------------------------------------------------------
-def render_text(statuses: list, lang: str, tz=None) -> list:
+def render_text(statuses: list, tz=None) -> list:
     """Lines for `jade pace`, `jade usage` and `/pace`."""
     if not statuses:
-        return ["no usage data yet" if lang == "en" else "ainda sem dados de uso"]
+        return ["no usage data yet"]
     lines = []
     for st in statuses:
         name = st["backend"] + (f":{st['account']}" if st["account"] else "")
-        d = describe(st, lang, tz)
+        d = describe(st, tz)
         if st["level"] == "unknown":
             lines.append(f"{name}: {d['line']}")
             continue
         head = f"{name} [{st['window']}] {st['used']:.0f}% · {d['level']}"
         if st.get("estimated"):
-            head += f" ({T[lang]['est']})"
+            head += f" ({T['est']})"
         lines.append(head)
         for k in ("today", "can", "runout", "reset"):
             if d.get(k):

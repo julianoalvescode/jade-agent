@@ -29,16 +29,15 @@ SET_KEYS = {"reserve": float, "ahead_pp": float, "over_pp": float}
 
 
 def _bool(v: str) -> bool:
-    return v.lower() in ("1", "true", "on", "yes", "sim")
+    return v.lower() in ("1", "true", "on", "yes")
 
 
-def status_lines(lang: str | None = None) -> list:
+def status_lines() -> list:
     s = pacing.load_settings()
-    lang = pacing.pick_lang(s, lang)
     state = pacing.load_state()
     sts = pacing.compute(s, state=state)
     pacing.save_state(state)
-    return pacing.render_text(sts, lang)
+    return pacing.render_text(sts)
 
 
 def run(args_rest: list, action: str, console, as_json: bool = False, tokens: int = 0, percent: float = 0) -> int:

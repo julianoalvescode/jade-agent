@@ -15,8 +15,7 @@
   const sv = (tag, attrs) => { const e = doc.createElementNS(SVG, tag); Object.entries(attrs || {}).forEach(([k, v]) => e.setAttribute(k, String(v))); return e; };
   const toast = (t) => { if (typeof hub.toast === 'function') hub.toast(t); };
   const S = { data: null, demo: null, sel: null, open: false, timer: null, planDismissed: false };
-  const lang = () => (S.data && S.data.lang) || core.langOf(win.navigator && win.navigator.language);
-  const T = () => core.labels(lang());
+  const T = () => core.labels();
   const view = () => S.demo || S.data;
   const session = () => (hub.getState ? hub.getState() : {}) || {};
 
@@ -48,7 +47,7 @@
     label.textContent = t.bar;
     if (!d) { bar.hidden = true; return; }
     const st = session();
-    const m = core.barModel(d.statuses, st.backend, '', lang());
+    const m = core.barModel(d.statuses, st.backend, '');
     bar.hidden = m.hidden;
     dot.className = 'pacing-dot ' + core.toneClass(m.tone);
     text.textContent = m.text + (m.estimated && !/\(/.test(m.text) ? ' (' + t.estimated + ')' : '');
@@ -131,7 +130,7 @@
       svg.appendChild(lb);
     });
     m.days.forEach((d, i) => {
-      const nm = new Date(d.ts * 1000).toLocaleDateString(lang() === 'pt' ? 'pt-BR' : 'en', { weekday: 'short' }).replace('.', '');
+      const nm = new Date(d.ts * 1000).toLocaleDateString('en-US', { weekday: 'short' }).replace('.', '');
       const lb = sv('text', { x: d.x + 3, y: m.h - 6, class: 'pc-axis' });
       lb.textContent = nm.slice(0, 3);
       svg.appendChild(lb);
@@ -176,7 +175,7 @@
     const box = el('form', 'pacing-plan');
     box.append(el('h3', '', t.plan), el('p', 'pacing-help', t.planHelp));
     const sel = el('select');
-    core.PLANS.forEach(([id]) => { const o = el('option', '', core.planLabel(id, lang())); o.value = id; sel.appendChild(o); });
+    core.PLANS.forEach(([id]) => { const o = el('option', '', core.planLabel(id)); o.value = id; sel.appendChild(o); });
     const tok = num('', 0, 1e12, 1000);
     const pct = num('', 0, 100, 1);
     const go = el('button', 'btn btn-primary btn-sm', t.save); go.type = 'submit';
@@ -321,7 +320,7 @@
   async function refresh(quiet) {
     if (S.demo || !api.pacing) return;
     try {
-      const d = await api.pacing({ lang: win.navigator.language, quiet: !!quiet });
+      const d = await api.pacing({ quiet: !!quiet });
       S.data = d;
       if (d.alerts && d.alerts.length) deliver(d.alerts, d.settings);
       paintBar();
@@ -383,7 +382,7 @@
     hub.on('event', (ev) => {
       if (ev.event === 'done') setTimeout(() => refresh(false), 1500);
       if (ev.event === 'session') { S.parallel = ev.agents_mode === 'parallel'; paintBar(); setTimeout(() => refresh(true), 300); }
-      if (ev.event === 'pacing_economy') toast((lang() === 'pt' ? 'Modo economia: ' : 'Economy mode: ') + (ev.applied.agents_mode ? (lang() === 'pt' ? 'sub-agentes em modo único. ' : 'sub-agents run single. ') : '') + (ev.applied.helper ? (lang() === 'pt' ? 'Modelo barato nos helpers.' : 'cheap helper model.') : ''));
+      if (ev.event === 'pacing_economy') toast('Economy mode: ' + (ev.applied.agents_mode ? 'sub-agents run single. ' : '') + (ev.applied.helper ? 'cheap helper model.' : ''));
     });
   }
   mountDom();
