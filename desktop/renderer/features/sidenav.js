@@ -76,7 +76,7 @@
     function open() {
       if (menu) { close(true); return; }
       menu = el('div', 'sx-menu sn-menu'); menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'All pages');
-      links().filter((b) => b.dataset.page !== 'settings').forEach((b) => {
+      links().filter((b) => b.dataset.page !== 'settings' && !b.hidden).forEach((b) => {
         const page = b.dataset.page; const name = b.querySelector('.nav-label') ? b.querySelector('.nav-label').textContent : nameOf(b);
         const row = el('div', 'sn-row');
         const go = el('button', 'sx-item sn-go', ''); go.type = 'button'; go.setAttribute('role', 'menuitem');
