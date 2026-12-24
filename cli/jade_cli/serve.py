@@ -286,7 +286,8 @@ class Server(ModelsMixin, ShellRequests, PagesMixin, ReviewRequests, ControlMixi
                     continue
                 out.append({"id": p.stem, "title": d.get("title", ""), "status": d.get("status", ""), "project": d.get("project", ""),
                             "cost": d.get("cost_estimate_usd", 0), "time": d.get("time", ""), "pinned": p.stem in pins,
-                            "tags": d.get("tags", []), "live": p.stem == live, "root": d.get("root", "")})
+                            "tags": d.get("tags", []), "live": p.stem == live, "root": d.get("root", ""),
+                            "backend": d.get("backend", ""), "model": d.get("model", "")})
             self.emit({"event": "history", "sessions": out})
         self.reply(rid)
 

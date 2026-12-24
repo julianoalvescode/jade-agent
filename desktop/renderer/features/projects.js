@@ -13,19 +13,38 @@
   'use strict';
 
   const STATUS_TEXT = { waiting: 'waiting on you', running: 'running', review: 'to review', done: 'done', idle: 'idle' };
-  const ago = (sec, now) => {
-    if (!sec) return '';
-    const d = Math.max(0, (now || Date.now() / 1000) - sec);
-    if (d < 45) return 'now';
-    if (d < 3600) return Math.round(d / 60) + 'm';
-    if (d < 86400) return Math.round(d / 3600) + 'h';
-    return Math.round(d / 86400) + 'd';
+  const ago = (sec, now, lang) => C.relTime(sec, now, lang);
+  const AGENTS = { claude: 'Claude', codex: 'Codex', kiro: 'Kiro', jade: 'Jade' };
+  const agentOf = (b) => { const k = String(b || '').toLowerCase().split(/[^a-z]/)[0]; return AGENTS[k] ? k : 'jade'; };
+  /** Hint under a project: "Ocultando 2 worktrees descobertas" (pt) / "Hiding 2 discovered worktrees" (en). */
+  const hintText = (n, lang) => (/^pt/i.test(lang || '')
+    ? `Ocultando ${n} worktree${n === 1 ? '' : 's'} descoberta${n === 1 ? '' : 's'}`
+    : `Hiding ${n} discovered worktree${n === 1 ? '' : 's'}`);
+  const pillText = (n, lang) => (/^pt/i.test(lang || '') ? `${n} worktree${n === 1 ? '' : 's'} ocultas` : `${n} hidden worktree${n === 1 ? '' : 's'}`);
+  // 16px line icons, one entry per icon: [tag, attributes]. Drawn with createElementNS, so no markup string is ever parsed.
+  const ICONS = {
+    branch: [['circle', { cx: 4.5, cy: 3.5, r: 1.6 }], ['circle', { cx: 4.5, cy: 12.5, r: 1.6 }], ['circle', { cx: 11.5, cy: 5.5, r: 1.6 }], ['path', { d: 'M4.5 5.1v5.8M11.5 7.1c0 3-7 1.6-7 3.8' }]],
+    home: [['path', { d: 'M2.5 7.5 8 2.8l5.5 4.7M4 6.8v6.2h8V6.8M6.8 13V9.5h2.4V13' }]],
+    chevron: [['path', { d: 'm6 3.5 4.5 4.5L6 12.5' }]],
+    dots: [['circle', { cx: 3.5, cy: 8, r: 0.9 }], ['circle', { cx: 8, cy: 8, r: 0.9 }], ['circle', { cx: 12.5, cy: 8, r: 0.9 }]],
+    plus: [['path', { d: 'M8 3v10M3 8h10' }]],
+    check: [['path', { d: 'm3.5 8.5 3 3 6-7' }]],
+    x: [['path', { d: 'm4 4 8 8M12 4l-8 8' }]],
+    gear: [['circle', { cx: 8, cy: 8, r: 2.2 }], ['path', { d: 'M8 1.8v1.9M8 12.3v1.9M1.8 8h1.9M12.3 8h1.9M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M12.4 3.6l-1.3 1.3M4.9 11.1l-1.3 1.3' }]],
+    help: [['circle', { cx: 8, cy: 8, r: 6 }], ['path', { d: 'M6.3 6.2a1.8 1.8 0 1 1 2.6 1.6c-.6.4-.9.8-.9 1.5M8 11.4v.1' }]],
+    refresh: [['path', { d: 'M13 5.5A5.2 5.2 0 0 0 3.4 6M3 2.8V6h3.2M3 10.5A5.2 5.2 0 0 0 12.6 10M13 13.2V10H9.8' }]],
+    layout: [['rect', { x: 2.5, y: 3, width: 11, height: 10, rx: 1.5 }], ['path', { d: 'M2.5 6.5h11M2.5 9.8h11' }]],
+    // the four agents: small original marks, not the vendors' logos
+    claude: [['path', { d: 'M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4' }]],
+    codex: [['path', { d: 'M8 1.8 13.4 5v6L8 14.2 2.6 11V5z' }], ['path', { d: 'm6 6.6 1.8 1.4L6 9.4M8.8 9.6h1.7' }]],
+    kiro: [['path', { d: 'M3.5 13.5V7a4.5 4.5 0 0 1 9 0v6.5l-1.8-1.3-1.4 1.3-1.3-1.3-1.3 1.3-1.4-1.3z' }], ['path', { d: 'M6.4 7v1.2M9.6 7v1.2' }]],
+    jade: [['path', { d: 'M8 1.8 13.5 8 8 14.2 2.5 8z' }], ['path', { d: 'M8 5.2 10.4 8 8 10.8 5.6 8z' }]],
   };
   /** "2 up 1 down" as arrows: ahead and behind its base. Empty when both are 0. */
   const aheadBehind = (w) => [w.ahead ? '\u2191' + w.ahead : '', w.behind ? '\u2193' + w.behind : ''].filter(Boolean).join(' ');
-  const railWidth = (rail) => (rail.collapsed ? 40 : (rail.density === 'compact' ? 248 : 296));
+  const railWidth = (rail) => (rail.collapsed ? 40 : (rail.density === 'compact' ? 264 : 320));
 
-  const lib = { ago, aheadBehind, railWidth, STATUS_TEXT };
+  const lib = { ago, aheadBehind, railWidth, STATUS_TEXT, agentOf, hintText, pillText, ICONS };
 
   lib.mount = function mount(win, doc) {
     const api = win.jade;
@@ -34,6 +53,14 @@
     if (!app) return;
     const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; };
     const toast = (t) => { if (hub.toast) hub.toast(t); };
+    const lang = () => (P.demo && P.demo.lang) || (win.navigator && win.navigator.language) || doc.documentElement.lang || 'en';
+    const NS = 'http://www.w3.org/2000/svg';
+    const ico = (name, cls) => {
+      const s = doc.createElementNS(NS, 'svg');
+      s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'pr-ico' + (cls ? ' ' + cls : ''));
+      (ICONS[name] || []).forEach(([tag, at]) => { const n = doc.createElementNS(NS, tag); Object.keys(at).forEach((k) => n.setAttribute(k, String(at[k]))); s.appendChild(n); });
+      return s;
+    };
     async function call(name, p) {
       const r = await api[name](p);
       if (!r || !r.ok) throw new Error((r && r.error) || 'request failed');
@@ -52,7 +79,8 @@
     const list = el('ul', 'pr-tree'); list.setAttribute('role', 'tree'); list.setAttribute('aria-label', 'Projects and worktrees');
     const filter = el('input', 'pr-filter'); filter.type = 'search'; filter.placeholder = 'Filter projects, branches, chats'; filter.setAttribute('aria-label', 'Filter projects'); filter.autocomplete = 'off';
     const strip = el('div', 'pr-strip');
-    rail.appendChild(strip); rail.appendChild(head); rail.appendChild(filter); rail.appendChild(list);
+    const foot = el('div', 'pr-foot');
+    rail.appendChild(strip); rail.appendChild(head); rail.appendChild(filter); rail.appendChild(list); rail.appendChild(foot);
     app.appendChild(rail);
 
     function applyDock() {
@@ -175,13 +203,29 @@
     ];
     const projMenu = (p) => [
       { label: 'New workspace', run: () => newWorkspace(p) }, { label: 'Edit (name, group, color)', run: () => editProject(p) },
+      ...((n) => (n ? [{ label: (p.showHidden ? 'Hide' : 'Show') + ' discovered worktrees (' + n + ')', run: () => dispatch({ type: 'hidden', id: p.id, open: !p.showHidden }) }] : []))(C.hiddenOf(treesNow()[p.path]).length),
       ...(hub.projectMenu || []).map((f) => f(p)).filter(Boolean), // features/knowledge.js adds "Project settings"
       { label: 'Reveal in folder', run: () => call('projectReveal', { path: p.path }).catch((e) => toast(e.message)) }, '-', { label: 'Remove from list', danger: true, run: () => removeProject(p) },
     ];
     const groupMenu = (g) => [{ label: 'Rename group (F2)', run: () => renameGroup(g) }, { label: 'Delete group', danger: true, run: () => removeGroup(g) }];
 
     // -- drawing -----------------------------------------------------------------------------------------------------------------
-    const iconBtn = (text, label, fn, cls) => { const b = el('button', 'pr-btn' + (cls ? ' ' + cls : ''), text); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.addEventListener('click', (e) => { e.stopPropagation(); fn(e); }); return b; };
+    // `glyph` is a text glyph or the name of an icon in ICONS
+    const iconBtn = (glyph, label, fn, cls) => {
+      const b = el('button', 'pr-btn' + (cls ? ' ' + cls : '')); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label);
+      if (ICONS[glyph]) b.appendChild(ico(glyph)); else b.textContent = glyph;
+      b.addEventListener('click', (e) => { e.stopPropagation(); fn(e); }); return b;
+    };
+    function paintFoot() {
+      const r = cur().rail;
+      foot.textContent = '';
+      foot.appendChild(iconBtn('gear', 'Settings', () => { if (hub.openPage) hub.openPage('settings'); }));
+      foot.appendChild(iconBtn('help', 'Keyboard shortcuts and help', () => { if (hub.openPage) hub.openPage('shortcuts'); }));
+      foot.appendChild(el('span', 'pr-grow'));
+      foot.appendChild(iconBtn('refresh', 'Refresh projects and worktrees', () => { if (P.demo) return; loadTrees(); }));
+      const dens = iconBtn('layout', r.density === 'compact' ? 'Comfortable density' : 'Compact density', () => dispatch({ type: 'rail', density: r.density === 'compact' ? 'comfortable' : 'compact' }), r.density === 'compact' ? 'on' : '');
+      dens.setAttribute('aria-pressed', String(r.density === 'compact')); foot.appendChild(dens);
+    }
     function paintHead() {
       const r = cur().rail;
       head.textContent = '';
@@ -189,8 +233,6 @@
       const acts = el('span', 'pr-acts');
       acts.appendChild(iconBtn('+', 'Add project (choose a folder, or drop one here)', addProject, 'pr-add'));
       acts.appendChild(iconBtn('\u25a4', 'New group', newGroup));
-      const dens = iconBtn(r.density === 'compact' ? '\u2630' : '\u2261', r.density === 'compact' ? 'Comfortable density' : 'Compact density', () => dispatch({ type: 'rail', density: r.density === 'compact' ? 'comfortable' : 'compact' }));
-      acts.appendChild(dens);
       const act = iconBtn('\u25cf', 'Only active worktrees (running, waiting, to review)', () => dispatch({ type: 'rail', onlyActive: !r.onlyActive }), r.onlyActive ? 'on' : '');
       act.setAttribute('aria-pressed', String(r.onlyActive)); acts.appendChild(act);
       acts.appendChild(iconBtn(r.side === 'right' ? '\u00bb' : '\u00ab', 'Collapse the rail', () => dispatch({ type: 'rail', collapsed: true })));
@@ -211,23 +253,39 @@
       if (r.kind === 'group') {
         const open = !r.g.collapsed;
         b.setAttribute('aria-expanded', String(open));
-        b.appendChild(el('span', 'pr-caret', open ? '\u25be' : '\u25b8'));
+        b.classList.toggle('closed', !open);
+        b.appendChild(ico('branch', 'pr-gico'));
         b.appendChild(el('span', 'pr-gname', r.label));
         b.appendChild(el('span', 'pr-count', r.count));
         if (r.waiting) { const w = el('span', 'pr-badge', r.waiting); w.title = r.waiting + ' waiting on you'; b.appendChild(w); }
-        b.appendChild(iconBtn('\u22ef', 'Group menu', (e) => showMenu(e.currentTarget, groupMenu(r.g))));
+        const hov = el('span', 'pr-hov');
+        hov.appendChild(iconBtn('dots', 'Group menu', (e) => showMenu(e.currentTarget, groupMenu(r.g))));
+        hov.appendChild(iconBtn('chevron', open ? 'Collapse the group ' + r.label : 'Expand the group ' + r.label, () => r.act(), 'pr-chev'));
+        b.appendChild(hov);
         r.act = () => dispatch({ type: 'collapse', id: r.g.id, collapsed: open });
         r.rename = () => renameGroup(r.g);
         b.draggable = true;
       } else if (r.kind === 'project') {
         const open = !r.p.collapsed;
         b.setAttribute('aria-expanded', String(open));
-        b.appendChild(el('span', 'pr-caret', open ? '\u25be' : '\u25b8'));
-        const chip = el('span', 'pr-chip'); chip.style.background = r.p.color; b.appendChild(chip);
+        b.classList.toggle('closed', !open);
+        const chip = el('span', 'pr-chip'); chip.style.background = C.badgeColor(r.p);
+        const icon = r.tree && typeof r.tree.icon === 'string' && /^data:image\/(png|x-icon|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(r.tree.icon) ? r.tree.icon : '';
+        if (icon) { chip.classList.add('img'); const im = doc.createElement('img'); im.alt = ''; im.src = icon; im.draggable = false; chip.appendChild(im); } else chip.textContent = C.badgeLetter(r.p.name);
+        b.appendChild(chip);
         const nm = el('span', 'pr-pname', r.label); nm.title = r.p.path; b.appendChild(nm);
         if (r.waiting) { const w = el('span', 'pr-badge', r.waiting); w.title = r.waiting + ' waiting on you'; b.appendChild(w); }
-        b.appendChild(iconBtn('+', 'New workspace in ' + r.p.name + ' (worktree, branch and chat)', () => newWorkspace(r.p), 'pr-plus'));
-        b.appendChild(iconBtn('\u22ef', 'Project menu', (e) => showMenu(e.currentTarget, projMenu(r.p))));
+        if (r.many) {
+          const pill = el('button', 'pr-pill' + (r.p.showHidden ? ' on' : ''), pillText(r.hidden, lang())); pill.type = 'button';
+          pill.setAttribute('aria-pressed', String(!!r.p.showHidden)); pill.title = r.p.showHidden ? 'Hide the discovered worktrees' : 'Show the discovered worktrees';
+          pill.addEventListener('click', (e) => { e.stopPropagation(); dispatch({ type: 'hidden', id: r.p.id, open: !r.p.showHidden }); });
+          b.appendChild(pill);
+        }
+        const hov = el('span', 'pr-hov');
+        hov.appendChild(iconBtn('chevron', open ? 'Collapse ' + r.p.name : 'Expand ' + r.p.name, () => r.act(), 'pr-chev'));
+        hov.appendChild(iconBtn('dots', 'Project menu', (e) => showMenu(e.currentTarget, projMenu(r.p))));
+        hov.appendChild(iconBtn('plus', 'New workspace in ' + r.p.name + ' (worktree, branch and chat)', () => newWorkspace(r.p), 'pr-plus'));
+        b.appendChild(hov);
         r.act = () => dispatch({ type: 'collapse', id: r.p.id, collapsed: open });
         r.rename = () => editProject(r.p);
         b.draggable = true;
@@ -236,22 +294,42 @@
         const w = r.wt;
         const live = liveInfo();
         if (C.norm(live.path) === C.norm(w.path)) b.classList.add('current');
-        b.appendChild(el('span', 'pr-dot d-' + r.status)).title = STATUS_TEXT[r.status];
-        const body = el('span', 'pr-wbody');
-        const line1 = el('span', 'pr-wline');
-        line1.appendChild(el('span', 'pr-wname', w.main && !w.name ? 'main checkout' : (w.main ? w.name + ' (main)' : w.name)));
-        if (w.branch) line1.appendChild(el('span', 'pr-branch', w.branch));
-        body.appendChild(line1);
-        const meta = [w.changed ? `${w.changed} changed` : '', aheadBehind(w), ago(w.last), STATUS_TEXT[r.status]].filter(Boolean).join(' \u00b7 ');
-        body.appendChild(el('span', 'pr-meta', meta));
-        (w.repos || []).forEach((rp) => body.appendChild(el('span', 'pr-repo', `${rp.name} \u00b7 ${rp.branch} \u00b7 ${rp.changed ? rp.changed + ' changed' : 'clean'}`)));
-        b.appendChild(body);
-        b.appendChild(iconBtn('\u22ef', 'Worktree menu', (e) => showMenu(e.currentTarget, wtMenu(w))));
+        if (r.stale) b.classList.add('stale');
+        const bi = ico('branch', 'pr-bico s-' + r.status); bi.setAttribute('role', 'img'); bi.removeAttribute('aria-hidden'); bi.setAttribute('aria-label', STATUS_TEXT[r.status]);
+        b.appendChild(bi);
+        const label = C.wtLabel(w);
+        const nm = el('span', 'pr-wname', label); nm.title = [label, w.branch && w.branch !== label ? w.branch : '', w.changed ? `${w.changed} changed` : '', aheadBehind(w), STATUS_TEXT[r.status]].filter(Boolean).join(' \u00b7 ');
+        b.appendChild(nm);
+        if (w.main) { const h = ico('home', 'pr-home'); h.setAttribute('role', 'img'); h.removeAttribute('aria-hidden'); h.setAttribute('aria-label', 'Main checkout'); b.appendChild(h); }
+        if (w.ahead > 0) { const ab = el('span', 'pr-ahead'); ab.appendChild(ico('branch')); ab.appendChild(el('span', '', w.ahead)); ab.title = w.ahead + ' commit' + (w.ahead === 1 ? '' : 's') + ' ahead of ' + (w.base || 'base'); b.appendChild(ab); }
+        const tm = ago(w.last, undefined, lang());
+        if (tm) b.appendChild(el('span', 'pr-time', tm));
+        const hov = el('span', 'pr-hov');
+        hov.appendChild(iconBtn('dots', 'Worktree menu', (e) => showMenu(e.currentTarget, wtMenu(w))));
+        b.appendChild(hov);
         r.act = () => openWt(w);
-        b.setAttribute('aria-label', `${w.name || 'main checkout'}, ${w.branch}, ${STATUS_TEXT[r.status]}, ${w.changed} changed files`);
+        b.setAttribute('aria-label', `${label}, ${w.branch}, ${STATUS_TEXT[r.status]}, ${w.changed} changed files${w.main ? ', main checkout' : ''}${w.ahead > 0 ? ', ' + w.ahead + ' ahead' : ''}`);
+      } else if (r.kind === 'hint') {
+        li.classList.add('k-hint');
+        b.classList.add('pr-hint-row');
+        b.setAttribute('aria-expanded', String(r.open));
+        const ch = ico('chevron', 'pr-hchev' + (r.open ? ' open' : ''));
+        const txt = el('span', 'pr-htext', r.open ? (/^pt/i.test(lang()) ? `Mostrando ${r.hidden} worktree${r.hidden === 1 ? '' : 's'} descoberta${r.hidden === 1 ? '' : 's'}` : `Showing ${r.hidden} discovered worktree${r.hidden === 1 ? '' : 's'}`) : hintText(r.hidden, lang()));
+        b.appendChild(txt); b.appendChild(ch);
+        const x = iconBtn('x', 'Dismiss this hint', () => dispatch({ type: 'hidden', id: r.p.id, dismissed: true, open: false }), 'pr-hx');
+        if (!r.open) b.appendChild(x);
+        r.act = () => dispatch({ type: 'hidden', id: r.p.id, open: !r.open });
+        b.setAttribute('aria-label', txt.textContent + (r.open ? ' (press Enter to hide them)' : ' (press Enter to show them)'));
       } else if (r.kind === 'session') {
-        b.appendChild(el('span', 'pr-sess', r.label));
-        if (r.session.live) b.appendChild(el('span', 'pr-meta', 'open'));
+        const h = r.session;
+        const ag = agentOf(h.backend);
+        const mark = ico(h.live ? 'dots' : 'check', 'pr-smark' + (h.live ? ' live' : '')); b.appendChild(mark);
+        const ai = ico(ag, 'pr-agent a-' + ag); ai.setAttribute('role', 'img'); ai.removeAttribute('aria-hidden'); ai.setAttribute('aria-label', AGENTS[ag]); b.appendChild(ai);
+        const t = el('span', 'pr-sess'); t.appendChild(doc.createTextNode(r.label)); t.appendChild(el('span', 'pr-sagent', ' - ' + AGENTS[ag])); b.appendChild(t);
+        if (h.model) b.appendChild(el('span', 'pr-chipm', h.model)).title = h.model;
+        const tm = ago(C.toSec(h.time), undefined, lang());
+        if (tm) b.appendChild(el('span', 'pr-time', tm));
+        b.setAttribute('aria-label', `${r.label}, ${AGENTS[ag]}${h.model ? ', ' + h.model : ''}${h.live ? ', open' : ''}`);
         r.act = () => { if (P.demo) return; if (hub.closePage && hub.currentPage && hub.currentPage() !== 'chat') hub.closePage(); if (hub.actions && hub.actions.openSession) hub.actions.openSession(r.session.id).catch((e) => toast(e.message)); };
       } else {
         b.appendChild(el('span', 'pr-sess more', r.label));
@@ -265,6 +343,7 @@
     function paint() {
       applyDock();
       paintHead();
+      paintFoot();
       const rs = C.rows(cur(), { trees: treesNow(), history: historyNow(), live: liveInfo(), filter: P.filter, onlyActive: cur().rail.onlyActive, expanded: P.expanded });
       P.rows = rs;
       if (!rs.some((r) => r.id === P.focus)) P.focus = rs.length ? rs[0].id : '';

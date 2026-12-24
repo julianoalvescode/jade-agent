@@ -233,6 +233,34 @@ class WorkspaceCase(unittest.TestCase):
         empty.mkdir()
         self.assertEqual(ws.project_tree(empty)["worktrees"], [])
 
+    def test_project_tree_hides_foreign_worktrees_and_reports_titles(self):
+        e = ws.create(self.repo, "feat", None)
+        git(self.repo, "worktree", "add", "-q", "-b", "side", str(self.base / "foreign"))
+        rows = {r["name"]: r for r in ws.project_tree(self.repo)["worktrees"]}
+        self.assertEqual((rows["proj"]["hidden"], rows["feat"]["hidden"], rows["foreign"]["hidden"]), (False, False, True))
+        self.assertEqual(rows["proj"]["title"], "init")
+        self.assertEqual(rows["feat"]["workspaceId"], e["id"])
+
+    def test_repo_icon_is_found_inside_the_repo_only_and_capped(self):
+        self.assertEqual(ws.find_repo_icon(self.repo), "")
+        (self.repo / "logo.svg").write_text("<svg/>")
+        self.assertTrue(ws.find_repo_icon(self.repo).startswith("data:image/svg+xml;base64,"))
+        (self.repo / ".jade").mkdir()
+        (self.repo / ".jade" / "icon.png").write_bytes(b"\x89PNG")
+        self.assertTrue(ws.find_repo_icon(self.repo).startswith("data:image/png;base64,"), "the .jade icon wins")
+        (self.repo / ".jade" / "icon.png").write_bytes(b"x" * (ws.MAX_ICON_BYTES + 1))
+        self.assertTrue(ws.find_repo_icon(self.repo).startswith("data:image/svg+xml"), "an oversized file is skipped")
+        self.assertEqual(ws.project_tree(self.repo)["icon"][:15], "data:image/svg+")
+
+    def test_repo_icon_ignores_a_link_that_leaves_the_repo(self):
+        outside = self.base / "secret.png"
+        outside.write_bytes(b"\x89PNG")
+        try:
+            os.symlink(outside, self.repo / "favicon.png")
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks are not available")
+        self.assertEqual(ws.find_repo_icon(self.repo), "")
+
 
 class PorcelainParserTests(unittest.TestCase):
     TEXT = ("worktree C:/work/app\nHEAD 1111111111111111111111111111111111111111\nbranch refs/heads/main\n\n"

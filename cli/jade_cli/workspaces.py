@@ -406,6 +406,9 @@ def push_branch(wid) -> dict:
 
 # -- project tree (the Projects rail) ------------------------------------------------------------
 MAX_TREE_ROWS = 30
+MAX_ICON_BYTES = 32 * 1024
+# repo-root files the rail may show as the project badge, first match wins: (name, mime type)
+ICON_FILES = ((".jade/icon.png", "image/png"), ("favicon.ico", "image/x-icon"), ("favicon.png", "image/png"), ("logo.svg", "image/svg+xml"), ("logo.png", "image/png"))
 
 
 def parse_worktree_porcelain(text: str) -> list[dict]:
@@ -456,6 +459,33 @@ def _last_activity(path: Path, files: list[dict], branch: str, repo: Path) -> fl
     return last
 
 
+def find_repo_icon(root: Path) -> str:
+    """A `data:` URL for the project's own icon (see ICON_FILES), or '' when there is none. The file must resolve to a regular file
+    INSIDE the repo (a symlink pointing out is ignored) and be at most MAX_ICON_BYTES; it is only ever shown through <img>."""
+    import base64
+    try:
+        base = root.resolve()
+    except OSError:
+        return ""
+    for rel, mime in ICON_FILES:
+        try:
+            p = (base / rel).resolve()
+            p.relative_to(base)
+            if not p.is_file() or p.stat().st_size > MAX_ICON_BYTES:
+                continue
+            data = p.read_bytes()
+        except (OSError, ValueError):
+            continue
+        if data:
+            return f"data:{mime};base64," + base64.b64encode(data).decode("ascii")
+    return ""
+
+
+def _commit_title(path: Path) -> str:
+    rc, o, _ = _git(["log", "-1", "--format=%s"], path)
+    return o.strip()[:120] if rc == 0 else ""
+
+
 def project_tree(root: Path) -> dict:
     """The worktrees of one project folder: its main checkout, every Jade workspace and any other `git worktree list` entry, each with
     branch, changed files, ahead/behind its base and last activity. A parent folder with several repositories is one project: its
@@ -478,8 +508,10 @@ def project_tree(root: Path) -> dict:
             rows.append({"path": str(p), "name": e["name"] if e else (top.name if i == 0 else p.name), "branch": w["branch"] or "(detached)", "main": i == 0,
                          "workspaceId": e["id"] if e else "", "base": base if i else "", "changed": len(files), "ahead": ahead, "behind": behind,
                          "last": max(_last_activity(p, files, w["branch"], top) if exists else 0.0, float(e.get("touched") or 0) if e else 0.0),
-                         "mergedAt": e.get("merged_at", 0) if e else 0, "locked": w["locked"], "missing": not exists or w["prunable"], "repos": []})
-        return {"root": str(root), "multi": False, "worktrees": rows}
+                         "mergedAt": e.get("merged_at", 0) if e else 0, "locked": w["locked"], "missing": not exists or w["prunable"], "repos": [],
+                         # a `git worktree list` entry Jade did not create: the rail hides it until asked
+                         "hidden": bool(i and not e), "title": _commit_title(p) if exists else ""})
+        return {"root": str(root), "multi": False, "worktrees": rows, "icon": find_repo_icon(top)}
     repos = scan_repos(root)
     if not repos:
         return {"root": str(root), "multi": False, "worktrees": [], "error": "not a git repository"}
@@ -490,12 +522,12 @@ def project_tree(root: Path) -> dict:
         nested.append({"name": r.name, "branch": current_branch(r) or "(detached)", "changed": len(files)})
         last = max(last, _last_activity(r, files, current_branch(r), r))
     rows.append({"path": str(root), "name": root.name, "branch": "", "main": True, "workspaceId": "", "base": "", "changed": changed, "ahead": 0, "behind": 0,
-                 "last": last, "mergedAt": 0, "locked": False, "missing": False, "repos": nested})
+                 "last": last, "mergedAt": 0, "locked": False, "missing": False, "repos": nested, "hidden": False, "title": ""})
     for e in entries:
         if e.get("project") != str(root) or e.get("archived"):
             continue
         f = facts(e)
         rows.append({"path": e["path"], "name": e["name"], "branch": e["branch"], "main": False, "workspaceId": e["id"], "base": f["base"], "changed": f["changed"],
                      "ahead": f["ahead"], "behind": 0, "last": f["last"], "mergedAt": f["mergedAt"], "locked": False, "missing": not f["exists"],
-                     "repos": [{"name": r["name"], "branch": e["branch"], "changed": r["changed"]} for r in f["repos"]]})
-    return {"root": str(root), "multi": True, "worktrees": rows[:MAX_TREE_ROWS]}
+                     "repos": [{"name": r["name"], "branch": e["branch"], "changed": r["changed"]} for r in f["repos"]], "hidden": False, "title": ""})
+    return {"root": str(root), "multi": True, "worktrees": rows[:MAX_TREE_ROWS], "icon": find_repo_icon(root)}
