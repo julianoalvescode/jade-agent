@@ -1,5 +1,6 @@
 'use strict';
 // Every payload that comes from the renderer is validated here before it reaches the engine or the OS.
+const path = require('node:path');
 const { parsePreviewInput, checkCommand } = require('./verify');
 const BACKENDS = ['claude', 'codex', 'kiro', 'gemini', 'opencode', 'copilot', 'aider', 'goose', 'amp', 'qwen', 'grok', 'custom', 'api']; // the bridge CLIs + the API key path
 const ACCESS = ['read', 'edit', 'yolo'];
@@ -226,6 +227,20 @@ const UI_SETTINGS = {
   adoProject: (v) => plainLine(v, 'adoProject', 100),
   autoReview: (v) => { if (typeof v !== 'boolean') bad('autoReview must be true or false'); return v; },
   recallPast: (v) => { if (typeof v !== 'boolean') bad('recallPast must be true or false'); return v; },
+  // "Let Jade control the app" (app control, docs/adr/0004-app-control.md): on by default; appControlProjects is a per-project override
+  appControl: (v) => { if (typeof v !== 'boolean') bad('appControl must be true or false'); return v; },
+  appControlProjects: (v) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) bad('appControlProjects must be an object');
+    const keys = Object.keys(v);
+    if (keys.length > 200) bad('appControlProjects has too many entries');
+    const out = {};
+    for (const k of keys) {
+      if (typeof k !== 'string' || k.length > 1024 || /[\u0000-\u001f]/.test(k) || !(path.isAbsolute(k))) bad('appControlProjects keys must be absolute paths');
+      if (typeof v[k] !== 'boolean') bad('appControlProjects values must be true or false');
+      out[k] = v[k];
+    }
+    return out;
+  },
 };
 
 function memoryList(p) {

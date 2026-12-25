@@ -3,52 +3,6 @@
   "repo": "julianoalvescode/jade-agent",
   "releases": [
     {
-      "tag": "desktop-v2.6.2",
-      "name": "Jade Desktop 2.6.2",
-      "kind": "desktop",
-      "published": "2026-12-24T21:10:33Z",
-      "prerelease": false,
-      "url": "https://github.com/julianoalvescode/jade-agent/releases/tag/desktop-v2.6.2",
-      "body": "Jade Desktop 2.6.2\n\n| System | File |\n|---|---|\n| Windows (installer) | `Jade.Setup.2.6.2.exe` |\n| Windows (portable) | `Jade.2.6.2.exe` |\n| macOS Apple Silicon (M1 and later) | `Jade-2.6.2-arm64.dmg` |\n| macOS Intel | `Jade-2.6.2-x64.dmg` |\n| Linux x64 (any distro) | `Jade-2.6.2-x86_64.AppImage` |\n| Linux x64 (Debian, Ubuntu) | `jade-desktop_2.6.2_amd64.deb` |\n\nNeeds Python 3.10+ and one AI logged in (Claude Code, Codex or Kiro).\nThe builds are unsigned: on Windows SmartScreen asks you to confirm; on macOS right-click Jade.app and choose Open the first time; on Linux run `chmod +x` on the AppImage.\nSHA-256 hashes are in SHA256SUMS.txt.",
-      "assets": [
-        {
-          "name": "Jade-2.6.2-arm64.dmg",
-          "size": 127019539,
-          "url": "https://github.com/julianoalvescode/jade-agent/releases/download/desktop-v2.6.2/Jade-2.6.2-arm64.dmg"
-        },
-        {
-          "name": "Jade-2.6.2-x64.dmg",
-          "size": 131195463,
-          "url": "https://github.com/julianoalvescode/jade-agent/releases/download/desktop-v2.6.2/Jade-2.6.2-x64.dmg"
-        },
-        {
-          "name": "Jade-2.6.2-x86_64.AppImage",
-          "size": 132066520,
-          "url": "https://github.com/julianoalvescode/jade-agent/releases/download/desktop-v2.6.2/Jade-2.6.2-x86_64.AppImage"
-        },
-        {
-          "name": "jade-desktop_2.6.2_amd64.deb",
-          "size": 106831064,
-          "url": "https://github.com/julianoalvescode/jade-agent/releases/download/desktop-v2.6.2/jade-desktop_2.6.2_amd64.deb"
-        },
-        {
-          "name": "Jade.2.6.2.exe",
-          "size": 114757730,
-          "url": "https://github.com/julianoalvescode/jade-agent/releases/download/desktop-v2.6.2/Jade.2.6.2.exe"
-        },
-        {
-          "name": "Jade.Setup.2.6.2.exe",
-          "size": 126353832,
-          "url": "https://github.com/julianoalvescode/jade-agent/releases/download/desktop-v2.6.2/Jade.Setup.2.6.2.exe"
-        },
-        {
-          "name": "SHA256SUMS.txt",
-          "size": 528,
-          "url": "https://github.com/julianoalvescode/jade-agent/releases/download/desktop-v2.6.2/SHA256SUMS.txt"
-        }
-      ]
-    },
-    {
       "tag": "desktop-v2.6.1",
       "name": "Jade Desktop 2.6.1",
       "kind": "desktop",
@@ -208,7 +162,6 @@
     }
   ],
   "tags": [
-    "desktop-v2.6.2",
     "desktop-v2.6.1",
     "desktop-v2.6.0",
     "desktop-v2.4.0",

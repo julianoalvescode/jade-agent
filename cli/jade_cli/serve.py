@@ -115,6 +115,10 @@ class EventConsole:
     def tool_call(self, name, detail=""):
         self.emit({"event": "tool_call", "name": name, "detail": detail})
 
+    def app_action(self, name, summary="", args=None, status="done", result="", page=""):
+        """One compact card in the chat: Jade used the app (desktop/renderer/features/appctl.js draws it)."""
+        self.emit({"event": "app_action", "name": name, "summary": redact(str(summary))[:300], "args": scrub(args or {}), "status": status, "result": redact(str(result))[:200], "page": page})
+
     def phase_tracker(self, current):
         if current is not None and 0 <= current < len(PHASES):
             self.emit({"event": "phase", "phase": current, "name": PHASES[current]})

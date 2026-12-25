@@ -558,6 +558,7 @@
     ];
     if (J.auto && J.auto.securityRow) p.appendChild(J.auto.securityRow());
     if (J.recall && J.recall.settingRow) p.appendChild(J.recall.settingRow());
+    if (J.appctl && J.appctl.settingRow) p.appendChild(J.appctl.settingRow()); // Let Jade control the app (features/appctl.js)
     cards.forEach(([mode, title, text]) => {
       const c = el('article', 'sec-card' + (mode === 'yolo' ? ' sec-yolo' : ''));
       const top = el('div', 'sec-top');

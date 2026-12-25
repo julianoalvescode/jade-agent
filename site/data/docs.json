@@ -113,6 +113,14 @@
       "file": "data/docs/adr/0003-jade-desktop.md",
       "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/adr/0003-jade-desktop.md",
       "order": 13
+    },
+    {
+      "slug": "adr/0004-app-control",
+      "title": "ADR 0004: App control (the agent drives Jade Desktop)",
+      "section": "Decisions",
+      "file": "data/docs/adr/0004-app-control.md",
+      "github": "https://github.com/julianoalvescode/jade-agent/blob/main/docs/adr/0004-app-control.md",
+      "order": 14
     }
   ],
   "images": {

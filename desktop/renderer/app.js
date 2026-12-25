@@ -272,6 +272,7 @@
       case 'tool_call': addTool(ev.name, ev.detail); break;
       case 'diff': addDiff(ev); break;
       case 'approval_request': addApproval(ev); break;
+      case 'app_action': closeAnswer(); JadeChat.settle('done'); if (hooks.appctl) append(hooks.appctl.card(ev)); break; // Jade used the app (features/appctl.js)
       case 'agents_plan': closeAnswer(); JadeChat.settle('done'); if (hooks.agents && !ev.compare) append(hooks.agents.card()); break; // a compare has its own card (features/auto.js)
       case 'critique': JadeChat.settle('done'); addCritique(ev); break;
       case 'verdict': JadeChat.settle('done'); addVerdict(ev); break;
@@ -487,6 +488,7 @@
   // Sends now, or queues as a steering message while a run is busy.
   async function deliver(text, files, team) {
     const paths = files || [];
+    hooks.emit('user:send');
     const body = paths.length ? text + '\n\nFiles (paths only):\n' + paths.map((p) => '- ' + p).join('\n') : text;
     addUser(text, paths);
     state.last = { text, files: paths, team: !!team };
