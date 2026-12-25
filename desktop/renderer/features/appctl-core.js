@@ -361,5 +361,5 @@
     return { handlers, buildTree: (o) => buildTree(doc, o) };
   }
 
-  return { create, buildTree, INTERACTIVE, RAILS };
+  return { create, buildTree, INTERACTIVE, HEADINGS, RAILS, SECRET_FIELD };
 }));

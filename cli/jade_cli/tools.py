@@ -17,7 +17,7 @@ MAX_READ = 200_000
 MAX_OUT = 20_000
 SKIP_DIRS = {".git", "node_modules", ".jade", "__pycache__", ".venv", "venv", "dist", "build", ".next"}
 READ_ONLY_TOOLS = {"list_dir", "read_file", "search", "git_status", "git_diff", "memory", "rag_context", "ask_user",
-                   "load_skill", "read_reference", "recall_search", "sessions_list", "session_read", "set_phase", "team_critique", "team_verdict"}
+                   "load_skill", "read_reference", "recall_search", "sessions_list", "session_read", "set_phase", "team_critique", "team_verdict", "app"}  # app: the desktop app itself enforces plan mode (appctl_tool.mode_of)
 
 
 class ToolError(Exception):
@@ -377,6 +377,12 @@ def t_device(sess, target: str = "", op: str = "", **kw) -> str:
     return device_tool.run(sess, target, op, **kw)
 
 
+def t_app(sess, action: str = "", args: dict | None = None) -> str:
+    from . import appctl_tool  # late: it imports ToolError from here
+
+    return appctl_tool.run(sess, action, args)
+
+
 def _s(props: dict, required: list | None = None) -> dict:
     return {"type": "object", "properties": props, "required": required or [], "additionalProperties": False}
 
@@ -391,6 +397,7 @@ TOOLS = {
     "run_command": (t_run_command, "Run a shell command in the project root. The user sees and approves it.", _s({"command": _STR, "timeout": {"type": "integer"}}, ["command"])),
     "run_script": (t_run_script, "Run a Python script that calls Jade's tools through `from jade_cli import rpc` (rpc.read_file, write_file, run, search, memory), so a multi-step pipeline costs no extra model turns. Pass `code` or the `path` of a project file. The user must approve the script; its writes and commands still ask as usual.", _s({"path": _STR, "code": _STR, "timeout": {"type": "integer"}})),
     "device": (t_device, "Look at and drive an Android emulator (target android: list, screenshot, tap, swipe, type, key) or, only if the user turned it on in Devices, the ONE window they picked (target computer: status, screenshot, click, type, key). Needs Jade Desktop running. Every action is approved by the user. A screenshot is saved as a PNG and the path is returned; x/y are pixels of that picture.", _s({"target": {"type": "string", "enum": ["android", "computer"]}, "op": _STR, "serial": _STR, "x": {"type": "integer"}, "y": {"type": "integer"}, "x1": {"type": "integer"}, "y1": {"type": "integer"}, "x2": {"type": "integer"}, "y2": {"type": "integer"}, "ms": {"type": "integer"}, "text": _STR, "key": _STR, "button": _STR, "double": {"type": "boolean"}}, ["target", "op"])),
+    "app": (t_app, "Drive Jade Desktop itself and show the user what you do: open any page, open a file at a line, use the Database page (connect, open a table, run SQL, read results), start or stop environments, run nano bots, create workspaces, run any command palette entry, take a screenshot, or read the current page as a tree of elements and click, type, choose, scroll or press keys by ref (ui_tree, ui_click, ui_type, ui_select, ui_scroll, ui_key). Pass action=list to see every action with its arguments and risk. Navigation and reads run directly; actions that change something ask the user first (plan mode only reads). Passwords and keys are never shown. The user can press Stop at any time. Needs Jade Desktop running.", _s({"action": _STR, "args": {"type": "object"}}, ["action"])),
     "git_status": (t_git_status, "git status --short --branch.", _s({})),
     "git_diff": (t_git_diff, "git diff (optionally staged).", _s({"staged": {"type": "boolean"}})),
     "memory": (t_memory, "jade-memory: command is brief|search|list|stats|where|status|add; args are CLI args.", _s({"command": _STR, "args": {"type": "array", "items": _STR}}, ["command"])),

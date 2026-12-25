@@ -27,6 +27,7 @@ function register(ctx) {
     const id = crypto.randomBytes(8).toString('hex');
     return stopper.guard(new Promise((resolve, reject) => {
       const timer = setTimeout(() => { pending.delete(id); reject(new Error('The app did not answer in time.')); }, ASK_TIMEOUT_MS);
+      if (timer.unref) timer.unref();
       pending.set(id, { resolve, reject, timer });
       send('jade:appctl', { id, name, args, risk, page: A.pageOf(name) });
     }));
@@ -85,7 +86,7 @@ function register(ctx) {
     }
   }
 
-  handle('jade:appctlStop', async () => { stopper.stop(); audit.add({ name: 'stop', risk: 'nav', status: 'done', result: 'The user pressed Stop.' }); return { stopped: true }; });
+  handle('jade:appctlStop', async () => { stopper.stop(); for (const w of pending.values()) clearTimeout(w.timer); pending.clear(); audit.add({ name: 'stop', risk: 'nav', status: 'done', result: 'The user pressed Stop.' }); return { stopped: true }; });
   handle('jade:appctlResume', async () => { stopper.resume(); return { stopped: false }; });
   handle('jade:appctlState', async () => ({ stopped: stopper.isStopped(), enabled: enabledFor(lastRoot) }));
   handle('jade:appctlAudit', async () => ({ items: audit.list(100) }));

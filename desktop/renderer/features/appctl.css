@@ -1,0 +1,24 @@
+/* Jade Desktop: "Jade is driving" (features/appctl.js). Tokens from styles.css only, 8-point grid. */
+.appctl-banner { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 32px); padding: 8px 8px 8px 16px; background: var(--blk); color: var(--strong); border: 1px solid var(--link); border-radius: 999px; box-shadow: 0 8px 24px color-mix(in srgb, var(--bg) 60%, transparent); }
+.appctl-banner[hidden] { display: none; }
+.appctl-banner.stopped { border-color: var(--danger); }
+.appctl-text { font: 600 14px var(--font-body); min-width: 0; overflow-wrap: anywhere; }
+.appctl-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--link); animation: appctl-pulse 1.4s ease-in-out infinite; }
+.appctl-banner.stopped .appctl-dot { background: var(--danger); animation: none; }
+@keyframes appctl-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .appctl-dot { animation: none; } }
+
+.appctl-hl { outline: 2px solid var(--link) !important; outline-offset: 2px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--link) 22%, transparent); transition: box-shadow .2s; }
+
+.appctl-card { display: flex; flex-direction: column; gap: 4px; padding: 8px 16px; margin: 8px 0; }
+.appctl-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.appctl-card-title { color: var(--strong); }
+.appctl-card-sum, .appctl-card-res { margin: 0; overflow-wrap: anywhere; }
+.appctl-card-row { display: flex; gap: 8px; }
+.appctl-card-row:empty { display: none; }
+
+.appctl-set { align-items: flex-start; }
+.appctl-set-col { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.appctl-proj { display: flex; align-items: center; gap: 8px; }
+.appctl-audit { margin: 0; padding: 8px 16px; list-style: none; max-height: 200px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); font-family: var(--font-mono); }
+.appctl-audit[hidden] { display: none; }

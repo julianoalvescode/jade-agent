@@ -5,6 +5,8 @@
   jade app workspace new <name>                a workspace (own git worktree and branch) for the open project
   jade app preview <url>                       open a local address (localhost, 127.0.0.1) in the Preview tab
   jade app status                              what the window shows (folder, AI, mode, busy)
+  jade app do <action|list> [--args JSON] [--mode plan|ask|auto|yolo] [--approved]   app control: any page, the Database page, environments,
+                                               the command palette, and the page as a tree of elements (see docs/adr/0004-app-control.md)
 
 The channel: Jade Desktop listens on 127.0.0.1 only (an ephemeral port) and writes <config dir>/app-channel.json with a random token
 for this run (mode 0600). This command reads that file and sends the token in an Authorization header. Without the file, or after
@@ -89,6 +91,11 @@ def add_parser(sub, com) -> None:
     make("status", "what the window shows")
     pv = make("preview", "open a local address in the Preview tab")
     pv.add_argument("url")
+    do = make("do", "run one app-control action (the same actions as the agent's `app` tool; `jade app do list` shows them)")
+    do.add_argument("name", help="action name, or 'list'")
+    do.add_argument("--args", default="{}", help="JSON object with the arguments")
+    do.add_argument("--mode", default="plan", choices=["plan", "ask", "auto", "yolo"], help="plan (default) only navigates and reads")
+    do.add_argument("--approved", action="store_true", help="the user approved this change (ask the user first)")
     ws = s.add_parser("workspace", parents=[com], help="workspaces")
     wsub = ws.add_subparsers(dest="ws_cmd", required=True)
     wn = wsub.add_parser("new", parents=[com], help="create a workspace for the open project")
@@ -117,6 +124,17 @@ def build_body(args) -> dict:
         if be and be != "auto":
             body["backend"] = be
         return body
+    if c == "do":
+        root = str(Path.cwd().resolve())
+        if args.name == "list":
+            return {"action": "appctl", "op": "list", "root": root}
+        try:
+            a = json.loads(args.args)
+        except ValueError:
+            raise ValueError("--args must be a JSON object") from None
+        if not isinstance(a, dict):
+            raise ValueError("--args must be a JSON object")
+        return {"action": "appctl", "op": "call", "name": args.name, "args": a, "mode": args.mode, "approved": bool(args.approved or args.mode == "yolo"), "root": root}
     if c == "workspace":
         return {"action": "workspace_new", "name": args.name}
     if c == "preview":
@@ -128,13 +146,17 @@ def cmd_app(args, out=None) -> int:
     out = out or sys.stdout
     try:
         body = build_body(args)
-        reply = send(body)
+        reply = send(body, timeout=150 if body["action"] == "appctl" else TIMEOUT)
     except ValueError as e:
         print(f"jade app: {e}", file=sys.stderr)
         return 1
     except ChannelError as e:
         print(f"jade app: {e}", file=sys.stderr)
         return 2
+    v0 = reply.get("value") if isinstance(reply.get("value"), dict) else {}
+    if reply.get("ok") and v0.get("needsApproval"):
+        print(f"jade app: this changes something ({v0.get('summary')}). Ask the user, then repeat with --approved.", file=sys.stderr)
+        return 3
     if getattr(args, "json", False):
         print(json.dumps(reply), file=out)
     elif reply.get("ok"):
