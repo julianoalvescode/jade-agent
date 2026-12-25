@@ -1,0 +1,50 @@
+/* Themed select (features/select.js). Theme variables only. Spacing on the 8-point grid (4 for hairlines). */
+.jsel-native { display: none !important; }
+
+/* the button that stands in for the native select; the doubled class wins over the old field classes (.field, .ws-input, ...) */
+.jsel-trigger.jsel-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; min-height: 32px; padding: 0 12px; background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius, 4px); font: inherit; text-align: left; cursor: pointer; max-width: 100%; }
+.jsel-trigger.jsel-trigger:hover:not(:disabled) { border-color: var(--link); }
+.jsel-trigger.jsel-trigger[aria-expanded="true"] { border-color: var(--link); }
+.jsel-trigger.jsel-trigger:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.jsel-trigger.jsel-trigger:disabled { opacity: 0.5; cursor: not-allowed; }
+.jsel-trigger[hidden] { display: none !important; }
+.jsel-trigger.field, .jsel-trigger.ws-input, .jsel-trigger.rt-input, .jsel-trigger.nano-input, .jsel-trigger.rpt-input, .jsel-trigger.rcl-input, .jsel-trigger.uag-input { min-height: 40px; }
+.jsel-trigger.ws-input, .jsel-trigger.nano-input { width: 100%; }
+.jsel-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jsel-value.jsel-placeholder { color: var(--muted); }
+.jsel-chev { flex: 0 0 auto; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.jsel-trigger[aria-expanded="true"] .jsel-chev { margin: 4px 4px 0 0; transform: rotate(225deg); border-color: var(--link); }
+
+/* the list */
+.jsel-pop { position: fixed; z-index: 900; display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; padding: 4px; background: var(--win); color: var(--text); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 32px color-mix(in srgb, var(--shadow) 50%, transparent); font: 400 13px/20px var(--font-body); }
+.jsel-search { flex: 0 0 auto; box-sizing: border-box; width: 100%; min-height: 32px; margin: 0 0 4px; padding: 0 12px; background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+.jsel-search::placeholder { color: var(--muted); }
+.jsel-search:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.jsel-list { flex: 1 1 auto; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
+.jsel-list::-webkit-scrollbar { display: block; width: 8px; }
+.jsel-list::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 8px; }
+.jsel-list::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-hover); }
+.jsel-group { padding: 8px 8px 4px; color: var(--muted); font: 600 11px/16px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.jsel-opt { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+.jsel-opt.jsel-active { background: var(--chip-hover); color: var(--strong); }
+.jsel-opt[aria-selected="true"] { color: var(--strong); font-weight: 600; }
+.jsel-opt[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.jsel-check { position: relative; flex: 0 0 16px; height: 16px; }
+.jsel-opt[aria-selected="true"] .jsel-check::after { content: ""; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px; border: solid var(--link); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.jsel-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jsel-sub { flex: 0 0 auto; padding: 0 8px; color: var(--muted); font: 400 11px/16px var(--font-mono); border: 1px solid var(--line); border-radius: 8px; }
+.jsel-empty { padding: 16px 8px; color: var(--muted); text-align: center; }
+.jsel-empty[hidden], .jsel-list[hidden] { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .jsel-pop { animation: jsel-in 120ms ease-out; }
+  .jsel-pop[data-side="up"] { animation-name: jsel-in-up; }
+  .jsel-chev { transition: transform 120ms ease-out; }
+}
+@keyframes jsel-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes jsel-in-up { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* where old rules sized the native element */
+.pacing-field .jsel-trigger { width: 160px; }
+html[data-font="s"] .jsel-opt { min-height: 40px; }
+@media (max-width: 880px) { .jsel-opt { min-height: 40px; } .jsel-pop { border-radius: 8px; } }
