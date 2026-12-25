@@ -121,6 +121,16 @@ Not included: Oracle, MongoDB and Redis (they need heavier drivers).
 
 With an API key Jade shows the diff of each edit with **Approve** and **Reject**. Delete, push, network and install commands always ask and never offer "always".
 
+### Jade controls the app
+
+Jade can use its own app and show you: open any page, open a file at a line, connect to a database and run SQL, start or stop an environment, run a nano bot, create a workspace, run any command palette entry, take a screenshot, or read the current page as a list of elements and click, type, choose, scroll and press keys. The page opens in place of the chat, the element Jade touches is outlined, a banner says "Jade is using the Database page" with **Back to chat** and **Stop**, and each action is a small card in the chat with **Show me**.
+
+- **Modes.** Plan only navigates and reads. Auto asks before anything that changes something (you can allow it for the session). YOLO (bridge CLIs only) does not ask, but the app's own rails stay: the Database page still shows its confirmation for destructive SQL and Jade cannot click it, read-only connections stay read-only, and Jade cannot change the permission mode.
+- **Secrets.** Passwords and keys are never shown to Jade. It cannot type into password fields.
+- **Settings > Security > Let Jade control the app.** On by default, with an override for each project, and the list of recent actions (the audit log).
+- **From a terminal or a bridged CLI:** `jade app do list` shows every action; `jade app do open_page --args '{"page":"db"}'`.
+- Design and the rules in [ADR 0004](adr/0004-app-control.md).
+
 ### The Jade CLI inside the app
 
 - **Jade CLI page** (sidebar, or Ctrl+K: *Open Jade CLI*): runs the interactive `jade` of the bundled engine in the open project, over pipes (no pseudo-terminal, no extra dependency). Output keeps the CLI's colors, mapped to Jade's palette. Type a task or a `/command`; Tab completes slash commands from the CLI's own list (`jade commands --json`). Sessions started here are saved in the same history folder as the terminal CLI, so they show in the sidebar, and sessions from either side can be continued. *Stop* ends the process; Ctrl+C-style interrupt is not available over pipes.

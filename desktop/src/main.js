@@ -330,7 +330,8 @@ function registerIpc() {
   require('./nano').register({ handle, call }); // nano bots: tiny helpers that run small tasks on any AI
   require('./pacing').register({ handle, call, getGateway: () => gatewayApi }); // pacing: weekly limit budget, alerts, Economy mode
   appCtl = require('./appctl').register({ handle, getWin: () => win, send, readSettings, writeSettings, userData: () => app.getPath('userData'), pickedFiles }); // the agent drives the app (ADR 0004)
-  anyAgents = require('./anyagents').register({ handle, call, getWin: () => win, send, version: app.getVersion(), extraHandlers: { ...devicesApi.handlers, ...appCtl.handlers } }); // usage, accounts, Custom CLI, `jade app` channel
+  anyAgents = require('./anyagents').register({ handle, call, getWin: () => win, send, version: app.getVersion(), extraHandlers: devicesApi.handlers });
+  Object.assign(anyAgents.handlers, appCtl.handlers); // the same channel carries the agent's app-control actions // usage, accounts, Custom CLI, `jade app` channel
   handle('jade:schedulesList', async () => scheduler.list());
   handle('jade:scheduleSave', async (p) => {
     const s = v.schedule(p);

@@ -96,8 +96,7 @@ def run(sess, action: str = "", args: dict | None = None) -> str:
             if not ok:
                 _emit(sess, name=action, summary=summary, args=args or {}, status="declined", result="The user declined.", page="")
                 return "ERROR: the user declined the app action"
-            body["approved"] = True
-            v = _send(body)
+            v = _send({**body, "approved": True})
     except ToolError as e:
         _emit(sess, name=action, summary=str(action), args=args or {}, status="failed", result=redact(str(e))[:200], page="")
         raise

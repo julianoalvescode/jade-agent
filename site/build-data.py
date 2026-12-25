@@ -43,7 +43,7 @@ DOC_ORDER = [
     ("install", "Start"), ("cli", "Start"), ("desktop", "Desktop"), ("desktop-themes", "Desktop"),
     ("gateway", "Desktop"), ("mcp", "Integrations"), ("connectors", "Integrations"),
     ("validation", "Quality"), ("evaluation-scenarios", "Quality"), ("orchestrator-prompt", "Quality"),
-    ("site", "Quality"), ("adr/0001-jade-cli", "Decisions"), ("adr/0002-bridge-backends", "Decisions"), ("adr/0003-jade-desktop", "Decisions"),
+    ("site", "Quality"), ("adr/0001-jade-cli", "Decisions"), ("adr/0002-bridge-backends", "Decisions"), ("adr/0003-jade-desktop", "Decisions"), ("adr/0004-app-control", "Decisions"),
 ]
 
 
