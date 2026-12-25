@@ -328,6 +328,7 @@ function registerIpc() {
   devicesApi = require('./devices').register({ handle, getWin: () => win, send, readSettings, writeSettings, userData: () => app.getPath('userData'), dialog, pickedFiles, desktopCapturer, screen, globalShortcut, BrowserWindow }); // emulators, simulators, computer use
   require('./nano').register({ handle, call }); // nano bots: tiny helpers that run small tasks on any AI
   require('./pacing').register({ handle, call, getGateway: () => gatewayApi }); // pacing: weekly limit budget, alerts, Economy mode
+  require('./api').register({ handle, readSettings, writeSettings, safeStorage: require('electron').safeStorage, userData: () => app.getPath('userData'), dialog, getWin: () => win }); // API client: send requests to the project's back end
   anyAgents = require('./anyagents').register({ handle, call, getWin: () => win, send, version: app.getVersion(), extraHandlers: devicesApi.handlers }); // usage, accounts, Custom CLI, `jade app` channel
   handle('jade:schedulesList', async () => scheduler.list());
   handle('jade:scheduleSave', async (p) => {
@@ -1126,6 +1127,7 @@ async function tour() {
     await require('./usagebar-tour').tourUsageBar({ js, until, shot });
     await require('./pacing-tour').tourPacing({ js, until, shot });
     await require('./nano-tour').tourNano({ js, until, shot });
+    await require('./api-tour').tourApi({ root: TOUR_ROOT, js, until, shot, record: (m) => console.error('[tour] failed', m) });
     await require('./polish-tour').tourShots({ js, shot, sleep, win, shotDir: SHOT_DIR });
   } catch (e) {
     console.error('[tour] failed', e);
