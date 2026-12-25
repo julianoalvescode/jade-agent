@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "bundleVersion": "2.6.2",
+  "bundleVersion": "2.7.0",
   "resolvedAt": "2026-10-07",
   "installer": "python-standard-library+git",
   "localSkills": [

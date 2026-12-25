@@ -1,7 +1,7 @@
 {
   "name": "jade-desktop",
   "productName": "Jade",
-  "version": "2.6.2",
+  "version": "2.7.0",
   "description": "Jade Desktop: a chat window for Jade's engine, with the Claude Code, Codex or Kiro login you already have.",
   "author": { "name": "Jade", "email": "julianoalvescode@users.noreply.github.com" },
   "homepage": "https://github.com/julianoalvescode/jade-agent",
