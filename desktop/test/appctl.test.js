@@ -17,7 +17,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const SAMPLE = {
   app_state: {}, screenshot: {}, open_page: { page: 'db' }, back_to_chat: {}, editor_open_file: { path: 'src/app.js', line: 3 }, editor_show_diff: { path: 'src/app.js' },
   side_panel: { tab: 'changes' }, preview_open: { url: 'http://localhost:3000' }, db_connections: {}, db_connect: { connection: 'Shop' }, db_open_table: { table: 'orders' },
-  db_run_query: { sql: 'SELECT 1' }, db_results: {}, env_list: {}, env_logs: { project: 'web' }, env_start: { project: 'web' }, env_stop: { project: 'web' },
+  db_run_query: { sql: 'SELECT 1' }, db_results: {}, api_list: {}, api_open: { endpoint: 'GET /users' }, api_fill: { method: 'POST', url: '/users', body: '{}' }, api_send: { method: 'POST' }, api_response: {}, env_list: {}, env_logs: { project: 'web' }, env_start: { project: 'web' }, env_stop: { project: 'web' },
   nano_list: {}, nano_run: { bot: 'Doc', prompt: 'hi' }, nano_result: { task: 't1' }, workspace_list: {}, workspace_open: { workspace: 'feat-x' }, workspace_create: { name: 'feat-y' },
   palette_list: {}, palette_run: { label: 'Open Settings' }, ui_tree: {}, ui_click: { ref: 'e1' }, ui_type: { ref: 'e2', text: 'hello' }, ui_select: { ref: 'e3', value: 'b' },
   ui_scroll: { dy: 200 }, ui_key: { key: 'Enter' }, settings_set: { key: 'appControl', value: false },
@@ -42,6 +42,8 @@ test('risk levels: navigation and reads run directly, changes and destructive SQ
   assert.equal(A.riskOf('db_run_query', { sql: 'DELETE FROM t' }), 'danger');
   assert.equal(A.riskOf('db_run_query', { sql: 'SELECT 1; DROP TABLE t' }), 'danger');
   assert.equal(A.riskOf('env_start', { project: 'x' }), 'write');
+  assert.equal(A.riskOf('api_send', { method: 'GET' }), 'read');
+  assert.equal(A.riskOf('api_send', { method: 'DELETE' }), 'write');
   assert.equal(A.riskOf('ui_click', { ref: 'e1' }), 'write');
   assert.equal(A.riskOf('ui_tree', {}), 'read');
   assert.equal(A.riskOf('settings_set', { key: 'appControl', value: true }), 'danger');
@@ -239,6 +241,8 @@ function fakePage() {
     envs: { S: { rows: [{ name: 'web', root: '/r/web', state: 'running', ports: [80] }] }, refresh: async () => {} },
     nano: { state: { bots: [{ id: 'b1', name: 'Doc' }], tasks: [{ id: 't1', bot: 'Doc', status: 'done', answer: 'ok' }] }, refresh: async () => {} },
     workspaces: { list: () => [{ id: 'w1', name: 'feat-x', branch: 'feat/x' }], refresh: async () => {}, open: async (id) => calls.push(['wsopen', id]) },
+    api: { state: { st: { endpoints: [{ id: 'e1', method: 'GET', url: '/users', name: 'List users' }], saved: [], envs: [{ name: 'dev' }], activeEnv: '' }, req: { method: 'GET', url: '', body: { type: 'none', text: '' }, headers: [] }, res: { status: 201, body: 'created', headers: { 'set-cookie': 'x' } } },
+      load: async () => {}, paint: () => {}, send: async () => { calls.push(['apiSend']); }, open(r) { hub.api.state.req = { ...r, body: { type: 'none', text: '' }, headers: [] }; } },
     palette: { list: () => [{ label: 'Open Settings', group: 'App', hint: '', run: () => calls.push(['palette', 'settings']) }, { label: 'Permission mode: yolo (no approvals)', group: 'Mode', run: () => calls.push(['yolo']) }] },
   };
   const ok = (value) => async (p) => { calls.push(['api', p]); return { ok: true, value }; };

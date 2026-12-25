@@ -14,8 +14,8 @@
   const doc = document;
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; };
   const toast = (t) => { if (hub.toast) hub.toast(t); };
-  const LABEL = { chat: 'Chat', memory: 'Memory', skills: 'Skills', code: 'Code', board: 'Board', connections: 'Connections', mcp: 'MCP servers', schedules: 'Schedules', cli: 'Jade CLI', gateway: 'Gateway', remote: 'Remote hosts', bots: 'Bots', nano: 'Nano bots', reports: 'Reports', workspaces: 'Workspaces', recall: 'Search', usage: 'Usage', studio: 'Studio', envs: 'Environments', db: 'Database', devices: 'Devices', sessions: 'Sessions', shortcuts: 'Shortcuts', settings: 'Settings' };
-  const TITLE = { app_state: 'Read app state', screenshot: 'Screenshot', open_page: 'Open page', back_to_chat: 'Back to chat', editor_open_file: 'Open file', editor_show_diff: 'Show diff', side_panel: 'Side panel', preview_open: 'Preview', db_connections: 'List connections', db_connect: 'Connect', db_open_table: 'Open table', db_run_query: 'Run SQL', db_results: 'Read results', env_list: 'List environments', env_logs: 'Read logs', env_start: 'Start environment', env_stop: 'Stop environment', nano_list: 'List nano bots', nano_run: 'Run nano bot', nano_result: 'Read nano result', workspace_list: 'List workspaces', workspace_open: 'Open workspace', workspace_create: 'Create workspace', palette_list: 'List commands', palette_run: 'Run command', ui_tree: 'Read page', ui_click: 'Click', ui_type: 'Type', ui_select: 'Choose', ui_scroll: 'Scroll', ui_key: 'Press key', settings_set: 'Change setting' };
+  const LABEL = { chat: 'Chat', memory: 'Memory', skills: 'Skills', code: 'Code', board: 'Board', connections: 'Connections', mcp: 'MCP servers', schedules: 'Schedules', cli: 'Jade CLI', gateway: 'Gateway', remote: 'Remote hosts', bots: 'Bots', nano: 'Nano bots', reports: 'Reports', workspaces: 'Workspaces', recall: 'Search', usage: 'Usage', studio: 'Studio', envs: 'Environments', db: 'Database', api: 'API client', devices: 'Devices', sessions: 'Sessions', shortcuts: 'Shortcuts', settings: 'Settings' };
+  const TITLE = { app_state: 'Read app state', screenshot: 'Screenshot', open_page: 'Open page', back_to_chat: 'Back to chat', editor_open_file: 'Open file', editor_show_diff: 'Show diff', side_panel: 'Side panel', preview_open: 'Preview', db_connections: 'List connections', db_connect: 'Connect', db_open_table: 'Open table', db_run_query: 'Run SQL', db_results: 'Read results', api_list: 'List endpoints', api_open: 'Load endpoint', api_fill: 'Fill request', api_send: 'Send request', api_response: 'Read response', env_list: 'List environments', env_logs: 'Read logs', env_start: 'Start environment', env_stop: 'Stop environment', nano_list: 'List nano bots', nano_run: 'Run nano bot', nano_result: 'Read nano result', workspace_list: 'List workspaces', workspace_open: 'Open workspace', workspace_create: 'Create workspace', palette_list: 'List commands', palette_run: 'Run command', ui_tree: 'Read page', ui_click: 'Click', ui_type: 'Type', ui_select: 'Choose', ui_scroll: 'Scroll', ui_key: 'Press key', settings_set: 'Change setting' };
 
   // -- highlight -------------------------------------------------------------------------------------------------------------
   let hlTimer = 0;
@@ -83,7 +83,7 @@
   if (hub.on) hub.on('user:send', () => { if (B.stopped) resume(); }); // a new message from the user lets Jade continue
 
   // -- performing an action ---------------------------------------------------------------------------------------------------
-  const PAGE_FIRST = new Set(['db', 'envs', 'nano', 'workspaces', 'code']);
+  const PAGE_FIRST = new Set(['db', 'api', 'envs', 'nano', 'workspaces', 'code']);
   api.onAppCtl(async (m) => {
     let reply;
     B.active += 1;

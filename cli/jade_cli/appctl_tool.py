@@ -22,7 +22,7 @@ MAX_TEXT = 8000
 # keep in step with desktop/src/lib/appctl.js ACTIONS (desktop/test/appctl.test.js checks it)
 ACTION_NAMES = (
     "app_state", "screenshot", "open_page", "back_to_chat", "editor_open_file", "editor_show_diff", "side_panel", "preview_open",
-    "db_connections", "db_connect", "db_open_table", "db_run_query", "db_results", "env_list", "env_logs", "env_start", "env_stop",
+    "api_list", "api_open", "api_fill", "api_send", "api_response", "db_connections", "db_connect", "db_open_table", "db_run_query", "db_results", "env_list", "env_logs", "env_start", "env_stop",
     "nano_list", "nano_run", "nano_result", "workspace_list", "workspace_open", "workspace_create", "palette_list", "palette_run",
     "ui_tree", "ui_click", "ui_type", "ui_select", "ui_scroll", "ui_key", "settings_set",
 )
@@ -105,7 +105,7 @@ def run(sess, action: str = "", args: dict | None = None) -> str:
     return out
 
 
-PAGE_OF = {"db": "db", "env": "envs", "nano": "nano", "workspace": "workspaces", "editor": "code"}
+PAGE_OF = {"db": "db", "api": "api", "env": "envs", "nano": "nano", "workspace": "workspaces", "editor": "code"}
 
 
 def _page_of(action: str, args: dict) -> str:

@@ -165,7 +165,9 @@ function register(deps) {
     let dir = path.dirname(file);
     try { dir = fs.realpathSync(dir); } catch { /* the folder is checked by the write */ }
     for (const f of (deps.forbidden ? deps.forbidden() : []).filter(Boolean)) {
-      const rel = path.relative(path.resolve(f), dir);
+      let base = path.resolve(f);
+      try { base = fs.realpathSync(base); } catch { /* compare the plain path */ } // macOS: /var is a link to /private/var
+      const rel = path.relative(base, dir);
       if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) throw new Error('Choose a folder outside the Jade app folder.');
     }
     return file;

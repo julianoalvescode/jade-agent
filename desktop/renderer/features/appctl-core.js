@@ -261,6 +261,54 @@
         if (hub.workspaces && hub.workspaces.refresh) await hub.workspaces.refresh();
         return { name, branch: out && out.workspace ? out.workspace.branch : '' };
       },
+      async api_list() {
+        need(hub.api && hub.api.state, 'The API client is not available.');
+        go('api');
+        if (hub.api.load) await hub.api.load();
+        const st = hub.api.state.st;
+        need(st, 'The API client has no project loaded.');
+        const row = (r) => ({ id: r.id || '', name: r.name || '', method: r.method, url: r.url || r.path || '' });
+        return { endpoints: (st.endpoints || []).slice(0, 150).map(row), saved: (st.saved || []).slice(0, 50).map(row), environments: (st.envs || []).map((e) => e.name || e.id), activeEnv: st.activeEnv || '' };
+      },
+      async api_open({ endpoint }) {
+        need(hub.api && hub.api.state, 'The API client is not available.');
+        go('api');
+        const st = hub.api.state.st;
+        need(st, 'The API client has no project loaded.');
+        const all = (st.saved || []).concat(st.endpoints || []);
+        const label = (r) => `${r.method} ${r.url || r.path || ''}`;
+        const r = all.find((x) => x.id && x.id === endpoint) || all.find((x) => same(label(x), endpoint) || same(x.name, endpoint));
+        need(r, `No endpoint "${endpoint}". Use api_list.`);
+        hub.api.open(r);
+        hl('.api-req, .api-main');
+        return { method: r.method, url: r.url || r.path || '' };
+      },
+      async api_fill({ method, url, body, body_type: bodyType, header_name: hn, header_value: hv }) {
+        need(hub.api && hub.api.state, 'The API client is not available.');
+        go('api');
+        const req = hub.api.state.req;
+        if (method) req.method = method;
+        if (url !== undefined) req.url = url;
+        if (body !== undefined || bodyType) { req.body = req.body || {}; req.body.type = bodyType || (req.body.type && req.body.type !== 'none' ? req.body.type : 'json'); if (body !== undefined) req.body.text = body; }
+        if (hn) { req.headers = req.headers || []; const h = req.headers.find((x) => same(x.key, hn)); if (h) { h.value = hv || ''; h.enabled = true; } else req.headers.push({ key: hn, value: hv || '', enabled: true }); }
+        hub.api.paint();
+        hl('.api-req, .api-main');
+        return { method: req.method, url: req.url, bodyType: req.body ? req.body.type : 'none' };
+      },
+      async api_send({ method }) {
+        need(hub.api && hub.api.state, 'The API client is not available.');
+        go('api');
+        const S = hub.api.state;
+        need(S.req.method === method, `The request on screen is ${S.req.method}, not ${method}. Fill it again with api_fill.`);
+        need(S.req.url, 'The request has no URL.');
+        await hub.api.send();
+        hl('.api-res, .api-main');
+        return apiResponse(S, 1500);
+      },
+      async api_response({ max_chars: max }) {
+        need(hub.api && hub.api.state, 'The API client is not available.');
+        return apiResponse(hub.api.state, max || 4000);
+      },
       async palette_list({ query }) {
         need(hub.palette, 'The command palette is not available.');
         const q = str(query, 120).toLowerCase();
@@ -327,6 +375,11 @@
       },
     };
 
+    function apiResponse(S, max) {
+      const r = S.res;
+      need(r, 'There is no response yet.');
+      return { status: r.status || 0, statusText: r.statusText || '', ms: r.ms || 0, error: r.error || undefined, truncated: !!r.truncated, body: String(r.body || '').slice(0, max) };
+    }
     async function envAct(project, action) {
       need(hub.envs, 'Environments are not available.');
       go('envs');

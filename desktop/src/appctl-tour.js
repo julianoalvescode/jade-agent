@@ -64,6 +64,23 @@ async function tourAppCtl({ python, enginePath, root, js, until, shot, sleep, re
     await sleep(1800); // the Monaco frame
     await shot('control-editor');
 
+    // 2b. the API client: fill a request, send it to a tiny local server, read the response
+    const srv = require('node:http').createServer((req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ orders: [{ id: 1, status: 'paid', total: 42.5 }, { id: 2, status: 'new', total: 19 }], password: 'must-not-leave-1234' })); });
+    await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+    try {
+      const url = `http://127.0.0.1:${srv.address().port}/orders`;
+      const apiRun = await run({ steps: [['open_page', { page: 'api' }], ['api_fill', { method: 'GET', url }], ['api_send', { method: 'GET' }], ['api_response', { max_chars: 500 }]] });
+      if (!apiRun.out.every((s) => s.ok)) fail('api steps: ' + JSON.stringify(apiRun.out.filter((s) => !s.ok)));
+      if (/must-not-leave/.test(JSON.stringify(apiRun.out))) fail('a secret reached the agent');
+      if (apiRun.asked.length) fail('a GET asked for approval');
+      const post = await run({ mode: 'plan', steps: [['api_fill', { method: 'POST' }], ['api_send', { method: 'POST' }]] });
+      if (post.out[1].ok || !/Plan mode/.test(post.out[1].text)) fail('plan mode sent a POST: ' + JSON.stringify(post.out));
+      await run({ steps: [['api_fill', { method: 'GET', url }]] });
+      await until("document.querySelector('.api-st')", 8000);
+      await sleep(500);
+      await shot('control-api');
+    } finally { srv.close(); }
+
     // 3. the page as a tree, and a click by ref, on the Settings page
     const tree = await run({ steps: [['open_page', { page: 'settings', tab: 'security' }], ['ui_tree', { max: 60 }]] });
     if (!tree.out.every((s) => s.ok) || !/e1 /.test(tree.out[1].text)) fail('the tree is empty: ' + JSON.stringify(tree.out).slice(0, 300));

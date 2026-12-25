@@ -20,7 +20,9 @@ const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/;
 const SECRET_KEY = /pass(word|wd)?|secret|token|authorization|api[_-]?key|cookie|credential|private[_-]?key/i;
 
 const PAGES = ['chat', 'memory', 'skills', 'code', 'board', 'connections', 'mcp', 'schedules', 'cli', 'gateway', 'remote', 'bots', 'nano', 'reports', 'workspaces',
-  'recall', 'usage', 'studio', 'envs', 'db', 'devices', 'sessions', 'shortcuts', 'settings', 'themes'];
+  'recall', 'usage', 'studio', 'envs', 'db', 'api', 'devices', 'sessions', 'shortcuts', 'settings', 'themes'];
+const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
+const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 const PANEL_TABS = ['changes', 'team', 'context', 'files', 'agents', 'pr', 'preview'];
 
 const bad = (m) => { throw new ValidationError(m); };
@@ -65,6 +67,12 @@ const ACTIONS = {
   workspace_list: { page: 'workspaces', risk: 'read', title: 'List workspaces', schema: obj({}), summary: () => 'list the workspaces' },
   workspace_open: { page: 'workspaces', risk: 'nav', title: 'Open a workspace', schema: obj({ workspace: NAME }, ['workspace']), summary: (a) => `open the workspace "${a.workspace}"` },
   workspace_create: { page: 'workspaces', risk: 'write', title: 'Create a workspace', schema: obj({ name: str(60, { minLength: 1, pattern: '^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,59}$' }) }, ['name']), summary: (a) => `create the workspace "${a.name}" (a git worktree and branch)` },
+  api_list: { page: 'api', risk: 'read', title: 'List API endpoints', schema: obj({}), summary: () => 'list the endpoints, saved requests and environments of the API client' },
+  api_open: { page: 'api', risk: 'nav', title: 'Load an endpoint into the request', schema: obj({ endpoint: str(300, { minLength: 1 }) }, ['endpoint']), summary: (a) => `load "${a.endpoint}" into the API client` },
+  api_fill: { page: 'api', risk: 'nav', title: 'Fill the request', schema: obj({ method: { type: 'string', enum: METHODS }, url: str(2048), body: str(200000), body_type: { type: 'string', enum: ['none', 'json', 'raw'] }, header_name: str(120), header_value: str(2000) }), summary: (a) => `fill the API request${a.method ? ' (' + a.method + ')' : ''}${a.url ? ' ' + a.url : ''}` },
+  // The method is part of the call so the gate knows what will be sent: the page refuses when the request on screen has another method.
+  api_send: { page: 'api', risk: (a) => (SAFE_METHODS.includes(a.method) ? 'read' : 'write'), title: 'Send the request', schema: obj({ method: { type: 'string', enum: METHODS } }, ['method']), summary: (a) => `send the ${a.method} request on screen from the API client` },
+  api_response: { page: 'api', risk: 'read', title: 'Read the last API response', schema: obj({ max_chars: int(100, 20000) }), summary: () => 'read the last API response' },
   // Full coverage. Every palette command (every page and feature registers its commands there) and every control of the window are reachable.
   palette_list: { page: '', risk: 'read', title: 'List the command palette', schema: obj({ query: str(120) }), summary: (a) => `list the commands of the palette${a.query ? ' matching "' + a.query + '"' : ''}` },
   palette_run: { page: '', risk: 'write', title: 'Run a command palette entry', schema: obj({ label: str(200, { minLength: 1 }) }, ['label']), summary: (a) => `run the palette command "${a.label}"` },
