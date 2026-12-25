@@ -350,7 +350,7 @@ test('coverage: every IPC the UI calls for a page has an action or is reachable 
 
 test('the Python tool lists the same actions as the registry', () => {
   const py = read('cli/jade_cli/appctl_tool.py');
-  const block = py.slice(py.indexOf('ACTION_NAMES = ('), py.indexOf(')\n', py.indexOf('ACTION_NAMES = (')));
+  const block = py.slice(py.indexOf('ACTION_NAMES = ('), py.indexOf(')', py.indexOf('ACTION_NAMES = (')));
   const names = [...block.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
   assert.deepEqual(names.sort(), Object.keys(A.ACTIONS).sort());
 });
