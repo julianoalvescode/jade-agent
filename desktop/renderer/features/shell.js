@@ -454,6 +454,7 @@
     sx.list.slice(0, 100).forEach((h) => list.push({ label: 'Session: ' + (h.title || 'Untitled'), group: 'Session', hint: fmtTime(h.time), run: () => { sx.current = h.id; renderSessions(); a.openSession(h.id).catch((e) => toast(e.message)); } }));
     return list;
   }
+  hooks.palette = { list: () => buildActions() }; // every command of the palette; app control (features/appctl.js) lists and runs them for the agent
   function renderPalette() {
     pShown = rankActions(pActions, pInput.value).slice(0, 12);
     pIndex = Math.min(pIndex, Math.max(0, pShown.length - 1));

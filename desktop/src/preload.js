@@ -14,7 +14,8 @@ const INVOKE = ['status', 'restartEngine', 'uplinks', 'doctor', 'history', 'star
   'gatewayChannelStart', 'gatewayChannelStop', 'gatewayPairStart', 'gatewayTeamsLogin', 'gatewayTeamsChats', 'gatewayTeamsPick',
   'modelsState', 'modelsSave', 'modelsList', 'modelsTest', 'modelsPick', 'modelsRoutes',
   'runtimeGet', 'runtimeSet', 'runtimeTest', 'exportSessions',
-  'editorTree', 'editorFiles', 'editorRead', 'editorWrite', 'editorCreate', 'editorRename', 'editorDelete', 'editorStat', 'editorSearch', 'editorHead', 'workspaceBranches', 'workspaceCreate', 'workspaceList', 'workspaceMerge', 'workspaceArchive', 'workspaceDeleteBranch', 'workspacePr', 'workspaceTouch', 'reposStatus', 'dropPrepare', 'dropCopy', 'projectsGet', 'projectsDispatch', 'projectsTree', 'projectsScan', 'projectReveal', 'agentsInfo', 'usage', 'usageLive', 'accountAdd', 'accountStatus', 'accountRename', 'accountSave', 'accountRemove', 'accountDefault', 'setAccount', 'customCliSave', 'customCliClear', 'customCliTest', 'appReply'];
+  'editorTree', 'editorFiles', 'editorRead', 'editorWrite', 'editorCreate', 'editorRename', 'editorDelete', 'editorStat', 'editorSearch', 'editorHead', 'workspaceBranches', 'workspaceCreate', 'workspaceList', 'workspaceMerge', 'workspaceArchive', 'workspaceDeleteBranch', 'workspacePr', 'workspaceTouch', 'reposStatus', 'dropPrepare', 'dropCopy', 'projectsGet', 'projectsDispatch', 'projectsTree', 'projectsScan', 'projectReveal', 'agentsInfo', 'usage', 'usageLive', 'accountAdd', 'accountStatus', 'accountRename', 'accountSave', 'accountRemove', 'accountDefault', 'setAccount', 'customCliSave', 'customCliClear', 'customCliTest', 'appReply',
+  'appctlReply', 'appctlStop', 'appctlResume', 'appctlState', 'appctlAudit', 'appctlAuditClear'];
 const DEVICES = ['devicesState', 'devicesStart', 'devicesStop', 'devicesShot', 'devicesInput', 'devicesInstall', 'devicesIos', 'computerState', 'computerSet', 'computerSources', 'computerPick', 'computerStop', 'computerShot'];
 INVOKE.push(...DEVICES);
 
@@ -61,6 +62,7 @@ api.onEngine = listen('jade:engine');
 api.onPreview = listen('jade:preview');
 api.onTerm = listen('jade:term');
 api.onAppAction = listen('jade:appaction');
+api.onAppCtl = listen('jade:appctl'); // an action of the agent, already validated by the main process (src/appctl.js)
 api.onDevices = listen('jade:devices');
 api.onTheme = listen('jade:theme'); // the saved theme changed (any window): every window repaints at once
 api.onQuick = listen('jade:quick'); // a prompt typed in the quick-entry window

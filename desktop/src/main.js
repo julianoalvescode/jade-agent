@@ -49,6 +49,7 @@ let studioApi = null;
 let scheduler = null;
 let anyAgents = null;
 let devicesApi = null;
+let appCtl = null;
 let knowledgeApi = null;
 let cliApi = null; // the Jade CLI page and the jade command (src/clitab.js)
 let quickApi = null;
@@ -328,7 +329,8 @@ function registerIpc() {
   devicesApi = require('./devices').register({ handle, getWin: () => win, send, readSettings, writeSettings, userData: () => app.getPath('userData'), dialog, pickedFiles, desktopCapturer, screen, globalShortcut, BrowserWindow }); // emulators, simulators, computer use
   require('./nano').register({ handle, call }); // nano bots: tiny helpers that run small tasks on any AI
   require('./pacing').register({ handle, call, getGateway: () => gatewayApi }); // pacing: weekly limit budget, alerts, Economy mode
-  anyAgents = require('./anyagents').register({ handle, call, getWin: () => win, send, version: app.getVersion(), extraHandlers: devicesApi.handlers }); // usage, accounts, Custom CLI, `jade app` channel
+  appCtl = require('./appctl').register({ handle, getWin: () => win, send, readSettings, writeSettings, userData: () => app.getPath('userData'), pickedFiles }); // the agent drives the app (ADR 0004)
+  anyAgents = require('./anyagents').register({ handle, call, getWin: () => win, send, version: app.getVersion(), extraHandlers: { ...devicesApi.handlers, ...appCtl.handlers } }); // usage, accounts, Custom CLI, `jade app` channel
   handle('jade:schedulesList', async () => scheduler.list());
   handle('jade:scheduleSave', async (p) => {
     const s = v.schedule(p);
