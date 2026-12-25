@@ -57,7 +57,7 @@
   function showBanner(page) {
     const b = banner();
     B.page = page || (hub.currentPage ? hub.currentPage() : 'chat');
-    B.text.textContent = B.stopped ? 'You took back control. Jade cannot use the app until you let it continue.' : `Jade is using the ${LABEL[B.page] || B.page} page`;
+    B.text.textContent = B.stopped ? 'You took back control. Jade is paused.' : `Jade is using the ${LABEL[B.page] || B.page} page`;
     B.back.hidden = B.stopped || B.page === 'chat' || !(hub.currentPage && hub.currentPage() !== 'chat');
     B.stop.hidden = B.stopped;
     B.again.hidden = !B.stopped;
@@ -79,6 +79,7 @@
     clearTimeout(B.timer);
     banner().hidden = true;
   }
+  if (hub.on) hub.on('page', (p) => { if (p === 'chat' && !B.active && !B.stopped && B.root) B.root.hidden = true; }); // back in the chat: nothing is being driven
   if (hub.on) hub.on('user:send', () => { if (B.stopped) resume(); }); // a new message from the user lets Jade continue
 
   // -- performing an action ---------------------------------------------------------------------------------------------------

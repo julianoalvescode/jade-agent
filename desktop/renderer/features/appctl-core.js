@@ -270,7 +270,7 @@
         need(hub.palette, 'The command palette is not available.');
         const all = hub.palette.list();
         const hits = all.filter((a) => same(a.label, label));
-        need(hits.length === 1, hits.length ? 'More than one command has that label.' : 'No command with that label. Use palette_list.');
+        need(hits.length >= 1, 'No command with that label. Use palette_list.'); // the same label twice is the same command from two sources
         need(!/^permission mode/i.test(hits[0].label), 'Jade cannot change the permission mode itself. Only the user can.');
         await hits[0].run();
         return { ran: hits[0].label };
